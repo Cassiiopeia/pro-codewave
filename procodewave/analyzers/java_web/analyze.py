@@ -39,7 +39,7 @@ def analyze_changes(
     joern_callers = load_joern_callers(cache_dir)
 
     changed_files = sorted(set(re.findall(r"(?m)^diff --git a/\S+ b/(\S+)", diff_text or "")))
-    runtime_warnings, security_warnings = lint_runtime_and_security(diff_text)
+    runtime_warnings, security_warnings = lint_runtime_and_security(diff_text, repo_root, commit_hash)
     call_inconsistencies = check_companion_call_inconsistencies(diff_text, repo_root, commit_hash)
     dto_readers: List[dict] = []
     unread_dto_getters = check_unused_dto_getters(diff_text, repo_root, commit_hash, dto_readers)

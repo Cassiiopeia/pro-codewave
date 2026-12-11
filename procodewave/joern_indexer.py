@@ -148,7 +148,7 @@ def build_joern_callgraph(
         return {
             "ok": False,
             "skipped": True,
-            "reason": "Joern CLI를 찾지 못했습니다. (install_developer.ps1로 설치하거나 PROCODEWAVE_JOERN_BIN 지정)",
+            "reason": "Joern CLI를 찾지 못했습니다. (선택 기능, 설치했다면 PROCODEWAVE_JOERN_BIN 지정)",
             "out_file": str(out_file),
         }
 
