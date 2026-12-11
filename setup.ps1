@@ -7,8 +7,7 @@ param(
     [switch]$SkipJoern,
     [string]$JdkUrl = "https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk",
     [string]$JoernUrl = "https://github.com/joernio/joern/releases/latest/download/joern-cli.zip",
-    [switch]$SkipVenv,
-    [switch]$Offline
+    [switch]$SkipVenv
 )
 
 $ErrorActionPreference = "Stop"
@@ -40,29 +39,15 @@ if (-not $SkipVenv) {
         & python -m venv $venvDir
         if ($LASTEXITCODE -ne 0) { throw "Failed to create Python venv." }
     }
-    $wheelsDir = Join-Path $pkgRoot "wheels"
     $reqFile = Join-Path $pkgRoot "requirements.txt"
     Write-Host "[*] Installing Python dependencies..."
-    if ($Offline) {
-        if (-not (Test-Path $wheelsDir)) { throw "-Offline requires $wheelsDir" }
-        & $venvPy -m pip install --no-index --find-links $wheelsDir -r $reqFile -q
-        if ($LASTEXITCODE -ne 0) { throw "Failed to install Python dependencies from local wheels." }
-    } else {
-        & $venvPy -m pip install --upgrade pip -q
-        if ($LASTEXITCODE -ne 0) { throw "Failed to upgrade pip." }
-        & $venvPy -m pip install -r $reqFile -q
-        if ($LASTEXITCODE -ne 0) { throw "Failed to install Python dependencies." }
-    }
+    & $venvPy -m pip install --upgrade pip -q
+    if ($LASTEXITCODE -ne 0) { throw "Failed to upgrade pip." }
+    & $venvPy -m pip install -r $reqFile -q
+    if ($LASTEXITCODE -ne 0) { throw "Failed to install Python dependencies." }
     # YAML 프로파일용 (선택): 못 받으면 .pro-codewave.json 사용
-    if ($Offline) { & $venvPy -m pip install --no-index --find-links $wheelsDir pyyaml -q 2>$null }
-    else { & $venvPy -m pip install pyyaml -q }
+    & $venvPy -m pip install pyyaml -q
     if ($LASTEXITCODE -ne 0) { Write-Warning "pyyaml unavailable: use .pro-codewave.json" }
-}
-
-# 내부망(-Offline): 미러 주소를 직접 준 경우에만 JDK/Joern 다운로드
-if ($Offline -and -not ($PSBoundParameters.ContainsKey("JdkUrl") -and $PSBoundParameters.ContainsKey("JoernUrl"))) {
-    Write-Host "[*] Offline: skipping JDK/Joern download (pass -JdkUrl and -JoernUrl to use a mirror)"
-    $SkipJoern = $true
 }
 
 if (-not $SkipJoern) {

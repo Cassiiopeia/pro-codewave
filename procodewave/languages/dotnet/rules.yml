@@ -1,0 +1,10 @@
+rules:
+  - id: generic.tls-verify-disabled
+    languages: [csharp]
+    severity: WARNING
+    message: TLS 인증서 검증을 항상 통과시킴
+    metadata: {severity: low, category: security}
+    pattern-either:
+      - pattern: $HANDLER.ServerCertificateCustomValidationCallback = (...) => true
+      - pattern: ServicePointManager.ServerCertificateValidationCallback = (...) => true
+      - pattern: $HANDLER.ServerCertificateCustomValidationCallback = HttpClientHandler.DangerousAcceptAnyServerCertificateValidator

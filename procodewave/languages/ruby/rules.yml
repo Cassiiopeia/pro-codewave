@@ -1,0 +1,18 @@
+rules:
+  - id: generic.dynamic-eval
+    languages: [ruby]
+    severity: ERROR
+    message: 변수를 eval 로 실행 (코드 주입 위험)
+    metadata: {severity: high, category: security}
+    patterns:
+      - pattern: eval($CODE)
+      - pattern-not: eval("...")
+
+  - id: generic.tls-verify-disabled
+    languages: [ruby]
+    severity: ERROR
+    message: TLS 인증서 검증 비활성화
+    metadata: {severity: high, category: security}
+    pattern-either:
+      - pattern: $HTTP.verify_mode = OpenSSL::SSL::VERIFY_NONE
+      - pattern: OpenSSL::SSL::VERIFY_NONE

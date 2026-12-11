@@ -52,8 +52,10 @@ working tree · python · 파일 1개
 |---|---|
 | Java · Spring · MyBatis · JSP | SQL 주입, XSS, null 가드, 형제 파일 호출 비대칭, SQL ↔ DAO ↔ Controller ↔ 화면 추적 |
 | Python · JS/TS | 문법을 읽는 semgrep 규칙(eval · 셸 명령 · TLS 검증 해제), 비밀키 노출 + ruff · bandit · eslint (자동 설치) |
-| Go · Rust | 비밀키 노출, 위험 API, TLS 검증 해제 + 설치돼 있으면 gosec (clippy 는 설정으로 켬) |
-| Kotlin · C# · Dart · PHP · Ruby · Swift · 그 외 | 비밀키 노출, 공통 위험 패턴 (전용 분석은 없음) |
+| Go · Rust | semgrep 규칙(TLS 검증 해제, Go 셸 명령), 비밀키 노출 + gosec (Go 필요, clippy 는 설정으로 켬) |
+| Kotlin · PHP · Ruby | semgrep 규칙(TLS 검증 해제와 일부 명령 실행·eval), 비밀키 노출 |
+| C# · Swift · Dart | semgrep 규칙(TLS 검증 해제, 낮음), 비밀키 노출 |
+| 그 외 | 비밀키 노출, 공통 위험 패턴 |
 
 여러 언어가 섞인 변경은 언어별 분석기를 모두 돌립니다.
 
@@ -69,6 +71,7 @@ working tree · python · 파일 1개
 | semgrep | Python 3.10+ (Intel Mac, Windows arm64 제외) | 글자 패턴 검사 |
 | ruff · bandit | Python 3.10+ | 건너뜀 |
 | eslint (JS) | Node 20.19+ / 22.13+ / 24+ | 건너뜀 |
+| gosec | Go | 건너뜀 |
 
 ```sh
 pro-codewave tools install      # 미리 설치 (pre-push 훅은 설치하지 않음)
@@ -85,11 +88,11 @@ pro-codewave review --no-install
 | flask | 9 → 4 | 설정 파일 실행 2건(의도된 기능), 테스트 키 1건(낮음), SHA-1 사용 1건(낮음, 도구 추가분) |
 | express | 2 → 0 | |
 | gin | 5 → 5 | 테스트 인증서 1건, 테스트 코드 4건(낮음) |
-| macrozheng/mall | 794 → 88 | `order by ${…}` 84건: 확인 대상 형태지만 이 저장소는 값이 모두 상수. 호출 누락 4건: 3건 오탐, 1건(주문 삭제 시 처리 이력 미기록)은 확인할 만함 |
+| macrozheng/mall | 794 → 84 | `order by ${…}` 84건(낮음): 확인 대상 형태지만 이 저장소는 값이 모두 상수 |
 
-flask · express 는 2.0.0rc1, 나머지는 1.3.0 기준입니다.
+건수는 2.0.0rc1 기준이며, 고정한 커밋([tests/corpus.json](tests/corpus.json))을 CI 가 매번 다시 검사합니다.
 
-**형제 호출 누락 검사는 오탐이 많아 "낮음"으로 표시합니다.** 참고용으로만 보세요.
+**형제 호출 누락 검사는 오탐이 많아 기본으로 꺼져 있습니다.** `analyzers` 의 `java-web` 항목에 `call_inconsistency: true` 를 주면 켜집니다.
 평소에는 전체가 아니라 바꾼 줄만 검사하므로 한 번에 보는 지적은 훨씬 적습니다.
 의도된 줄은 `pro-codewave:ignore` 주석으로 제외합니다.
 
@@ -114,12 +117,8 @@ export PATH="$HOME/.pro-codewave/bin:$PATH"
 pro-codewave doctor
 ```
 
-- 옵션: `--install-hooks` · `--install-repo-hooks <repo>` · `--offline` · `--home <dir>`
+- 옵션: `--install-hooks` · `--install-repo-hooks <repo>` · `--home <dir>`
 - Joern(선택, 콜그래프 정확도 향상)은 `--skip-joern` 을 빼면 JDK 21 과 함께 내려받습니다.
-
-### 내부망
-
-`--offline` 은 동봉한 `wheels/` 만 쓰고 외부에서 받지 않습니다. 분석 도구는 자동 설치하지 않게 `--no-install` 을 쓰세요.
 
 ## 설정
 

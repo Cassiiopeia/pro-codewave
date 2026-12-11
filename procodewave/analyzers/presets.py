@@ -9,8 +9,8 @@ MANAGED_OVERRIDES = {
     # --isolated: 저장소 설정 무시, 결함 위주 규칙만, --no-cache: 저장소에 캐시를 만들지 않음
     'ruff': {'cmd': ['ruff', 'check', '--isolated', '--no-cache', '--select', 'E9,F',
                      '--output-format', 'sarif']},
-    # bandit 과 같은 기준: 중간 이상 + 신뢰도 높음
-    'gosec': {'cmd': ['gosec', '-fmt', 'sarif', '-quiet', '-severity', 'medium', '-confidence', 'high', './...'],
+    # 주입(G2xx)·TLS·키 길이 규칙만 (나머지는 라이브러리 코드에서 소음이 큼)
+    'gosec': {'cmd': ['gosec', '-fmt', 'sarif', '-quiet', '-include=G201,G202,G203,G204,G402,G403', './...'],
               'severity': 'low'},
     # TypeScript 는 semgrep 규칙이 담당
     'eslint': {'exts': ['.js', '.jsx', '.mjs', '.cjs'], 'severity': 'low'},

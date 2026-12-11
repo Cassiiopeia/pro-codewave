@@ -1,0 +1,9 @@
+rules:
+  - id: generic.tls-verify-disabled
+    languages: [swift]
+    severity: WARNING
+    message: TLS 인증서 검증 완화
+    metadata: {severity: low, category: security}
+    pattern-either:
+      - pattern: $POLICY.allowInvalidCertificates = true
+      - pattern: $POLICY.validatesDomainName = false

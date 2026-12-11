@@ -1,0 +1,23 @@
+rules:
+  - id: generic.tls-verify-disabled
+    languages: [go]
+    severity: ERROR
+    message: TLS 인증서 검증 비활성화
+    metadata: {severity: high, category: security}
+    pattern-either:
+      - pattern: "tls.Config{..., InsecureSkipVerify: true, ...}"
+      - pattern: $CONFIG.InsecureSkipVerify = true
+
+  - id: generic.os-command
+    languages: [go]
+    severity: WARNING
+    message: 셸에 변수 명령 전달 (명령 주입 위험)
+    metadata: {severity: low, category: security}
+    patterns:
+      - pattern-either:
+          - pattern: exec.Command("sh", "-c", $COMMAND)
+          - pattern: exec.Command("bash", "-c", $COMMAND)
+          - pattern: exec.CommandContext($CONTEXT, "sh", "-c", $COMMAND)
+          - pattern: exec.CommandContext($CONTEXT, "bash", "-c", $COMMAND)
+      - pattern-not: exec.Command($SHELL, "-c", "...")
+      - pattern-not: exec.CommandContext($CONTEXT, $SHELL, "-c", "...")

@@ -7,7 +7,14 @@
 - semgrep 규칙(Python, JS/TS): 문자열·주석·고정 인자는 지적하지 않음. 못 쓰는 환경은 기존 글자 패턴으로 검사
 - 분석 도구(semgrep·ruff·bandit·eslint) 자동 설치: `~/.pro-codewave/tools/` 에 고정 버전. `tools list` · `tools install` · `review --no-install`
 - `lang test`: 언어 폴더의 규칙을 예시로 검증
+- semgrep 규칙: Java·Kotlin, Go, Rust, PHP, Ruby, C#, Swift, Dart
+- gosec 자동 설치 (Go 가 있는 환경)
+- `lang new <id>`: 언어 폴더 생성
+- 고정한 공개 저장소의 규칙별 지적 수를 CI 에서 비교 (`tests/corpus.json`)
 ### 변경 (호환 주의)
+- Java: 형제 호출 누락 검사는 기본 꺼짐, `order by ${…}` 는 "낮음"
+- 내부망용 `--offline` / `-Offline` 옵션과 `wheels/` 제거
+- gosec 은 주입·TLS·키 길이 규칙만
 - 언어 정의 위치: `procodewave/languages/<id>/`
 - 도구 결과는 추가된 줄만 보고, bandit 은 중간 이상·신뢰도 높음만, ruff 는 저장소 설정 대신 E9·F 규칙만
 - 자동 설치가 실패하면 1시간 동안 다시 시도하지 않음 (`tools install` 은 바로 시도)

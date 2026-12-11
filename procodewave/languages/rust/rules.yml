@@ -1,0 +1,9 @@
+rules:
+  - id: generic.tls-verify-disabled
+    languages: [rust]
+    severity: ERROR
+    message: TLS 인증서 검증 비활성화
+    metadata: {severity: high, category: security}
+    pattern-either:
+      - pattern: $BUILDER.danger_accept_invalid_certs(true)
+      - pattern: $BUILDER.danger_accept_invalid_hostnames(true)

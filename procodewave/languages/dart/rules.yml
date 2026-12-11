@@ -1,0 +1,8 @@
+rules:
+  - id: generic.tls-verify-disabled
+    languages: [dart]
+    severity: WARNING
+    message: TLS 인증서 검증을 항상 통과시킴
+    metadata: {severity: low, category: security}
+    pattern-either:
+      - pattern: $CLIENT.badCertificateCallback = (...) => true;

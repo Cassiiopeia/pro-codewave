@@ -12,6 +12,35 @@ from procodewave.tools import ensure_tool
 # 글자 패턴이 못 잡는 것이 정상인 예시 (ruleid 윗줄에 표시)
 _SEMGREP_ONLY = 'semgrep-only'
 _ANNOTATION = re.compile(r'(?:#|//)\s*ruleid:\s*([\w.-]+)')
+_LANGUAGE_ID = re.compile(r'^[a-z][a-z0-9-]*$')
+
+
+def structure_problems(folder: Path) -> List[str]:
+    """언어 폴더에 있어야 하는 것 중 빠진 항목"""
+    problems = [f'{name} 없음' for name in ('language.json', 'rules.yml', 'examples') if not (folder / name).exists()]
+    if (folder / 'examples').is_dir() and not any((folder / 'examples').iterdir()):
+        problems.append('examples 가 비어 있음')
+    return problems
+
+
+def _create_language(language: str) -> int:
+    if not _LANGUAGE_ID.match(language):
+        print(f'언어 id 는 소문자·숫자·- 만 가능: {language}')
+        return 2
+    folder = LANGUAGES_DIR / language
+    if folder.exists():
+        print(f'이미 있음: {folder}')
+        return 1
+    (folder / 'examples').mkdir(parents=True)
+    order = 1 + max((json.loads(path.read_text(encoding='utf-8'))['order']
+                     for path in LANGUAGES_DIR.glob('*/language.json')), default=0)
+    spec = {'order': order, 'extensions': [], 'markers': [], 'analyzers': ['generic'], 'fences': {}}
+    (folder / 'language.json').write_text(json.dumps(spec, indent=2) + '\n', encoding='utf-8')
+    (folder / 'rules.yml').write_text(
+        '# 새 규칙은 severity: low 로 시작\nrules: []\n', encoding='utf-8')
+    print(f'생성: {folder}\n할 일: language.json 의 extensions·fences, rules.yml, examples/ (ruleid·ok 각 2개 이상)'
+          f' > pro-codewave lang test {language}')
+    return 0
 
 
 def missed_by_patterns(example: Path) -> List[str]:
@@ -30,6 +59,8 @@ def missed_by_patterns(example: Path) -> List[str]:
 
 
 def cmd_lang(args: argparse.Namespace) -> int:
+    if args.lang_command == 'new':
+        return _create_language(args.language)
     folders = [path.parent for path in sorted(LANGUAGES_DIR.glob('*/rules.yml'))
                if args.language in (None, path.parent.name)]
     if not folders:

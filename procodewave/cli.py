@@ -144,6 +144,9 @@ def build_parser() -> argparse.ArgumentParser:
     p_lt = lang_sub.add_parser("test")
     p_lt.add_argument("language", nargs="?")
     p_lt.set_defaults(func=cmd_lang)
+    p_ln = lang_sub.add_parser("new")
+    p_ln.add_argument("language")
+    p_ln.set_defaults(func=cmd_lang)
 
     p_prof = sub.add_parser("profile", help="Detect or scaffold the .pro-codewave.yml profile")
     prof_sub = p_prof.add_subparsers(dest="profile_cmd", required=True)

@@ -1,0 +1,20 @@
+rules:
+  - id: generic.os-command
+    languages: [java, kotlin]
+    severity: ERROR
+    message: OS 명령을 변수로 실행 (명령 주입 위험)
+    metadata: {severity: high, category: security}
+    patterns:
+      - pattern: Runtime.getRuntime().exec($COMMAND, ...)
+      - pattern-not: Runtime.getRuntime().exec("...", ...)
+
+  - id: generic.tls-verify-disabled
+    languages: [java, kotlin]
+    severity: ERROR
+    message: TLS 인증서 검증 비활성화
+    metadata: {severity: high, category: security}
+    pattern-either:
+      - pattern: SSLConnectionSocketFactory.ALLOW_ALL_HOSTNAME_VERIFIER
+      - pattern: NoopHostnameVerifier.INSTANCE
+      - pattern: new TrustAllCerts(...)
+      - pattern: TrustAllCerts()
