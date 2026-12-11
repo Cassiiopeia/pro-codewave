@@ -3,6 +3,7 @@
 """Unified local CLI for developer pre-commit ProCodeWave analysis."""
 import argparse
 import json
+import os
 import sys
 from dataclasses import asdict
 from pathlib import Path
@@ -36,6 +37,9 @@ def cmd_review(args: argparse.Namespace) -> int:
         }, ensure_ascii=False, indent=2)
     elif args.format == "sarif":
         text = json.dumps(result.to_sarif(), ensure_ascii=False, indent=2)
+    elif args.format == "text" or (args.format == "auto" and not args.output and sys.stdout.isatty() and not args.llm):
+        # 터미널에서는 Markdown 원문 대신 색상 화면
+        text = result.to_terminal(is_colored=sys.stdout.isatty() and "NO_COLOR" not in os.environ)
     else:
         text = result.report_md
     if args.output:
@@ -46,8 +50,9 @@ def cmd_review(args: argparse.Namespace) -> int:
     else:
         print(text)
         print(f"[procodewave] 프로파일 {result.profile_name}, 지적 {len(result.findings)}건", file=sys.stderr)
-    for note in result.notes:
-        print(f"[procodewave] note: {note}", file=sys.stderr)
+    if args.format == "md" or args.output:
+        for note in result.notes:
+            print(f"[procodewave] note: {note}", file=sys.stderr)
     if args.fail_on == "none":
         return 0
     min_sev = "info" if args.fail_on == "findings" else args.fail_on
@@ -112,7 +117,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_rev.add_argument("--llm-engine", choices=["api", "claude-cli", "codex-cli"],
                        help="api (default) or a logged-in agent CLI, read-only")
     p_rev.add_argument("--llm-base-url")
-    p_rev.add_argument("--format", choices=["md", "json", "sarif"], default="md")
+    p_rev.add_argument("--format", choices=["auto", "text", "md", "json", "sarif"], default="auto",
+                       help="auto: colored text on a terminal, Markdown otherwise")
     p_rev.add_argument("--output", help="Write result to FILE (utf-8)")
     p_rev.add_argument("--fail-on", choices=["none", "low", "medium", "high", "critical", "findings"],
                        default="none", help="Exit 1 when findings at/above this severity exist")

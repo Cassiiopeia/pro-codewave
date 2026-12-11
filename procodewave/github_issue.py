@@ -32,21 +32,15 @@ def build_review_issue(meta: Dict[str, Any], review: Dict[str, Any],
     counts = [f"{label} {count}건" for label, count in (("결함", d), ("보안 주의", s)) if count]
     suffix = f"({', '.join(counts)})" if n else "(특이 결함 없음)"
     title = f"[{name}][{sha[:11]}] {subject} {suffix}"
-    clone = meta.get("clone_url") or f"https://github.com/{repo}.git"
-    lines = [f"- **저장소**: `{name}` (`{clone}`)", "",
-             f"- **브랜치 / 커밋**: `{meta.get('branch', '')}` / `{sha}`", ""]
-    if linked_issue and linked_issue.get("number"):
-        t = linked_issue.get("title") or ""
-        lines += [f"- **연결된 원본 일감**: #{linked_issue['number']}" + (f" ({t})" if t else ""), ""]
-    author = f"{meta.get('author', '')} <{meta.get('email', '')}>"
     login = meta.get("login") or ""
-    lines += [f"- **커밋 작성자**: {author}" + (f" (할당 대상: `{login}`)" if login else ""), ""]
-    if n:
-        lines.append(f"- **검토 판정**: 기능 결함·사이드이펙트 **{d}건**, 보안 주의 **{s}건**")
-    else:
-        lines.append("- **검토 판정**: **특이 결함 없음**")
-    lines += ["", "---", "", f"# 커밋 `{sha}` 사이드이펙트 및 결함 분석 리포트", "",
-              (review.get("markdown") or "").strip(), ""]
+    verdict = f"결함·사이드이펙트 **{d}건** · 보안 주의 **{s}건**" if n else "**특이 결함 없음**"
+    rows = [("판정", verdict), ("커밋", f"`{sha}`"), ("브랜치", f"`{meta.get('branch', '')}`"),
+            ("작성자", f"`{login}`" if login else meta.get("author", ""))]
+    if linked_issue and linked_issue.get("number"):
+        rows.append(("관련 이슈", f"#{linked_issue['number']} {linked_issue.get('title') or ''}".strip()))
+    # 작성자 이메일은 공개 이슈에 남기지 않음
+    lines = ["| 항목 | 내용 |", "|:--|:--|"] + [f"| {key} | {value} |" for key, value in rows]
+    lines += ["", (review.get("markdown") or "").strip(), ""]
     return title, "\n".join(lines)
 
 

@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import os
-import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -10,12 +9,12 @@ from typing import Any, Dict, List, Optional, Tuple
 from procodewave import __version__
 from procodewave.core.diffutil import DiffFile, filter_diff, make_excluder, parse_diff
 from procodewave.core.finding import SEVERITY_ORDER, Finding, severity_rank
+from procodewave.core.report_view import build_report_md, render_terminal
 from procodewave.core.profile import Profile, resolve_profile
 from procodewave.core.settings import load_effective_settings
 
 _SARIF_LEVEL = {'critical': 'error', 'high': 'error', 'medium': 'warning', 'low': 'note', 'info': 'note'}
 _SECURITY_SCORE = {'critical': '9.5', 'high': '8.0', 'medium': '5.5', 'low': '3.0', 'info': '0.1'}
-_SEV_LABEL = {'critical': '치명', 'high': '높음', 'medium': '보통', 'low': '낮음', 'info': '참고'}
 _EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbb4d33'  # git's empty tree object
 
 
@@ -28,6 +27,10 @@ class ReviewResult:
     report_md: str
     llm: Optional[dict] = None
     fail_on: str = 'none'
+    label: str = ''
+
+    def to_terminal(self, is_colored: bool = True) -> str:
+        return render_terminal(self.label, self.profile_name, self.changed_files, self.findings, self.notes, is_colored)
 
     def count(self, min_severity: str = 'info') -> int:
         floor = severity_rank(min_severity)
@@ -121,47 +124,6 @@ def dedup(findings: List[Finding]) -> List[Finding]:
         if cur is None or severity_rank(f.severity) > severity_rank(cur.severity):
             best[key] = f
     return sorted(best.values(), key=lambda f: (-severity_rank(f.severity), f.file, f.line, f.rule_id))
-
-
-def findings_markdown(findings: List[Finding]) -> str:
-    if not findings:
-        return '탐지된 항목이 없습니다.\n'
-    lines: List[str] = []
-    nd = ns = 0
-    for f in findings:
-        if f.category == 'security':
-            ns += 1
-            lines.append(f'### [보안 주의 {ns}] {f.message}')
-        else:
-            nd += 1
-            lines.append(f'### [결함 {nd}] {f.message}')
-        loc = f'`{f.file}`' + (f' (line {f.line}' + (f'-{f.end_line}' if f.end_line > f.line else '') + ')' if f.line > 0 else '') if f.file else '(위치 미상)'
-        lines.append(f'- **위치**: {loc}')
-        lines.append(f'- **심각도**: {_SEV_LABEL.get(f.severity, f.severity)} / **분류**: {f.category} / **규칙**: `{f.rule_id}` ({f.analyzer})')
-        if f.evidence:
-            lines += ['```', f.evidence.replace('```', "'''"), '```']
-        lines.append('')
-    return '\n'.join(lines)
-
-
-def _demote(md: str) -> str:
-    return re.sub(r'(?m)^(#{1,4}) ', lambda m: '#' * (len(m.group(1)) + 2) + ' ', md)
-
-
-def build_report_md(label: str, profile_name: str, files: List[str], findings: List[Finding],
-                    notes: List[str], extras: Dict[str, str]) -> str:
-    out = ['## 1. 변경 요약 및 영향 범위', f'- **리뷰 범위**: `{label}`', f'- **프로파일**: `{profile_name}`',
-           f"- **변경 파일 ({len(files)}개)**: " + (', '.join(f'`{f}`' for f in files[:20]) or '(없음)')
-           + (f' 외 {len(files) - 20}개' if len(files) > 20 else '')]
-    if findings:
-        by = {s: sum(1 for f in findings if f.severity == s) for s in reversed(SEVERITY_ORDER)}
-        out.append('- **탐지 건수**: ' + ', '.join(f'{_SEV_LABEL[s]} {n}' for s, n in by.items() if n))
-    for n in notes:
-        out.append(f'- 참고: {n}')
-    out += ['', '---', '', '## 2. 사이드이펙트 및 결함 분석', '', findings_markdown(findings)]
-    for name, md in extras.items():
-        out += [f'<details><summary>{name} 분석기 상세</summary>', '', _demote(md), '', '</details>', '']
-    return '\n'.join(out).rstrip() + '\n'
 
 
 # ---------------------------------------------------------------- run
@@ -276,4 +238,4 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
                 report_md = build_report_md(label, profile_name, changed, findings, notes, extras)
 
     return ReviewResult(findings=findings, notes=notes, profile_name=profile_name, changed_files=changed,
-                        report_md=report_md, llm=llm, fail_on=profile.fail_on)
+                        report_md=report_md, llm=llm, fail_on=profile.fail_on, label=label)

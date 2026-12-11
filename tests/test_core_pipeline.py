@@ -53,7 +53,7 @@ class PipelineTests(Repo):
         self.assertEqual(res.profile_name, "python")
         self.assertEqual(res.changed_files, ["app/conf.py"])
         self.assertNotIn("hunter2hunter2", res.report_md)
-        self.assertIn("## 2. 사이드이펙트 및 결함 분석", res.report_md)
+        self.assertIn("| # | 심각도 | 위치 | 내용 |", res.report_md)
         self.assertEqual(res.count("high"), 1)
         self.assertEqual(res.count("critical"), 0)
 

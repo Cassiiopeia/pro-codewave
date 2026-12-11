@@ -29,7 +29,7 @@ class PrePush(unittest.TestCase):
             pushed = subprocess.run(['git', *git, 'push', 'origin', 'HEAD:main'], capture_output=True, text=True, env=environment)
             output = pushed.stdout + pushed.stderr
             self.assertNotEqual(0, pushed.returncode, output)
-            self.assertEqual(1, output.count('## 2. '), output)
+            self.assertEqual(1, output.count('병합 전 확인 필요'), output)
             self.assertNotIn('No module named', output)
 
 
