@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Optional
 
 from procodewave.core.profile import ProfileError
+from procodewave.core.settings import load_effective_settings, user_config_path
 from procodewave.endpoint_indexer import build_endpoint_mapping
 from procodewave.git_ops import (
     get_diff_text,
@@ -184,7 +185,7 @@ def _run_review(*args, **kwargs):
 def cmd_review(args: argparse.Namespace) -> int:
     repo_root = resolve_repo_root(args.repo_path)
     llm_opts = {k: v for k, v in (
-        ("provider", args.llm_provider), ("model", args.llm_model), ("base_url", args.llm_base_url),
+        ("engine", args.llm_engine), ("provider", args.llm_provider), ("model", args.llm_model), ("base_url", args.llm_base_url),
     ) if v}
     result = _run_review(
         repo_root, args.base, args.head or "HEAD",
@@ -248,8 +249,22 @@ def _detect_profile(repo_root: Path):
     return name, _PRESETS[name], counts
 
 
+def _init_from_example(repo_root: Path, is_overwrite: bool) -> int:
+    example = Path(__file__).resolve().parent.parent / "config.example.yml"
+    target = repo_root / ".pro-codewave.yml"
+    if not example.is_file():
+        raise RuntimeError(f"예시 파일이 없습니다: {example}")
+    if target.exists() and not is_overwrite:
+        raise RuntimeError(f"{target} 이미 존재합니다. 덮어쓰려면 --force")
+    target.write_text(example.read_text(encoding="utf-8"), encoding="utf-8")
+    print(f"[procodewave] 생성: {target} (config.example.yml 복사, 항목을 확인해 수정)")
+    return 0
+
+
 def cmd_profile(args: argparse.Namespace) -> int:
     repo_root = resolve_repo_root(args.repo_path)
+    if args.profile_cmd == "init" and args.from_example:
+        return _init_from_example(repo_root, args.force)
     if args.profile_cmd == "detect":
         name, analyzers, counts = _detect_profile(repo_root)
         print(f"profile: {name}")
@@ -286,6 +301,17 @@ def cmd_profile(args: argparse.Namespace) -> int:
     ]
     target.write_text("\n".join(lines), encoding="utf-8")
     print(f"[procodewave] 생성: {target} (profile={name}, analyzers={', '.join(analyzers)})")
+    return 0
+
+
+def cmd_config(args: argparse.Namespace) -> int:
+    repo_root = resolve_repo_root(args.repo_path)
+    data, sources, notes = load_effective_settings(repo_root)
+    # 비밀값은 출력하지 않음
+    if isinstance(data.get("llm"), dict) and data["llm"].get("api_key"):
+        data["llm"]["api_key"] = "***"
+    print(json.dumps({"user_config": str(user_config_path()), "sources": sources, "notes": notes, "settings": data},
+                     ensure_ascii=False, indent=2))
     return 0
 
 
@@ -355,6 +381,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_rev.add_argument("--llm", action="store_true", help="Add LLM review")
     p_rev.add_argument("--llm-provider", help="anthropic | openai")
     p_rev.add_argument("--llm-model")
+    p_rev.add_argument("--llm-engine", choices=["api", "claude-cli", "codex-cli"],
+                       help="api (default) or a logged-in agent CLI, read-only")
     p_rev.add_argument("--llm-base-url")
     p_rev.add_argument("--format", choices=["md", "json", "sarif"], default="md")
     p_rev.add_argument("--output", help="Write result to FILE (utf-8)")
@@ -370,8 +398,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_pi = prof_sub.add_parser("init", help="Write a starter .pro-codewave.yml")
     p_pi.add_argument("--repo-path")
     p_pi.add_argument("--profile", help="java-web | python | node | go | generic (default: detected)")
+    p_pi.add_argument("--from-example", action="store_true", help="Copy config.example.yml with all comments")
     p_pi.add_argument("--force", action="store_true", help="Overwrite existing file")
     p_pi.set_defaults(func=cmd_profile)
+
+    p_cfg = sub.add_parser("config", help="Show the effective settings (user + project)")
+    cfg_sub = p_cfg.add_subparsers(dest="config_cmd", required=True)
+    p_cs = cfg_sub.add_parser("show")
+    p_cs.add_argument("--repo-path")
+    p_cs.set_defaults(func=cmd_config)
 
     p_hook = sub.add_parser("hook", help="Install/uninstall pre-push hook running `pro-codewave review`")
     hook_sub = p_hook.add_subparsers(dest="hook_cmd", required=True)

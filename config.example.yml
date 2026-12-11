@@ -45,6 +45,9 @@ exclude:
 
 # [의미] LLM 리뷰 단계(선택, 비용 발생). 키가 없으면 정적 결과만 낸다.
 llm:
+  # [의미] 실행 방식. [선택지] api | claude-cli | codex-cli
+  # [판단] 로컬에 로그인된 CLI 가 있으면 CLI(키 불필요), CI 는 api.
+  engine: api
   # [선택지] anthropic | openai(호환 엔드포인트) | none
   # [판단] 사용자가 LLM 사용을 원하지 않거나 키가 없으면 none.
   provider: none

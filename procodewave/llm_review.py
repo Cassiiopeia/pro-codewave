@@ -8,6 +8,8 @@ import urllib.error
 import urllib.request
 from typing import Callable, Dict, List, Optional, Tuple
 
+from procodewave.llm_cli import call_cli
+
 ANTHROPIC_DEFAULT_URL = "https://api.anthropic.com"
 ANTHROPIC_DEFAULT_MODEL = "claude-sonnet-4-5"
 ANTHROPIC_VERSION = "2023-06-01"
@@ -230,7 +232,8 @@ def _fallback_markdown(static_report_md: str, meta: dict, reason: str) -> str:
 def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
                   provider: str = "anthropic", model: str = "", api_key: str = "",
                   base_url: str = "", max_diff_chars: int = 120000,
-                  http_post: Optional[Callable] = None) -> Dict[str, object]:
+                  http_post: Optional[Callable] = None, engine: str = "api",
+                  repo_root: Optional[str] = None, cli_runner: Optional[Callable] = None) -> Dict[str, object]:
     """Review one commit with an LLM.
 
     meta keys: repo, branch, sha, subject, author, changed_files(list).
@@ -239,15 +242,18 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
     """
     meta = meta or {}
     static_report_md = static_report_md or ""
-    if not api_key:
+    if engine == "api" and not api_key:
         return {
             "markdown": _fallback_markdown(static_report_md, meta, "API 키 없음"),
             "defect_count": 0, "security_count": 0, "llm_used": False,
         }
     try:
         user = _build_user_message(diff_text, static_report_md, meta, max_diff_chars)
-        text = _call_llm(provider, model, api_key, base_url, SYSTEM_PROMPT, user,
-                         http_post or _default_http_post)
+        if engine == "api":
+            text = _call_llm(provider, model, api_key, base_url, SYSTEM_PROMPT, user,
+                             http_post or _default_http_post)
+        else:
+            text = call_cli(engine, model, SYSTEM_PROMPT, user, repo_root, cli_runner)
         md = _normalize_markdown(text)
     except Exception as e:  # noqa: BLE001 - contract: never raise
         reason = "LLM 호출 실패: {}".format(type(e).__name__)

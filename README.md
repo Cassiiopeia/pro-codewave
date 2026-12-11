@@ -53,11 +53,23 @@ pro-codewave hook uninstall                  # 훅 제거, 백업해 둔 기존 
 
 ## 프로파일 (.pro-codewave.yml)
 
-저장소 루트의 `.pro-codewave.yml`(또는 `.pro-codewave.json`)이 어떤 분석기를 돌릴지, 제외 경로, LLM, `fail_on`을 정합니다. 파일이 없으면 변경 파일의 언어로 자동 감지합니다. YAML은 `pyyaml`이 있을 때만 읽고, 없으면 JSON을 사용하세요. 스키마는 [docs/DESIGN.md](docs/DESIGN.md) 참고.
+저장소 루트의 `.pro-codewave.yml`(또는 `.pro-codewave.json`)이 어떤 분석기를 돌릴지, 제외 경로, LLM, `fail_on`을 정합니다. 파일이 없으면 변경 파일의 언어로 자동 감지합니다. YAML은 `pyyaml`이 있을 때만 읽고, 없으면 JSON을 사용하세요. 모든 키의 설명은 [config.example.yml](config.example.yml) 참고.
 
 ```sh
 pro-codewave profile detect                  # 감지된 프로파일과 분석기 출력
 pro-codewave profile init [--profile python] [--force]   # 시작용 .pro-codewave.yml 생성
+pro-codewave profile init --from-example     # 주석 달린 config.example.yml 복사
+pro-codewave config show                     # 합쳐진 최종 설정 확인
+```
+
+설정은 3계층입니다: 기본값 → 사용자(`~/.pro-codewave/config.json`) → 프로젝트(`.pro-codewave.yml`). 뒤가 앞을 덮습니다.
+
+### LLM 엔진
+
+```sh
+pro-codewave review --llm                              # API 키 사용 (api)
+pro-codewave review --llm --llm-engine claude-cli      # 로그인된 Claude Code, Read/Grep/Glob 만 허용
+pro-codewave review --llm --llm-engine codex-cli       # 로그인된 Codex, read-only sandbox (명령 실행은 가능)
 ```
 
 ## npx 사용
