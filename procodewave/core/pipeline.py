@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from procodewave import __version__
 from procodewave.core.diffutil import DiffFile, filter_diff, make_excluder, parse_diff
-from procodewave.core.finding import SEVERITY_ORDER, Finding, severity_rank
+from procodewave.core.finding import SEVERITY_ORDER, Finding, severity_rank, lower_test_findings
 from procodewave.core.report_view import build_report_md, render_terminal
 from procodewave.core.profile import Profile, resolve_profile
 from procodewave.core.settings import load_effective_settings
@@ -207,7 +207,7 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
                 notes.append(str(e))
             except Exception as e:  # noqa: BLE001 - one analyzer failing must not hide the others
                 notes.append(f'분석기 `{name}` 실패: {type(e).__name__}: {e}')
-    findings = dedup(findings)
+    findings = lower_test_findings(dedup(findings))
     profile_name = '+'.join(used_names) if used_names else profile.name
 
     report_md = build_report_md(label, profile_name, changed, findings, notes, extras, link_base)
