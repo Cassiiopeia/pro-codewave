@@ -1,0 +1,29 @@
+"""여러 언어: 혼합 변경, 추가 규칙"""
+import tempfile
+import unittest
+from pathlib import Path
+
+from procodewave.analyzers.base import AnalyzerContext
+from procodewave.analyzers.generic import GenericAnalyzer
+from procodewave.core.profile import build_profile
+
+
+class MixedLanguageTest(unittest.TestCase):
+    def test_every_language_analyzer_runs(self):
+        with tempfile.TemporaryDirectory() as folder:
+            profile = build_profile({}, Path(folder), ['a.java', 'b.py', 'c.py'])
+        names = [name for name, _ in profile.analyzers]
+        self.assertEqual(profile.name, 'python+java-web')
+        self.assertTrue({'java-web', 'ruff', 'generic'} <= set(names))
+        self.assertEqual(names.count('generic'), 1)
+
+
+class AddedRuleTest(unittest.TestCase):
+    def test_php_and_rust(self):
+        cases = {'a.php': ['eval($_GET["c"]);', 'system($command);'],  # pro-codewave:ignore
+                 'main.rs': ['builder.danger_accept_invalid_certs(true)']}  # pro-codewave:ignore
+        for path, lines in cases.items():
+            for line in lines:
+                diff = f'diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n@@ -0,0 +1 @@\n+{line}\n'
+                context = AnalyzerContext(repo_root='.', base=None, head=None, diff_text=diff, changed_files=[path])
+                self.assertTrue(GenericAnalyzer().run(context), line)

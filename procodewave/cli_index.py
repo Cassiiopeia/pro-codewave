@@ -150,7 +150,14 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             repo_root = resolve_repo_root(args.repo_path)
             cache_dir = get_repo_cache_dir(repo_root, args.index_dir)
             print(f"- Repo     : {repo_root}")
-            print(f"- Cache    : {cache_dir} (meta={'exists' if (cache_dir / 'meta.json').exists() else 'none'})")
+            print(f"- Cache    : {cache_dir}")
+            meta_file = cache_dir / "meta.json"
+            if meta_file.exists():
+                meta = json.loads(meta_file.read_text(encoding="utf-8"))
+                print(f"- Index    : {meta.get('indexed_at')} · SQL {meta.get('sql_count')}건 · "
+                      f"엔드포인트 {meta.get('endpoint_count')}건 · Joern {'사용' if (meta.get('joern') or {}).get('ok') else '없음'}")
+            else:
+                print("- Index    : init 기록 없음 (review 는 Java 색인을 자동 생성, Joern 호출 그래프만 init 필요)")
         except Exception as exc:
             print(f"- Repo     : {exc}")
     return 0

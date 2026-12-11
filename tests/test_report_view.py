@@ -8,10 +8,16 @@ FINDING = Finding('r.x', 'high', 'security', 'a.py', 3, '파이프 | 포함 <tag
 
 
 class ReportView(unittest.TestCase):
-    def test_markdown_table_is_escaped(self):
+    def test_same_message_is_grouped_with_links(self):
+        findings = [Finding('r.x', 'medium', 'defect', 'src/a/B.java', line, '같은 내용') for line in (3, 9)]
+        report = build_report_md('x', 'java-web', ['src/a/B.java'], findings, [], {}, 'https://h/o/r/blob/abc')
+        self.assertIn('2곳', report)
+        self.assertIn('[`B.java:9`](https://h/o/r/blob/abc/src/a/B.java#L9)', report)
+
+    def test_markdown_text_is_escaped(self):
         report = build_report_md('main...HEAD', 'python', ['a.py'], [FINDING], [], {})
         self.assertIn('병합 전 확인 필요: 1건', report)
-        self.assertIn('파이프 \\| 포함 &lt;tag>', report)
+        self.assertIn('파이프 | 포함 &lt;tag>', report)
         self.assertIn('<details open>', report)
 
     def test_empty_and_plain_terminal(self):

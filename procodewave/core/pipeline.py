@@ -130,7 +130,7 @@ def dedup(findings: List[Finding]) -> List[Finding]:
 
 def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, staged: bool = False,
                working: bool = False, profile_path: Optional[str] = None, use_llm: bool = False,
-               llm_opts: Optional[dict] = None, meta: Optional[dict] = None) -> ReviewResult:
+               llm_opts: Optional[dict] = None, meta: Optional[dict] = None, link_base: str = '') -> ReviewResult:
     """Review a git range (base...head), the staged changes, or the working tree (uncommitted vs HEAD)."""
     from procodewave.analyzers import get_analyzer
     from procodewave.analyzers.base import AnalyzerContext, AnalyzerSkipped
@@ -210,7 +210,7 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
     findings = dedup(findings)
     profile_name = '+'.join(used_names) if used_names else profile.name
 
-    report_md = build_report_md(label, profile_name, changed, findings, notes, extras)
+    report_md = build_report_md(label, profile_name, changed, findings, notes, extras, link_base)
     llm: Optional[dict] = None
     if use_llm:
         opts = {**profile.llm, **(llm_opts or {})}
@@ -220,13 +220,13 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
         key = _llm_key(provider, opts) if engine == 'api' and provider != 'none' else ''
         if engine == 'api' and not key:
             notes.append('LLM 리뷰 건너뜀: 프로바이더 none 이거나 API 키 없음 (정적 결과만 출력)')
-            report_md = build_report_md(label, profile_name, changed, findings, notes, extras)
+            report_md = build_report_md(label, profile_name, changed, findings, notes, extras, link_base)
         else:
             from procodewave.llm_review import review_commit
             m = dict(_default_meta(repo_root, head or 'HEAD', changed))
             m.update(meta or {})
             m.setdefault('changed_files', changed)
-            static_md = build_report_md(label, profile_name, changed, findings, notes, extras)
+            static_md = build_report_md(label, profile_name, changed, findings, notes, extras, link_base)
             llm = review_commit(diff, static_md, m, provider=provider, model=str(opts.get('model') or ''),
                                 api_key=key, base_url=str(opts.get('base_url') or ''),
                                 max_diff_chars=int(opts.get('max_diff_chars') or 120000),
@@ -235,7 +235,7 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
                 report_md = str(llm.get('markdown') or report_md)
             else:
                 notes.append('LLM 호출 실패 — 정적 결과만 출력')
-                report_md = build_report_md(label, profile_name, changed, findings, notes, extras)
+                report_md = build_report_md(label, profile_name, changed, findings, notes, extras, link_base)
 
     return ReviewResult(findings=findings, notes=notes, profile_name=profile_name, changed_files=changed,
                         report_md=report_md, llm=llm, fail_on=profile.fail_on, label=label)
