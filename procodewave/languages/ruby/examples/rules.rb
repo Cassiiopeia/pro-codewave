@@ -10,13 +10,13 @@ def run(input, http, runner)
   runner.eval(input)
 
   # semgrep-only
-  # ruleid: generic.tls-verify-disabled
+  # ruleid: ruby.tls-verify-none
   http.verify_mode = OpenSSL::SSL::VERIFY_NONE
   # semgrep-only
-  # ruleid: generic.tls-verify-disabled
+  # ruleid: ruby.tls-verify-none
   options = { verify_mode: OpenSSL::SSL::VERIFY_NONE }
-  # ok: generic.tls-verify-disabled
+  # ok: ruby.tls-verify-none
   http.verify_mode = OpenSSL::SSL::VERIFY_PEER
-  # ok: generic.tls-verify-disabled
+  # ok: ruby.tls-verify-none
   help_text = "VERIFY_NONE"
 end

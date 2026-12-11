@@ -6,3 +6,4 @@ rules:
     metadata: {severity: low, category: security}
     pattern-either:
       - pattern: $CLIENT.badCertificateCallback = (...) => true;
+      - pattern: $CLIENT.badCertificateCallback = (...) { return true; };

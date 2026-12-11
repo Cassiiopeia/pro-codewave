@@ -50,7 +50,7 @@ working tree · python · 파일 1개
 
 | 대상 | 수준 |
 |---|---|
-| Java · Spring · MyBatis · JSP | SQL 주입, XSS, null 가드, 형제 파일 호출 비대칭, SQL ↔ DAO ↔ Controller ↔ 화면 추적 |
+| Java · Spring · MyBatis · JSP | SQL 주입, XSS, null 가드, 명령 실행·TLS 검증 해제(semgrep), SQL ↔ DAO ↔ Controller ↔ 화면 추적 |
 | Python · JS/TS | 문법을 읽는 semgrep 규칙(eval · 셸 명령 · TLS 검증 해제), 비밀키 노출 + ruff · bandit · eslint (자동 설치) |
 | Go · Rust | semgrep 규칙(TLS 검증 해제, Go 셸 명령), 비밀키 노출 + gosec (Go 필요, clippy 는 설정으로 켬) |
 | Kotlin · PHP · Ruby | semgrep 규칙(TLS 검증 해제와 일부 명령 실행·eval), 비밀키 노출 |

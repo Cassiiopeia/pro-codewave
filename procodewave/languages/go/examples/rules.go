@@ -4,9 +4,16 @@ package examples
 func tlsConfig(config *tls.Config) {
 	// ruleid: generic.tls-verify-disabled
 	_ = &tls.Config{InsecureSkipVerify: true}
-	// semgrep-only
 	// ruleid: generic.tls-verify-disabled
+	_ = Options{InsecureSkipVerify: true}
+	// ruleid: go.tls-skip-verify-assigned
 	config.InsecureSkipVerify = true
+	// ruleid: go.tls-skip-verify-assigned
+	config.TLS.InsecureSkipVerify = true
+	// ok: go.tls-skip-verify-assigned
+	config.InsecureSkipVerify = false
+	// ok: go.tls-skip-verify-assigned
+	_ = "config.InsecureSkipVerify = true"
 	// ok: generic.tls-verify-disabled
 	_ = &tls.Config{InsecureSkipVerify: false}
 	// ok: generic.tls-verify-disabled

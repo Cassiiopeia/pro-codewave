@@ -13,9 +13,16 @@ class Rules {
     }
 
     void tls(Object builder) {
-        // semgrep-only
-        // ruleid: generic.tls-verify-disabled
+        // ruleid: java.noop-hostname-verifier
         use(NoopHostnameVerifier.INSTANCE);
+        // ruleid: java.noop-hostname-verifier
+        verifier(NoopHostnameVerifier.INSTANCE);
+        // ok: java.noop-hostname-verifier
+        use(new DefaultHostnameVerifier());
+        // ok: java.noop-hostname-verifier
+        String name = "NoopHostnameVerifier.INSTANCE";
+        // ruleid: generic.tls-verify-disabled
+        use(ALLOW_ALL_HOSTNAME_VERIFIER);
         // ruleid: generic.tls-verify-disabled
         use(SSLConnectionSocketFactory.ALLOW_ALL_HOSTNAME_VERIFIER);
         // ok: generic.tls-verify-disabled

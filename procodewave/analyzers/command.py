@@ -14,7 +14,7 @@ from procodewave.tools import TOOLS, ensure_tool, tool_dir
 
 from .base import (Analyzer, AnalyzerContext, AnalyzerSkipped, find_executable,
                    normalize_path, run_process)
-from .presets import BUILD_SCRIPT_PRESETS, MANAGED_OVERRIDES, PRESETS
+from .presets import BUILD_SCRIPT_PRESETS, FORK_ARGUMENTS, MANAGED_OVERRIDES, PRESETS
 
 _ESLINT_CONFIG = LANGUAGES_DIR / 'node' / 'eslint.config.mjs'
 # 무엇을 실행할지 정하는 옵션
@@ -133,6 +133,16 @@ def _split_cmd(cmd: Any) -> List[str]:
     return parts if posix else [p[1:-1] if len(p) > 1 and p[0] == p[-1] and p[0] in '"\'' else p for p in parts]
 
 
+def _tool_environment(name: str, is_repo_trusted: bool) -> Optional[Dict[str, str]]:
+    if name != 'gosec':
+        return None
+    # 저장소의 cgo 설정으로 C 컴파일러를 실행하지 않음, fork PR 은 다른 Go 버전도 받지 않음
+    environment = dict(os.environ, CGO_ENABLED='0')
+    if not is_repo_trusted:
+        environment['GOTOOLCHAIN'] = 'local'
+    return environment
+
+
 class CommandAnalyzer(Analyzer):
     def __init__(self, name: str = 'command', preset: Optional[Dict[str, Any]] = None):
         self.name = name
@@ -187,7 +197,11 @@ class CommandAnalyzer(Analyzer):
         elif opts.get('append_files', True):
             args += files
         fmt = str(opts.get('format') or 'sarif').lower()
-        proc = run_process(args, ctx.repo_root, int(opts.get('timeout') or 300))
+        if not ctx.is_repo_trusted and is_preset:
+            # fork PR: 코드 안의 제외 주석을 인정하지 않음 (옵션은 검사 대상 앞에)
+            args[1 + (self.name == 'ruff'):1 + (self.name == 'ruff')] = FORK_ARGUMENTS.get(self.name, [])
+        environment = _tool_environment(self.name, ctx.is_repo_trusted)
+        proc = run_process(args, ctx.repo_root, int(opts.get('timeout') or 300), environment)
         out = proc.stdout or ''
         if fmt == 'text-regex':
             out = out + '\n' + (proc.stderr or '')

@@ -7,8 +7,8 @@ rules:
     metadata: {severity: high, category: security}
     pattern-either:
       - patterns:
-          - pattern: eval($CODE)
-          - pattern-not: eval("...")
+          - pattern: eval($CODE, ...)
+          - pattern-not: eval("...", ...)
       - patterns:
           - pattern: new Function(..., $CODE)
           - pattern-not: new Function(..., "...")

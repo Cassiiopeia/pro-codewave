@@ -18,6 +18,8 @@ MANAGED_OVERRIDES = {
 
 # 검사 중에 저장소의 빌드 스크립트를 실행하는 도구
 BUILD_SCRIPT_PRESETS = ('cargo-clippy',)
+# fork PR 에서 추가하는 옵션: 코드 안의 제외 주석 무시
+FORK_ARGUMENTS = {'gosec': ['-nosec'], 'bandit': ['--ignore-nosec'], 'ruff': ['--ignore-noqa']}
 
 PRESETS = {
     'ruff': {

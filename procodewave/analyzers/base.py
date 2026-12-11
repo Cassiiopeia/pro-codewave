@@ -54,10 +54,11 @@ def find_executable(name: str, repo_root: Path, is_local_allowed: bool = False) 
     return None
 
 
-def run_process(args: Sequence[str], cwd: Path, timeout: int = 300) -> subprocess.CompletedProcess:
+def run_process(args: Sequence[str], cwd: Path, timeout: int = 300,
+                environment: Optional[Dict[str, str]] = None) -> subprocess.CompletedProcess:
     try:
         return subprocess.run(list(args), cwd=str(cwd), capture_output=True, text=True,
-                              encoding='utf-8', errors='replace', timeout=timeout)
+                              encoding='utf-8', errors='replace', timeout=timeout, env=environment)
     except subprocess.TimeoutExpired:
         raise RuntimeError(f'`{os.path.basename(args[0])}` {timeout}초 초과')
     except OSError as e:

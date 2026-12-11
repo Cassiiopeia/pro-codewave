@@ -5,14 +5,17 @@ rules:
     message: 변수를 eval 로 실행 (코드 주입 위험)
     metadata: {severity: high, category: security}
     patterns:
-      - pattern: eval($CODE)
-      - pattern-not: eval("...")
+      - pattern-either:
+          - pattern: eval($CODE, ...)
+          - pattern: exec($CODE, ...)
+      - pattern-not: eval("...", ...)
+      - pattern-not: exec("...", ...)
 
-  - id: generic.tls-verify-disabled
+  - id: ruby.tls-verify-none
     languages: [ruby]
-    severity: ERROR
-    message: TLS 인증서 검증 비활성화
-    metadata: {severity: high, category: security}
+    severity: WARNING
+    message: TLS 인증서 검증 비활성화 (VERIFY_NONE)
+    metadata: {severity: low, category: security}
     pattern-either:
       - pattern: $HTTP.verify_mode = OpenSSL::SSL::VERIFY_NONE
-      - pattern: OpenSSL::SSL::VERIFY_NONE
+      - pattern: "{..., verify_mode: OpenSSL::SSL::VERIFY_NONE, ...}"

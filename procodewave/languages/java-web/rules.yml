@@ -14,7 +14,17 @@ rules:
     message: TLS 인증서 검증 비활성화
     metadata: {severity: high, category: security}
     pattern-either:
-      - pattern: SSLConnectionSocketFactory.ALLOW_ALL_HOSTNAME_VERIFIER
-      - pattern: NoopHostnameVerifier.INSTANCE
-      - pattern: new TrustAllCerts(...)
-      - pattern: TrustAllCerts()
+      - pattern: ALLOW_ALL_HOSTNAME_VERIFIER
+      - pattern: $OWNER.ALLOW_ALL_HOSTNAME_VERIFIER
+      - patterns:
+          - pattern-either:
+              - pattern: new $TYPE(...)
+              - pattern: class $TYPE { ... }
+          - metavariable-regex: {metavariable: $TYPE, regex: .*TrustAllCerts}
+
+  - id: java.noop-hostname-verifier
+    languages: [java, kotlin]
+    severity: WARNING
+    message: 호스트 이름 검증을 하지 않음 (NoopHostnameVerifier)
+    metadata: {severity: low, category: security}
+    pattern: NoopHostnameVerifier.INSTANCE

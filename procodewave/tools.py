@@ -167,7 +167,7 @@ def _install(spec: ToolSpec, runner: Callable, lock: Path) -> str:
             os.utime(str(lock))
         try:
             # GOBIN: go 도구도 설치 폴더 안에만 설치
-            done = runner(command, capture_output=True, text=True, errors='replace',
+            done = runner(command, cwd=str(folder), capture_output=True, text=True, errors='replace',
                           timeout=_INSTALL_TIMEOUT_SECONDS, env=dict(os.environ, GOBIN=str(folder / 'bin')))
         except (OSError, subprocess.TimeoutExpired) as error:
             return f'설치 실패: {error}'

@@ -95,7 +95,7 @@ class SemgrepRulesAnalyzer(Analyzer):
                          int(ctx.options.get('timeout') or _TIMEOUT_SECONDS))
         rule_ids = {rule_id for _, _, ids in used for rule_id in ids}
         findings = [finding for result in data.get('results') or []
-                    for finding in self._to_findings(result, rule_ids, added, written)]
+                    for finding in self._to_findings(result, rule_ids, added, written, ctx.is_repo_trusted)]
         # 변환까지 끝난 뒤에 글자 패턴 제외 (중간에 실패하면 패턴 검사가 대신함)
         self._mark_covered(ctx, data, used)
         return findings
@@ -112,14 +112,15 @@ class SemgrepRulesAnalyzer(Analyzer):
                 if path.lower().endswith(extensions):
                     ctx.covered.update((path, rule_id) for rule_id in ids)
 
-    def _to_findings(self, result: dict, rule_ids: set, added: dict, written: dict) -> List[Finding]:
+    def _to_findings(self, result: dict, rule_ids: set, added: dict, written: dict,
+                     is_repo_trusted: bool) -> List[Finding]:
         path = str(result.get('path') or '').replace('\\', '/')
         # check_id 에는 설정 파일 경로가 접두사로 붙음
         check_id = str(result.get('check_id') or '')
         rule_id = next((one for one in rule_ids if check_id == one or check_id.endswith('.' + one)), check_id)
         start, end = result['start']['line'], result['end']['line']
         line = next((number for number in range(start, end + 1) if number in added.get(path, {})), 0)
-        if not line or IGNORE_MARKER in added[path][line]:
+        if not line or (is_repo_trusted and IGNORE_MARKER in added[path][line]):
             return []
         extra = result.get('extra') or {}
         metadata = extra.get('metadata') or {}

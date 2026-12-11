@@ -18,7 +18,7 @@ from .report import format_markdown_report
 
 _JAVA_WEB_EXTS = ('.java', '.jsp', '.jspf', '.tag', '.xml', '.js')
 # order by 뒤의 치환은 대개 코드에서 만든 정렬 컬럼 (바인딩 불가 문법)
-_ORDER_BY_ONLY = re.compile(r'^(?:(?!\$\{|\$\w+\$).)*\border\s+by\b', re.I)
+_ORDER_BY_ONLY = re.compile(r'^(?:(?!\$\{|\$\w+\$).)*\border\s+by\s+(?:[\w.]+(?:\s+(?:asc|desc))?\s*,\s*)*\$', re.I)
 _LOC_RE = re.compile(r'''^(?P<file>[^\s"'()|]+?):(?P<line>\d+)(?:\s*\|\s*(?P<code>.*))?$''')
 
 # type -> (severity, category)

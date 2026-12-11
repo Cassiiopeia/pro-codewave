@@ -14,7 +14,8 @@
 ### 변경 (호환 주의)
 - Java: 형제 호출 누락 검사는 기본 꺼짐, `order by ${…}` 는 "낮음"
 - 내부망용 `--offline` / `-Offline` 옵션과 `wheels/` 제거
-- gosec 은 주입·TLS·키 길이 규칙만
+- gosec 은 주입·TLS·키 길이 규칙만, cgo 는 끄고 실행
+- fork PR 에서는 `pro-codewave:ignore`·`nosec`·`noqa` 제외 표시를 인정하지 않음
 - 언어 정의 위치: `procodewave/languages/<id>/`
 - 도구 결과는 추가된 줄만 보고, bandit 은 중간 이상·신뢰도 높음만, ruff 는 저장소 설정 대신 E9·F 규칙만
 - 자동 설치가 실패하면 1시간 동안 다시 시도하지 않음 (`tools install` 은 바로 시도)

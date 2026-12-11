@@ -51,15 +51,15 @@ class GenericAnalyzer(Analyzer):
                 continue
             is_document = df.path.lower().endswith(_DOCUMENT_SUFFIX)
             for no, text in df.added:
-                if len(text) > _MAX_LINE or IGNORE_MARKER in text:
+                # fork PR 에서는 제외 표시를 인정하지 않음 (작성자가 지적을 숨길 수 있음)
+                if len(text) > _MAX_LINE or (ctx.is_repo_trusted and IGNORE_MARKER in text):
                     continue
                 for rule_id, sev, cat, rx, msg, grp in _RULES:
                     if is_document and rule_id not in _DOCUMENT_RULES:
                         continue
-                    if (df.path, rule_id) in ctx.covered:
-                        continue
                     m = rx.search(text)
-                    if not m:
+                    # semgrep 이 검사한 규칙은 제외, 문자열로 실행하는 curl 명령만 유지
+                    if not m or ((df.path, rule_id) in ctx.covered and not m.group(0).startswith('curl')):
                         continue
                     if rule_id == 'generic.hardcoded-secret' and _PLACEHOLDER.match(m.group(1)):
                         continue

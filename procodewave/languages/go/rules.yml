@@ -5,8 +5,15 @@ rules:
     message: TLS 인증서 검증 비활성화
     metadata: {severity: high, category: security}
     pattern-either:
+      - pattern: "$TYPE{..., InsecureSkipVerify: true, ...}"
       - pattern: "tls.Config{..., InsecureSkipVerify: true, ...}"
-      - pattern: $CONFIG.InsecureSkipVerify = true
+
+  - id: go.tls-skip-verify-assigned
+    languages: [go]
+    severity: WARNING
+    message: TLS 인증서 검증 비활성화 (InsecureSkipVerify 대입)
+    metadata: {severity: low, category: security}
+    pattern: $CONFIG.InsecureSkipVerify = true
 
   - id: generic.os-command
     languages: [go]
