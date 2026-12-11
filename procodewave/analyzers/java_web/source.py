@@ -1,7 +1,7 @@
 """Java/XML 소스 해석: 감싸는 메서드, SQL id, diff 변경 지점"""
 import re
 from pathlib import Path
-from procodewave.git_ops import read_repo_lines, run_git
+from procodewave.git_ops import git_grep, read_repo_lines, run_git
 from typing import Dict, List, Optional, Tuple
 
 JAVA_CONTROL_KEYWORDS = {
@@ -149,11 +149,7 @@ def parse_diff_changes(repo_root: Path, diff_text: str, commit_hash: Optional[st
 
 
 def _git_grep_working_and_tracked(repo_root: Path, pattern: str, path_globs: List[str], commit_hash: Optional[str]) -> List[Tuple[str, str]]:
-    args = ["grep", "-I", "-E", pattern]
-    if commit_hash:
-        args.append(commit_hash)
-    args.extend(["--", *path_globs, ":(exclude)**/node_modules/**"])
-    res = run_git(repo_root, args)
+    res = git_grep(repo_root, ["-I"], pattern, commit_hash, [*path_globs, ":(exclude)**/node_modules/**"])
     hits: List[Tuple[str, str]] = []
     prefix = f"{commit_hash}:" if commit_hash else ""
     if res.returncode == 0:
