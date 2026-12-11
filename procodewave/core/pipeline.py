@@ -15,7 +15,7 @@ from procodewave.core.settings import load_effective_settings
 
 _SARIF_LEVEL = {'critical': 'error', 'high': 'error', 'medium': 'warning', 'low': 'note', 'info': 'note'}
 _SECURITY_SCORE = {'critical': '9.5', 'high': '8.0', 'medium': '5.5', 'low': '3.0', 'info': '0.1'}
-_EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbb4d33'  # git's empty tree object
+_EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'  # git's empty tree object
 
 
 @dataclass
