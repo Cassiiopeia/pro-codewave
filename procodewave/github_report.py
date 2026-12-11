@@ -26,8 +26,6 @@ def _run_core_pr(a, api, payload, repo, root, token, base: str, head: str) -> in
     else:
         fc = res.count(a.fail_on)
     _append_file("GITHUB_OUTPUT", f"fail_count={fc}")
-    notes = "".join(f"\n> ℹ️ {x}" for x in res.notes)
-    footer = f"\n\n---\n_범위: `{base[:12]}..{head[:12]}` · 프로파일: `{res.profile_name}`_"
     if not number:
         print("[procodewave] PR 번호를 찾을 수 없어 코멘트 생략 (step summary 만 기록)")
         return 0
@@ -37,12 +35,13 @@ def _run_core_pr(a, api, payload, repo, root, token, base: str, head: str) -> in
     if api is not None and n == 0:
         try:
             prev = select_sticky(_paginate(api, f"/repos/{repo}/issues/{number}/comments"))
-            lines = ((prev or {}).get("body") or "").splitlines()
-            resolved = bool(prev) and not (len(lines) > 1 and "결함 0건" in lines[1])
-        except (RuntimeError, IndexError):
+            previous_body = (prev or {}).get("body") or ""
+            # 이전에도 지적이 없던 PR 은 '해결됨' 표시 제외
+            resolved = bool(prev) and ("(해결됨)" in previous_body or "지적 사항 없음" not in previous_body)
+        except RuntimeError:
             resolved = False
     heading = f"## 🌊 ProCodeWave 리뷰{' (해결됨)' if resolved else ''}"
-    body = truncate_body(f"{MARKER}\n{heading}{notes}\n\n{res.report_md}{footer}", a.max_body_chars)
+    body = truncate_body(f"{MARKER}\n{heading}\n\n{res.report_md}", a.max_body_chars)
     if a.dry_run:
         print(f"[dry-run] PR #{number} 코멘트:\n{body}")
         return 0

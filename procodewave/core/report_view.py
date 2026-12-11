@@ -25,6 +25,11 @@ def _cell(text: str) -> str:
     return ' '.join(text.split()).replace('|', '\\|').replace('<', '&lt;')
 
 
+def _short_label(label: str) -> str:
+    # 40자 커밋 SHA > 7자 (범위 표시가 한 줄을 다 차지하는 문제)
+    return re.sub(r'\b([0-9a-f]{7})[0-9a-f]{33}\b', r'\1', label)
+
+
 def headline(findings: List[Finding]) -> str:
     if not findings:
         return '✅ 지적 사항 없음'
@@ -69,7 +74,7 @@ def _demote(markdown: str) -> str:
 def build_report_md(label: str, profile_name: str, files: List[str], findings: List[Finding],
                     notes: List[str], extras: Dict[str, str]) -> str:
     out = [f'### {headline(findings)}', '',
-           f'`{label}` · 프로파일 `{profile_name}` · 변경 파일 {len(files)}개', '']
+           f'`{_short_label(label)}` · 프로파일 `{profile_name}` · 변경 파일 {len(files)}개', '']
     if findings:
         out += _severity_table(findings) + [''] + _summary_table(findings) + ['', '#### 상세', '']
         for number, finding in enumerate(findings, 1):
@@ -87,7 +92,7 @@ def render_terminal(label: str, profile_name: str, files: List[str], findings: L
                     notes: List[str], is_colored: bool = True) -> str:
     paint = (lambda code, text: f'\033[{code}m{text}\033[0m') if is_colored else (lambda code, text: text)
     out = ['', paint('1', f'ProCodeWave  {headline(findings)}'),
-           paint('90', f'{label} · {profile_name} · 파일 {len(files)}개'), '']
+           paint('90', f'{_short_label(label)} · {profile_name} · 파일 {len(files)}개'), '']
     for number, f in enumerate(findings, 1):
         badge = paint(_ANSI_COLORS.get(f.severity, '0'), SEVERITY_LABELS.get(f.severity, f.severity))
         out += [f'{number:>3}. {badge}  {f.message}', paint('90', f'       {_location(f)}  ({f.rule_id})')]
