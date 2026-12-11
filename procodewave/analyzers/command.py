@@ -7,10 +7,16 @@ import re
 import shlex
 from typing import Any, Dict, List, Optional, Sequence
 
+from procodewave.core.diffutil import parse_diff
 from procodewave.core.finding import SEVERITY_ORDER, Finding
+from procodewave.core.languages import LANGUAGES_DIR
+from procodewave.tools import TOOLS, ensure_tool, tool_dir
 
 from .base import (Analyzer, AnalyzerContext, AnalyzerSkipped, find_executable,
                    normalize_path, run_process)
+from .presets import MANAGED_OVERRIDES, PRESETS
+
+_ESLINT_CONFIG = LANGUAGES_DIR / 'node' / 'eslint.config.mjs'
 
 _LEVEL_SEVERITY = {'error': 'high', 'warning': 'medium', 'note': 'low', 'none': 'info',
                    'critical': 'critical', 'high': 'high', 'medium': 'medium', 'low': 'low',
@@ -142,7 +148,13 @@ class CommandAnalyzer(Analyzer):
         return bool(self._files(self.preset, changed_files))
 
     def run(self, ctx: AnalyzerContext) -> List[Finding]:
-        opts = self._opts(ctx.options)
+        is_preset = self.name in PRESETS
+        if not is_preset and not ctx.is_repo_trusted:
+            raise AnalyzerSkipped(f'{self.name}: fork PR 에서는 저장소 설정의 명령을 실행하지 않음')
+        # 관리 설치본 사용 여부 (use_local_tools 면 PATH·node_modules)
+        is_managed = self.name in PRESETS and self.name in TOOLS and not ctx.is_local_tool_allowed
+        managed = MANAGED_OVERRIDES.get(self.name, {}) if is_managed else {}
+        opts = {**self.preset, **managed, **(ctx.options or {})}
         cmd = opts.get('cmd')
         if not cmd:
             raise AnalyzerSkipped(f'{self.name}: `cmd` 가 지정되지 않음')
@@ -150,10 +162,13 @@ class CommandAnalyzer(Analyzer):
         if not files:
             return []
         args = _split_cmd(cmd)
-        exe = find_executable(args[0], ctx.repo_root)
-        if not exe:
-            raise AnalyzerSkipped(f'{self.name}: 실행 파일 `{args[0]}` 없음 — 건너뜀')
-        args[0] = exe
+        if is_managed and args[0] == self.name:
+            args = self._managed_args(args)
+        else:
+            exe = find_executable(args[0], ctx.repo_root, ctx.is_local_tool_allowed)
+            if not exe:
+                raise AnalyzerSkipped(f'{self.name}: 실행 파일 `{args[0]}` 없음 — 건너뜀')
+            args[0] = exe
         if '{files}' in args:
             i = args.index('{files}')
             args[i:i + 1] = files
@@ -181,4 +196,24 @@ class CommandAnalyzer(Analyzer):
         else:
             raise AnalyzerSkipped(f'{self.name}: 알 수 없는 format `{fmt}`')
         keep = set(ctx.changed_files)
-        return [f for f in found if not f.file or f.file in keep]
+        found = [f for f in found if not f.file or f.file in keep]
+        if not is_preset:
+            return found
+        # 내장 도구: 추가된 줄의 결과만, 구문 분석 실패(rule 없음)는 제외
+        added = {item.path: {number for number, _ in item.added} for item in parse_diff(ctx.diff_text)}
+        return [f for f in found if f.rule_id != 'unknown' and (not f.line or f.line in added.get(f.file, ()))]
+
+    def _managed_args(self, args: List[str]) -> List[str]:
+        executable, reason = ensure_tool(self.name)
+        if not executable:
+            raise AnalyzerSkipped(f'{reason} — 건너뜀')
+        args = [str(executable)] + args[1:]
+        if self.name != 'eslint':
+            return args
+        # 설정·포매터는 설치 폴더 기준 (저장소 안의 파일은 읽지 않음)
+        folder = tool_dir(TOOLS['eslint'])
+        config = folder / 'eslint.config.mjs'
+        config.write_text(_ESLINT_CONFIG.read_text(encoding='utf-8'), encoding='utf-8')
+        formatter = folder / 'node_modules' / '@microsoft' / 'eslint-formatter-sarif' / 'sarif.js'
+        return [args[0], '--no-config-lookup', '--no-inline-config', '-c', str(config),
+                '--format', str(formatter)] + args[3:]

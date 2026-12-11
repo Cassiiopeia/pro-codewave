@@ -28,6 +28,8 @@ class AnalyzerContext:
     target_label: str = ''
     extras: Dict[str, str] = field(default_factory=dict)  # analyzer name -> extra markdown detail
     covered: Set[Tuple[str, str]] = field(default_factory=set)  # semgrep 이 검사한 (파일, rule_id)
+    is_local_tool_allowed: bool = False  # use_local_tools 설정
+    is_repo_trusted: bool = True  # fork PR 이면 False
 
 
 class Analyzer:
@@ -41,13 +43,13 @@ class Analyzer:
         raise NotImplementedError
 
 
-def find_executable(name: str, repo_root: Path) -> Optional[str]:
-    """shutil.which, also checking <repo>/node_modules/.bin."""
+def find_executable(name: str, repo_root: Path, is_local_allowed: bool = False) -> Optional[str]:
+    """PATH 검색, 허용한 경우에만 <repo>/node_modules/.bin 도 확인"""
     found = shutil.which(name)
     if found:
         return found
     local = os.path.join(str(repo_root), 'node_modules', '.bin')
-    if os.path.isdir(local):
+    if is_local_allowed and os.path.isdir(local):
         return shutil.which(name, path=local)
     return None
 
@@ -74,7 +76,7 @@ def normalize_path(repo_root: Path, uri: str) -> str:
     p = p.replace('\\', '/')
     if os.path.isabs(p) or (len(p) > 1 and p[1] == ':'):
         try:
-            p = os.path.relpath(p, str(repo_root)).replace('\\', '/')
+            p = os.path.relpath(os.path.realpath(p), os.path.realpath(str(repo_root))).replace('\\', '/')
         except ValueError:
             pass
     return p[2:] if p.startswith('./') else p

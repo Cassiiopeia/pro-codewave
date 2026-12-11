@@ -66,7 +66,7 @@ class PipelineTests(Repo):
         self.commit_file("a.py", "x = 1\n")
         with mock.patch("procodewave.analyzers.base.shutil.which", return_value=None):
             res = pipeline.run_review(self.root, "main")
-        self.assertTrue(any("ruff" in n and "없음" in n for n in res.notes), res.notes)
+        self.assertTrue(any("ruff" in n and "미설치" in n for n in res.notes), res.notes)
         self.assertTrue(any("bandit" in n for n in res.notes))
 
     def test_unknown_analyzer_note(self):

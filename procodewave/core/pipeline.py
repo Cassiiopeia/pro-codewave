@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from procodewave import __version__
 from procodewave.core.diffutil import DiffFile, filter_diff, make_excluder, parse_diff
 from procodewave.core.finding import SEVERITY_ORDER, Finding, severity_rank, lower_test_findings
+from procodewave.core import trust
 from procodewave.core.report_view import build_report_md, render_terminal
 from procodewave.core.profile import Profile, resolve_profile
 from procodewave.core.settings import load_effective_settings
@@ -115,8 +116,20 @@ def _default_meta(repo_root: Path, head: str, files: List[str]) -> Dict[str, Any
 
 # ---------------------------------------------------------------- findings
 
+# 외부 도구 rule_id > 같은 문제를 보는 내장 rule_id
+_EQUIVALENT_RULES = {
+    'B102': 'generic.dynamic-eval', 'B307': 'generic.dynamic-eval',
+    'B602': 'generic.os-command', 'B605': 'generic.os-command',
+    'B501': 'generic.tls-verify-disabled', 'B323': 'generic.tls-verify-disabled',
+    'B105': 'generic.hardcoded-secret', 'B106': 'generic.hardcoded-secret', 'B107': 'generic.hardcoded-secret',
+}
+
 def dedup(findings: List[Finding]) -> List[Finding]:
     """One finding per (file, line, rule_id); keeps the most severe. Sorted by severity desc, file, line."""
+    # 외부 도구가 같은 줄의 같은 문제를 잡으면 내장 rule_id 만 남김
+    reported = {(f.file, f.line, f.rule_id) for f in findings}
+    findings = [f for f in findings
+                if (f.file, f.line, _EQUIVALENT_RULES.get(f.rule_id)) not in reported]
     best: Dict[Tuple[str, int, str], Finding] = {}
     for f in findings:
         key = (f.file, f.line, f.rule_id)
@@ -182,6 +195,9 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
     if rest or not groups:
         groups.append((profile, rest))
 
+    is_repo_trusted = not trust.is_fork_pull_request()
+    is_local_tool_allowed = bool(data.get('use_local_tools')) and is_repo_trusted
+
     findings: List[Finding] = []
     extras: Dict[str, str] = {}
     used_names: List[str] = []
@@ -208,7 +224,8 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
                                       head=None if (staged or working) else head, diff_text=gdiff,
                                       changed_files=files, options=dict(opts), cache_dir=cache_dir,
                                       commit_hash=commit_hash, target_label=label, extras=extras,
-                                      covered=covered)
+                                      covered=covered, is_repo_trusted=is_repo_trusted,
+                                      is_local_tool_allowed=is_local_tool_allowed)
                 for f in an.run(ctx) or []:
                     if not f.analyzer:
                         f.analyzer = name
