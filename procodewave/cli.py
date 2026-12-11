@@ -9,6 +9,8 @@ from dataclasses import asdict
 from pathlib import Path
 from procodewave.core.profile import ProfileError
 from procodewave.git_ops import resolve_repo_root
+from procodewave.cli_tools import cmd_tools
+from procodewave.tools import AUTO_INSTALL_ENV
 from procodewave.cli_index import _write_meta, _check_index_staleness, cmd_init, cmd_check, cmd_cache_dir, cmd_doctor  # noqa: F401
 from procodewave.cli_profile import _detect_profile, _init_from_example, cmd_profile, cmd_config, cmd_hook  # noqa: F401
 
@@ -20,6 +22,8 @@ def _run_review(*args, **kwargs):
 
 def cmd_review(args: argparse.Namespace) -> int:
     repo_root = resolve_repo_root(args.repo_path)
+    if not args.no_install:
+        os.environ.setdefault(AUTO_INSTALL_ENV, "1")
     llm_opts = {k: v for k, v in (
         ("engine", args.llm_engine), ("provider", args.llm_provider), ("model", args.llm_model), ("base_url", args.llm_base_url),
     ) if v}
@@ -122,7 +126,15 @@ def build_parser() -> argparse.ArgumentParser:
     p_rev.add_argument("--output", help="Write result to FILE (utf-8)")
     p_rev.add_argument("--fail-on", choices=["none", "low", "medium", "high", "critical", "findings"],
                        default="none", help="Exit 1 when findings at/above this severity exist")
+    p_rev.add_argument("--no-install", action="store_true", help="Do not auto-install analysis tools")
     p_rev.set_defaults(func=cmd_review)
+
+    p_tools = sub.add_parser("tools", help="List or install analysis tools (~/.pro-codewave/tools)")
+    tools_sub = p_tools.add_subparsers(dest="tools_command", required=True)
+    tools_sub.add_parser("list").set_defaults(func=cmd_tools)
+    p_ti = tools_sub.add_parser("install")
+    p_ti.add_argument("names", nargs="*")
+    p_ti.set_defaults(func=cmd_tools)
 
     p_prof = sub.add_parser("profile", help="Detect or scaffold the .pro-codewave.yml profile")
     prof_sub = p_prof.add_subparsers(dest="profile_cmd", required=True)
