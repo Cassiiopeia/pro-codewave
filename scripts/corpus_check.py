@@ -18,6 +18,7 @@ from procodewave import tools  # noqa: E402
 from procodewave.core.pipeline import run_review  # noqa: E402
 
 BASELINE = ROOT / 'tests' / 'corpus.json'
+FETCH_ATTEMPTS = 3
 # git 의 빈 트리: 기준으로 쓰면 모든 줄이 추가된 줄
 EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 # 이 도구가 없으면 건수가 달라지므로 비교하지 않음 (gosec 은 Go 가 있는 환경만)
@@ -28,8 +29,16 @@ def checkout(folder: Path, url: str, commit: str) -> Path:
     if not (folder / '.git').is_dir():
         folder.mkdir(parents=True, exist_ok=True)
         subprocess.run(['git', 'init', '-q', str(folder)], check=True)
-    for command in (['fetch', '-q', '--depth', '1', url, commit], ['checkout', '-q', '--detach', commit]):
-        subprocess.run(['git', '-C', str(folder), *command], check=True)
+    git = ['git', '-C', str(folder)]
+    # 이미 받은 커밋은 다시 받지 않음
+    if subprocess.run(git + ['cat-file', '-e', f'{commit}^{{commit}}'], capture_output=True).returncode != 0:
+        for attempt in range(1, FETCH_ATTEMPTS + 1):
+            done = subprocess.run(git + ['fetch', '-q', '--depth', '1', url, commit])
+            if done.returncode == 0:
+                break
+            if attempt == FETCH_ATTEMPTS:
+                done.check_returncode()
+    subprocess.run(git + ['checkout', '-q', '--detach', commit], check=True)
     return folder
 
 

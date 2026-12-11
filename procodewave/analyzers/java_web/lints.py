@@ -30,9 +30,13 @@ def _has_required_content(rule: dict, file_lines: Optional[List[str]]) -> bool:
     return not required or not file_lines or any(re.search(required, line) for line in file_lines)
 
 
-def _match(rule: dict, line: str, diff_text: str):
-    if any(word in diff_text for word in rule.get('unless_diff_contains', [])):
-        return None
+def _active_rules(rules: List[dict], diff_text: str) -> List[dict]:
+    """diff 전체 조건은 한 번만 확인 (줄마다 확인하면 큰 diff 에서 급격히 느려짐)"""
+    return [rule for rule in rules
+            if not any(word in diff_text for word in rule.get('unless_diff_contains', []))]
+
+
+def _match(rule: dict, line: str):
     if rule.get('unless_regex') and re.search(rule['unless_regex'], line, re.I):
         return None
     return re.search(rule['pattern'], line, re.I if rule.get('is_case_insensitive') else 0)
@@ -40,7 +44,7 @@ def _match(rule: dict, line: str, diff_text: str):
 
 def lint_runtime_and_security(diff_text: str, repo_root: Optional[Path] = None,
                               commit_hash: Optional[str] = None) -> Tuple[List[dict], List[dict]]:
-    rules = load_rules()
+    rules = _active_rules(load_rules(), diff_text)
     runtime_warnings: List[dict] = []
     security_warnings: List[dict] = []
     for diff_file in parse_diff(diff_text):
@@ -52,7 +56,7 @@ def lint_runtime_and_security(diff_text: str, repo_root: Optional[Path] = None,
             if line.startswith(_COMMENT_PREFIXES):
                 continue
             for rule in file_rules:
-                matched = _match(rule, line, diff_text)
+                matched = _match(rule, line)
                 if not matched:
                     continue
                 message = rule['message'].format(*matched.groups())
