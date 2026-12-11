@@ -27,5 +27,55 @@
     "findings": {
       "java-web.sql-injection-hint": 84
     }
+  },
+  "slim": {
+    "url": "https://github.com/slimphp/Slim",
+    "commit": "a5deedcc6f62536ea7d0e4a0eca4311e3065091d",
+    "findings": {}
+  },
+  "sinatra": {
+    "url": "https://github.com/sinatra/sinatra",
+    "commit": "2e3f79139154b8bfdaad7ad516f35dcb0e70446a",
+    "findings": {
+      "generic.dynamic-eval": 1,
+      "generic.hardcoded-secret": 1,
+      "ruby.tls-verify-none": 1
+    }
+  },
+  "reqwest": {
+    "url": "https://github.com/seanmonstar/reqwest",
+    "commit": "2d987b7920fd2b1bb8bc2e03888a8d5614e476e8",
+    "findings": {
+      "generic.private-key": 1,
+      "generic.tls-verify-disabled": 9
+    }
+  },
+  "timber": {
+    "url": "https://github.com/JakeWharton/timber",
+    "commit": "b6f2558f6141df32fcf3a1387ab95139e176a791",
+    "findings": {}
+  },
+  "RestSharp": {
+    "url": "https://github.com/restsharp/RestSharp",
+    "commit": "6da3160c6a201af4ae4189ef865ca063cb66aa68",
+    "findings": {
+      "generic.hardcoded-secret": 15
+    }
+  },
+  "Alamofire": {
+    "url": "https://github.com/Alamofire/Alamofire",
+    "commit": "e2b7fd322870326a017e5612c99d66862e4256d2",
+    "findings": {
+      "generic.hardcoded-secret": 9
+    }
+  },
+  "http": {
+    "url": "https://github.com/dart-lang/http",
+    "commit": "d8f9574c26ece25469294296fec1d2ff9f15d313",
+    "findings": {
+      "generic.hardcoded-secret": 10,
+      "generic.private-key": 3,
+      "generic.tls-verify-disabled": 1
+    }
   }
 }

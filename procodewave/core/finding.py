@@ -43,7 +43,8 @@ class Finding:
 # 테스트 코드에서는 의도된 값이 대부분인 규칙 (실제 토큰 형식·개인키는 제외)
 _LOWERED_IN_TESTS = {'generic.hardcoded-secret', 'generic.dynamic-eval', 'generic.os-command',
                      'generic.tls-verify-disabled'}
-_TEST_PATH = re.compile(r'(?:^|/)(?:tests?|testdata|__tests__|src/test)/|(?:_test\.go|_test\.py|\.(?:test|spec)\.[jt]sx?|Tests?\.java)$|(?:^|/)test_[^/]+\.py$')
+# 폴더: tests, spec, integration_test, FooTests(Swift·Xcode) 등
+_TEST_PATH = re.compile(r'(?:^|/)(?:[Tt]ests?|testdata|__tests__|src/test|spec|integration_test|androidTest|\w+Tests)/|(?:_test\.go|_test\.py|\.(?:test|spec)\.[jt]sx?|Tests?\.java)$|(?:^|/)test_[^/]+\.py$')
 
 
 def lower_test_findings(findings: List['Finding']) -> List['Finding']:

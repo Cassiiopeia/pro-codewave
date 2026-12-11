@@ -17,7 +17,7 @@ _PLACEHOLDER = re.compile(
     r'example.*|dummy.*|placeholder.*|test|null|none|env\..*|process\.env.*|os\.environ.*)$', re.I)
 
 _RULE_PACK_PATH = LANGUAGES_DIR / 'generic' / 'patterns.json'
-_RULES: List[Tuple[str, str, str, Pattern[str], str, int]] = [
+PATTERN_RULES: List[Tuple[str, str, str, Pattern[str], str, int]] = [
     (r['rule_id'], r['severity'], r['category'], re.compile(r['pattern']), r['message'], r['redact_group'])
     for r in json.loads(_RULE_PACK_PATH.read_text(encoding='utf-8'))['rules']
 ]
@@ -54,7 +54,7 @@ class GenericAnalyzer(Analyzer):
                 # fork PR 에서는 제외 표시를 인정하지 않음 (작성자가 지적을 숨길 수 있음)
                 if len(text) > _MAX_LINE or (ctx.is_repo_trusted and IGNORE_MARKER in text):
                     continue
-                for rule_id, sev, cat, rx, msg, grp in _RULES:
+                for rule_id, sev, cat, rx, msg, grp in PATTERN_RULES:
                     if is_document and rule_id not in _DOCUMENT_RULES:
                         continue
                     m = rx.search(text)

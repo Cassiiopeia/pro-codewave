@@ -12,6 +12,6 @@ class ReadmeAccuracyTest(unittest.TestCase):
         readme = (ROOT / 'README.md').read_text(encoding='utf-8')
         corpus = json.loads((ROOT / 'tests' / 'corpus.json').read_text(encoding='utf-8'))
         for name, spec in corpus.items():
-            row = re.search(rf'^\|[^|]*\b{name}\b[^|]*\|\s*\d+ → (\d+) \|', readme, re.M)
+            row = re.search(rf'^\|[^|]*\b{name}\b[^|]*\|\s*(?:\d+|-) → (\d+) \|', readme, re.M)
             self.assertTrue(row, name)
             self.assertEqual(int(row.group(1)), sum(spec['findings'].values()), name)

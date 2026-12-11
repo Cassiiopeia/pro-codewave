@@ -13,6 +13,7 @@ from procodewave.core.languages import LANGUAGES_DIR
 from procodewave.tools import ensure_tool
 
 from .base import Analyzer, AnalyzerContext, AnalyzerSkipped
+from .generic import PATTERN_RULES
 
 _RULE_ID = re.compile(r'^\s*-\s+id:\s*([\w.-]+)', re.M)
 _TIMEOUT_SECONDS = 600
@@ -73,6 +74,13 @@ def _scan(executable: Path, rule_files: List[Path], folder: Path, timeout: int) 
         raise AnalyzerSkipped(f'semgrep 실행 실패, 글자 패턴 검사로 대체: {type(error).__name__}')
 
 
+def _report_line(rule_id: str, numbers: List[int], added: Dict[int, str]) -> int:
+    """여러 줄 결과(체인·구조체)는 글자 패턴이 맞는 줄, 없으면 첫 추가 줄"""
+    pattern = next((rule[3] for rule in PATTERN_RULES if rule[0] == rule_id), None)
+    matched = [number for number in numbers if pattern and pattern.search(added[number])]
+    return (matched or numbers or [0])[0]
+
+
 class SemgrepRulesAnalyzer(Analyzer):
     name = 'rules'
 
@@ -119,7 +127,8 @@ class SemgrepRulesAnalyzer(Analyzer):
         check_id = str(result.get('check_id') or '')
         rule_id = next((one for one in rule_ids if check_id == one or check_id.endswith('.' + one)), check_id)
         start, end = result['start']['line'], result['end']['line']
-        line = next((number for number in range(start, end + 1) if number in added.get(path, {})), 0)
+        line = _report_line(rule_id, [number for number in range(start, end + 1) if number in added.get(path, {})],
+                            added.get(path, {}))
         if not line or (is_repo_trusted and IGNORE_MARKER in added[path][line]):
             return []
         extra = result.get('extra') or {}

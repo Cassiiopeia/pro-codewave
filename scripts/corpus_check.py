@@ -5,6 +5,7 @@
 import argparse
 import collections
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,6 +20,7 @@ from procodewave.core.pipeline import run_review  # noqa: E402
 
 BASELINE = ROOT / 'tests' / 'corpus.json'
 FETCH_ATTEMPTS = 3
+FETCH_TIMEOUT_SECONDS = 180
 # git 의 빈 트리: 기준으로 쓰면 모든 줄이 추가된 줄
 EMPTY_TREE = '4b825dc642cb6eb9a060e54bf8d69288fbee4904'
 # 이 도구가 없으면 건수가 달라지므로 비교하지 않음 (gosec 은 Go 가 있는 환경만)
@@ -26,20 +28,31 @@ REQUIRED_TOOLS = ('semgrep', 'ruff', 'bandit', 'eslint', 'gosec')
 
 
 def checkout(folder: Path, url: str, commit: str) -> Path:
-    if not (folder / '.git').is_dir():
-        folder.mkdir(parents=True, exist_ok=True)
+    # 이미 받은 커밋은 다시 받지 않음, 받다 만 폴더는 지우고 새로
+    if _switch_to(folder, commit):
+        return folder
+    for attempt in range(1, FETCH_ATTEMPTS + 1):
+        shutil.rmtree(folder, ignore_errors=True)
+        folder.mkdir(parents=True)
         subprocess.run(['git', 'init', '-q', str(folder)], check=True)
-    git = ['git', '-C', str(folder)]
-    # 이미 받은 커밋은 다시 받지 않음
-    if subprocess.run(git + ['cat-file', '-e', f'{commit}^{{commit}}'], capture_output=True).returncode != 0:
-        for attempt in range(1, FETCH_ATTEMPTS + 1):
-            done = subprocess.run(git + ['fetch', '-q', '--depth', '1', url, commit])
-            if done.returncode == 0:
-                break
+        try:
+            subprocess.run(['git', '-C', str(folder), 'fetch', '-q', '--depth', '1', url, commit], check=True,
+                           timeout=FETCH_TIMEOUT_SECONDS)
+            break
+        except (subprocess.CalledProcessError, subprocess.TimeoutExpired):
             if attempt == FETCH_ATTEMPTS:
-                done.check_returncode()
-    subprocess.run(git + ['checkout', '-q', '--detach', commit], check=True)
+                raise
+    if not _switch_to(folder, commit):
+        raise RuntimeError(f'checkout 실패: {url} {commit}')
     return folder
+
+
+def _switch_to(folder: Path, commit: str) -> bool:
+    if not (folder / '.git').is_dir():
+        return False
+    done = subprocess.run(['git', '-C', str(folder), 'checkout', '-q', '--force', '--detach', commit],
+                          capture_output=True)
+    return done.returncode == 0
 
 
 def count_findings(repo: Path) -> dict:
@@ -51,6 +64,7 @@ def count_findings(repo: Path) -> dict:
 
 
 def main() -> int:
+    sys.stdout.reconfigure(line_buffering=True)
     parser = argparse.ArgumentParser()
     parser.add_argument('--update', action='store_true', help='측정값을 기준값으로 기록')
     parser.add_argument('--work', default=str(Path(tempfile.gettempdir()) / 'procodewave-corpus'))
