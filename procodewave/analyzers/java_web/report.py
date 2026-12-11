@@ -3,7 +3,7 @@ from typing import Any, Dict, List
 
 def format_markdown_report(report: Dict[str, Any], index_warning: str = "") -> str:
     md: List[str] = [
-        f"# ProCodeWave 로컬 영향도 및 정적 분석 리포트",
+        "# ProCodeWave 로컬 영향도 및 정적 분석 리포트",
         f"- **저장소**: `{report['repo']}` (`{report['repo_root']}`)",
         f"- **분석 대상**: `{report['target']}`",
         f"- **인덱스 상태**: SQL={'OK' if report['has_sql_index'] else 'MISSING'}, Endpoint={'OK' if report['has_endpoint_index'] else 'MISSING'}, Joern={'OK' if report['has_joern_index'] else 'FALLBACK(git grep)'}",

@@ -25,7 +25,7 @@ class FalsePositive(unittest.TestCase):
         self.assertEqual(1, len(scan('a.py', [f'password = "{value}"'])))
 
     def test_own_sources_are_clean(self):
-        for path in ('.github/workflows/release.yml', 'procodewave/analyzers/generic.py', 'tests/test_core_pipeline.py'):
+        for path in ('.github/workflows/release.yml', 'procodewave/analyzers/generic.py', 'procodewave/analyzers/generic_rules.json', 'tests/test_core_pipeline.py'):
             lines = (ROOT / path).read_text(encoding='utf-8').splitlines()
             self.assertEqual([], [(f.rule_id, f.line) for f in scan(path, lines)], path)
 

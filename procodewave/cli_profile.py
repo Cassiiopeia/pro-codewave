@@ -1,0 +1,116 @@
+"""profile, config, hook 명령"""
+import argparse
+import json
+import sys
+from pathlib import Path
+from procodewave.core.settings import load_effective_settings, user_config_path
+from procodewave.git_ops import resolve_repo_root, run_git
+
+
+_EXT_LANG = {
+    ".java": "java-web", ".jsp": "java-web", ".jspf": "java-web",
+    ".py": "python",
+    ".js": "node", ".jsx": "node", ".ts": "node", ".tsx": "node", ".mjs": "node",
+    ".go": "go",
+}
+
+
+_PRESETS = {
+    "java-web": ["java-web", "semgrep", "generic"],
+    "python": ["ruff", "bandit", "semgrep", "generic"],
+    "node": ["eslint", "semgrep", "generic"],
+    "go": ["gosec", "semgrep", "generic"],
+    "generic": ["generic"],
+}
+
+
+def _detect_profile(repo_root: Path):
+    res = run_git(repo_root, ["ls-files"])
+    files = [ln for ln in res.stdout.splitlines() if ln.strip()] if res.returncode == 0 else []
+    if not files:
+        files = [str(p.relative_to(repo_root)) for p in repo_root.rglob("*")
+                 if p.is_file() and ".git" not in p.parts and "node_modules" not in p.parts][:20000]
+    counts = {}
+    for f in files:
+        lang = _EXT_LANG.get(Path(f).suffix.lower())
+        if lang:
+            counts[lang] = counts.get(lang, 0) + 1
+    name = max(counts, key=counts.get) if counts else "generic"
+    return name, _PRESETS[name], counts
+
+
+def _init_from_example(repo_root: Path, is_overwrite: bool) -> int:
+    example = Path(__file__).resolve().parent.parent / "config.example.yml"
+    target = repo_root / ".pro-codewave.yml"
+    if not example.is_file():
+        raise RuntimeError(f"예시 파일이 없습니다: {example}")
+    if target.exists() and not is_overwrite:
+        raise RuntimeError(f"{target} 이미 존재합니다. 덮어쓰려면 --force")
+    target.write_text(example.read_text(encoding="utf-8"), encoding="utf-8")
+    print(f"[procodewave] 생성: {target} (config.example.yml 복사, 항목을 확인해 수정)")
+    return 0
+
+
+def cmd_profile(args: argparse.Namespace) -> int:
+    repo_root = resolve_repo_root(args.repo_path)
+    if args.profile_cmd == "init" and args.from_example:
+        return _init_from_example(repo_root, args.force)
+    if args.profile_cmd == "detect":
+        name, analyzers, counts = _detect_profile(repo_root)
+        print(f"profile: {name}")
+        print("analyzers: " + ", ".join(analyzers))
+        print("files by language: " + (", ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "(none)"))
+        return 0
+    detected, _a, _c = _detect_profile(repo_root)
+    name = args.profile or detected
+    analyzers = _PRESETS.get(name, ["generic"])
+    target = repo_root / ".pro-codewave.yml"
+    if target.exists() and not args.force:
+        print(f"[procodewave] {target} 이미 존재합니다. 덮어쓰려면 --force", file=sys.stderr)
+        return 1
+    lines = [
+        "version: 1",
+        f"profile: {name}",
+        "# base: origin/main      # 로컬 review 기본 비교 대상 (없으면 자동 감지)",
+        "analyzers:",
+    ]
+    for a in analyzers:
+        lines.append(f"  - {a}")
+    lines += [
+        'exclude: ["**/vendor/**", "**/node_modules/**", "**/*.min.js"]',
+        "llm:",
+        "  provider: none         # anthropic | openai | none",
+        '  model: ""',
+        "  max_diff_chars: 120000",
+        "sinks:",
+        "  pull_request: [pr-comment, sarif]",
+        "  push_default_branch: [issue]",
+        "  local: [markdown]",
+        "fail_on: none            # none | low | medium | high | critical | findings",
+        "",
+    ]
+    target.write_text("\n".join(lines), encoding="utf-8")
+    print(f"[procodewave] 생성: {target} (profile={name}, analyzers={', '.join(analyzers)})")
+    return 0
+
+
+def cmd_config(args: argparse.Namespace) -> int:
+    repo_root = resolve_repo_root(args.repo_path)
+    data, sources, notes = load_effective_settings(repo_root)
+    # 비밀값은 출력하지 않음
+    if isinstance(data.get("llm"), dict) and data["llm"].get("api_key"):
+        data["llm"]["api_key"] = "***"
+    print(json.dumps({"user_config": str(user_config_path()), "sources": sources, "notes": notes, "settings": data},
+                     ensure_ascii=False, indent=2))
+    return 0
+
+
+def cmd_hook(args: argparse.Namespace) -> int:
+    from procodewave import hooks_install
+    repo_root = resolve_repo_root(args.repo_path)
+    if args.hook_cmd == "install":
+        path, note = hooks_install.install_hook(repo_root, args.fail_on)
+    else:
+        path, note = hooks_install.uninstall_hook(repo_root)
+    print(f"[procodewave] {path}: {note}")
+    return 0

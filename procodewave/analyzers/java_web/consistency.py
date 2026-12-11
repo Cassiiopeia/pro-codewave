@@ -1,5 +1,4 @@
 """변경 누락 검사: 동반 호출, 미사용 DTO getter"""
-import json
 import re
 from pathlib import Path
 from procodewave.git_ops import read_repo_lines
@@ -116,7 +115,7 @@ def check_companion_call_inconsistencies(diff_text: str, repo_root: Path, commit
                     for b_off in range(1, 35):
                         if idx - b_off >= 0:
                             prev_l = flines[idx - b_off].strip()
-                            if any(kw in prev_l for kw in ("else if", "if", "case ", "switch", "command.equals")):
+                            if any(kw in prev_l for kw in ("else if", "if", "case ", "switch")):
                                 branch = prev_l
                                 break
                     candidates.append(

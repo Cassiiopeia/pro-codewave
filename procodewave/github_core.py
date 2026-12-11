@@ -1,0 +1,115 @@
+"""리뷰 코어·LLM 실행과 결과 게시(SARIF, 인라인)"""
+import json
+import os
+import subprocess
+import sys
+from typing import Any, Dict, Optional
+from procodewave.github_context import _git
+
+
+def _llm_key(provider: str) -> str:
+    k = os.environ.get("PROCODEWAVE_LLM_API_KEY", "")
+    if k:
+        return k
+    return os.environ.get("OPENAI_API_KEY" if provider == "openai" else "ANTHROPIC_API_KEY", "")
+
+
+def run_review(root: str, base: str, head: str, md: str, meta: Dict[str, Any],
+               provider: str, model: str, base_url: str, count: int) -> Dict[str, Any]:
+    """API 키가 있으면 LLM 리뷰, 없으면 정적 결과만."""
+    key = _llm_key(provider)
+    if not key:
+        return {"markdown": md, "defect_count": count, "security_count": 0, "llm_used": False}
+    from pathlib import Path
+    from procodewave.git_ops import get_range_diff_text
+    from procodewave.llm_review import review_commit
+    diff = get_range_diff_text(Path(root), base, head)
+    return review_commit(diff, md, meta, provider=provider, model=model, api_key=key,
+                         base_url=base_url)
+
+
+def _commit_meta(root: str, repo: str, sha: str, payload: Dict[str, Any], api) -> Dict[str, Any]:
+    fmt = _git(root, "log", "-1", "--format=%an%x00%ae%x00%s", sha).split("\0")
+    fmt += [""] * (3 - len(fmt))
+    hc = payload.get("head_commit") or {}
+    login = ((hc.get("author") or {}).get("username") or (payload.get("pusher") or {}).get("name")
+             or "")
+    if not login and api is not None:
+        try:
+            login = ((api("GET", f"/repos/{repo}/commits/{sha}") or {}).get("author") or {}).get("login", "")
+        except Exception:
+            login = ""
+    clone = (payload.get("repository") or {}).get("clone_url") or f"https://github.com/{repo}.git"
+    files = [x for x in _git(root, "diff", "--name-only", f"{sha}^1", sha).splitlines() if x]
+    return {"repo": repo, "branch": os.environ.get("GITHUB_REF_NAME", ""), "sha": sha,
+            "subject": fmt[2], "author": fmt[0], "email": fmt[1], "login": login,
+            "clone_url": clone, "changed_files": files}
+
+
+def _core_available() -> bool:
+    try:
+        import procodewave.core.pipeline  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def _core_run(a, root: str, base: str, head: str, meta: Dict[str, Any]):
+    from pathlib import Path
+    from procodewave.core.pipeline import run_review as core_review
+    key = _llm_key(a.llm_provider)
+    opts = {"provider": a.llm_provider, "model": a.llm_model, "api_key": key,
+            "base_url": a.llm_base_url} if key else None
+    return core_review(Path(root), base, head, profile_path=a.profile or None,
+                       use_llm=bool(key), llm_opts=opts, meta=meta)
+
+
+def _core_review_dict(res) -> Dict[str, Any]:
+    if res.llm:
+        return {"markdown": res.report_md, "defect_count": res.llm.get("defect_count", 0),
+                "security_count": res.llm.get("security_count", 0), "llm_used": True}
+    sec = sum(1 for f in res.findings if f.category == "security")
+    return {"markdown": res.report_md, "defect_count": len(res.findings) - sec,
+            "security_count": sec, "llm_used": False}
+
+
+def _publish_extras(a, api, repo: str, res, head: str, pr_number: Optional[int], root: str,
+                    base: str) -> None:
+    """SARIF 업로드 / 인라인 리뷰 / Check Run. 권한 없음은 노트만 남기고 계속."""
+    if api is None or a.dry_run:
+        return
+    from procodewave import github_sinks as sinks
+    ref = os.environ.get("GITHUB_REF", "")
+    sha = os.environ.get("GITHUB_SHA") or head
+    try:
+        if a.sarif == "true":
+            print(f"[procodewave] {sinks.upload_sarif(api, repo, sha, ref, res.to_sarif())}")
+        if pr_number and a.inline == "true" and res.findings:
+            from pathlib import Path
+            from procodewave.git_ops import get_range_diff_text
+            diff = get_range_diff_text(Path(root), base, head)
+            r = sinks.post_pr_review(api, repo, pr_number, head, res.findings, diff,
+                                     f"ProCodeWave 인라인 리뷰 ({len(res.findings)}건)")
+            print(f"[procodewave] 인라인 {r['inline']}건, 중복 {r['duplicates']}건, 요약 이관 {len(r['overflow'])}건")
+        if pr_number:
+            c = sinks.sync_check_run(api, repo, head, res.findings, a.fail_on)
+            if c:
+                print(f"[procodewave] check run: {c}")
+    except RuntimeError as e:
+        print(f"[procodewave] 부가 싱크 실패(무시): {e}", file=sys.stderr)
+
+
+def run_check(repo_root: str, base: str, head: str) -> Dict[str, Any]:
+    r = subprocess.run([sys.executable, "-m", "procodewave", "check", "--repo-path", repo_root,
+                        "--base", base, "--head", head, "--json"],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+    if r.returncode not in (0, 1):
+        raise RuntimeError(f"pro-codewave check 실패 (rc={r.returncode}): {r.stderr[-1000:]}")
+    out = r.stdout
+    try:
+        return json.loads(out)
+    except ValueError:
+        i = out.find("{")
+        if i < 0:
+            raise RuntimeError(f"procodewave JSON 파싱 실패: {r.stderr[-500:]}")
+        return json.loads(out[i:])
