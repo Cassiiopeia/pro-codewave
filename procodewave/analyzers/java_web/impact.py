@@ -1,7 +1,7 @@
 """영향 경로 추적: 호출자, 엔드포인트, 부모 화면 가드"""
 import re
 from pathlib import Path
-from procodewave.git_ops import find_webapp_dirs, read_repo_lines, run_git
+from procodewave.git_ops import git_grep, find_webapp_dirs, read_repo_lines, run_git
 from typing import Dict, List, Optional, Tuple
 from .source import JAVA_CONTROL_KEYWORDS, find_enclosing_method
 
@@ -49,11 +49,8 @@ def find_dynamic_callers(
     def search_hop(target_m: str, cur_file: str, cur_class: str) -> List[Tuple[str, str, str]]:
         hop_res: List[Tuple[str, str, str]] = []
         pattern = rf"\b{re.escape(target_m)}\s*\("
-        cmd = ["grep", "-n", "-I", "-E", pattern]
-        if commit_hash:
-            cmd.append(commit_hash)
-        cmd.extend(["--", "*.java", "*.c", "*.cpp", "*.cc", "*.h", "*.hpp", ":(exclude)**/node_modules/**"])
-        res = run_git(repo_root, cmd)
+        res = git_grep(repo_root, ["-n", "-I"], pattern, commit_hash,
+                       ["*.java", "*.c", "*.cpp", "*.cc", "*.h", "*.hpp", ":(exclude)**/node_modules/**"])
         if res.returncode != 0:
             return hop_res
         call_re = re.compile(pattern)

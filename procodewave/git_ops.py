@@ -47,6 +47,17 @@ def run_git(repo_root: Path, args: List[str]) -> subprocess.CompletedProcess:
     )
 
 
+def git_grep(repo_root: Path, options: List[str], pattern: str, revision: Optional[str],
+             pathspecs: List[str]) -> subprocess.CompletedProcess:
+    """PCRE 우선 (macOS 의 -E 는 \\b, \\s 미지원). PCRE 없는 git 은 -E 로 넓게 찾고 호출부에서 재확인"""
+    tail = ([revision] if revision else []) + ["--", *pathspecs]
+    result = run_git(repo_root, ["grep", *options, "-P", "-e", pattern, *tail])
+    if result.returncode > 1:
+        posix = pattern.replace(r"\b", "").replace(r"\s", "[[:space:]]")
+        result = run_git(repo_root, ["grep", *options, "-E", "-e", posix, *tail])
+    return result
+
+
 def resolve_repo_root(repo_path: Optional[str] = None) -> Path:
     start = Path(repo_path).resolve() if repo_path else Path.cwd().resolve()
     if start.is_file():

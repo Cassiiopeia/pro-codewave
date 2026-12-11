@@ -2,6 +2,10 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
+## [1.0.1] - 2026-12-11
+### 수정
+- macOS 에서 호출자·참조 추적이 항상 비던 문제 (git grep 정규식)
+
 ## [1.0.0] - 2026-12-11
 
 ### Added
