@@ -24,9 +24,12 @@ _RULES: List[Tuple[str, str, str, Pattern[str], str, int]] = [
 _SKIP_SUFFIX = ('.min.js', '.min.css', '.map', '.lock', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml',
                 '.png', '.jpg', '.jpeg', '.gif', '.ico', '.pdf', '.zip', '.jar', '.class', '.woff', '.woff2')
 _MAX_LINE = 2000
+# 문서: 실행되지 않는 설명·예시라 비밀값 유출 규칙만 적용
+_DOCUMENT_SUFFIX = ('.md', '.mdx', '.rst', '.adoc')
 # 이 표시가 있는 줄은 검사 제외 (의도된 예시, 규칙 정의, 테스트 데이터)
 IGNORE_MARKER = 'pro-codewave:ignore'
 _MASKED = {'generic.aws-access-key', 'generic.github-token', 'generic.slack-token', 'generic.hardcoded-secret'}
+_DOCUMENT_RULES = _MASKED | {'generic.private-key'}
 
 
 def _mask(text: str, m: 're.Match[str]', group: int) -> str:
@@ -44,10 +47,13 @@ class GenericAnalyzer(Analyzer):
         for df in parse_diff(ctx.diff_text):
             if df.deleted or df.path.lower().endswith(_SKIP_SUFFIX):
                 continue
+            is_document = df.path.lower().endswith(_DOCUMENT_SUFFIX)
             for no, text in df.added:
                 if len(text) > _MAX_LINE or IGNORE_MARKER in text:
                     continue
                 for rule_id, sev, cat, rx, msg, grp in _RULES:
+                    if is_document and rule_id not in _DOCUMENT_RULES:
+                        continue
                     m = rx.search(text)
                     if not m:
                         continue
