@@ -1,0 +1,17 @@
+# Runtime & large binary artifacts (never commit)
+venv/
+.venv/
+tools/
+cache/
+__pycache__/
+*.py[cod]
+*$py.class
+*.log
+.update.lock
+joern_stage/
+joern_workspace/
+node_modules/
+.DS_Store
+Thumbs.db
+.pytest_cache/
+*.egg-info/

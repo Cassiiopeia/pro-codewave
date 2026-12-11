@@ -1,0 +1,7 @@
+#!/bin/sh
+# Pass-through wrapper for repo-local pre-push hook (preserves stdin)
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
+if [ -n "$REPO_ROOT" ] && [ -x "$REPO_ROOT/.git/hooks/pre-push" ]; then
+    exec "$REPO_ROOT/.git/hooks/pre-push" "$@"
+fi
+exit 0

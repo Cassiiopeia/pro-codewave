@@ -1,0 +1,95 @@
+name: DiffGuard Review
+description: git diff 정적 분석 리뷰를 PR 코멘트 또는 Issue 로 게시합니다 (checkout 은 fetch-depth 0 필요).
+inputs:
+  github-token:
+    description: GitHub token
+    default: ${{ github.token }}
+  mode:
+    description: auto | comment | issue
+    default: auto
+  issue-when:
+    description: findings | always
+    default: findings
+  label:
+    description: Issue label
+    default: diffguard
+  base:
+    description: Base ref override
+    default: ''
+  head:
+    description: Head ref override
+    default: ''
+  fail-on-findings:
+    description: Fail the job when findings exist
+    default: 'false'
+  python-version:
+    default: '3.12'
+  install-joern:
+    description: Download Joern and build call-graph index (needs Java)
+    default: 'false'
+outputs:
+  finding_count:
+    description: Number of findings
+    value: ${{ steps.report.outputs.finding_count }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: Install dependencies
+      shell: bash
+      run: python -m pip install -r "${{ github.action_path }}/requirements.txt"
+    - name: Environment
+      shell: bash
+      run: |
+        echo "PYTHONPATH=${{ github.action_path }}" >> "$GITHUB_ENV"
+        echo "DIFFGUARD_HOME=${{ runner.temp }}/diffguard-home" >> "$GITHUB_ENV"
+    - if: inputs.install-joern == 'true'
+      uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '21'
+    - name: Install Joern
+      if: inputs.install-joern == 'true'
+      shell: bash
+      run: |
+        python - <<'PY'
+        import os, urllib.request, zipfile, pathlib
+        home = pathlib.Path(os.environ["DIFFGUARD_HOME"]) / "tools"
+        home.mkdir(parents=True, exist_ok=True)
+        z = home / "joern-cli.zip"
+        urllib.request.urlretrieve("https://github.com/joernio/joern/releases/latest/download/joern-cli.zip", z)
+        zipfile.ZipFile(z).extractall(home)
+        exe = "joern.bat" if os.name == "nt" else "joern"
+        p = home / "joern-cli" / exe
+        if os.name != "nt":
+            for f in (home / "joern-cli").glob("*"):
+                if f.is_file(): f.chmod(f.stat().st_mode | 0o111)
+        with open(os.environ["GITHUB_ENV"], "a") as e:
+            e.write(f"DIFFGUARD_JOERN_BIN={p}\n")
+        PY
+    - name: Build index
+      shell: bash
+      run: |
+        if [ "${{ inputs.install-joern }}" = "true" ]; then
+          python -m diffguard init --repo-path "$GITHUB_WORKSPACE"
+        else
+          python -m diffguard init --repo-path "$GITHUB_WORKSPACE" --sql-ep-only
+        fi
+    - name: Report
+      id: report
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: |
+        args=(--mode "${{ inputs.mode }}" --issue-when "${{ inputs.issue-when }}" --label "${{ inputs.label }}")
+        [ -n "${{ inputs.base }}" ] && args+=(--base "${{ inputs.base }}")
+        [ -n "${{ inputs.head }}" ] && args+=(--head "${{ inputs.head }}")
+        python -m diffguard.github_report "${args[@]}"
+    - name: Fail on findings
+      if: inputs.fail-on-findings == 'true' && steps.report.outputs.finding_count != '' && steps.report.outputs.finding_count != '0'
+      shell: bash
+      run: |
+        echo "DiffGuard: ${{ steps.report.outputs.finding_count }} findings"
+        exit 1

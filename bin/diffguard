@@ -1,0 +1,36 @@
+#!/bin/sh
+# Portable POSIX/Git-Bash runner for diffguard
+
+DIFFGUARD_HOME="${DIFFGUARD_HOME:-$HOME/.diffguard}"
+export DIFFGUARD_HOME
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+CAND_PKG="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
+
+if [ -z "$DIFFGUARD_PKG_DIR" ]; then
+    if [ -f "$CAND_PKG/diffguard/__init__.py" ]; then
+        DIFFGUARD_PKG_DIR="$CAND_PKG"
+    elif [ -f "$DIFFGUARD_HOME/pkg_dir.txt" ]; then
+        DIFFGUARD_PKG_DIR="$(head -n 1 "$DIFFGUARD_HOME/pkg_dir.txt" | tr -d '\r')"
+    else
+        DIFFGUARD_PKG_DIR="$DIFFGUARD_HOME"
+    fi
+fi
+export DIFFGUARD_PKG_DIR
+
+# Detect Windows Python (semicolon PYTHONPATH) vs POSIX Python (colon PYTHONPATH)
+if [ -f "$DIFFGUARD_HOME/venv/Scripts/python.exe" ]; then
+    PY_BIN="$DIFFGUARD_HOME/venv/Scripts/python.exe"
+    SEP=";"
+elif [ -x "$DIFFGUARD_HOME/venv/bin/python" ]; then
+    PY_BIN="$DIFFGUARD_HOME/venv/bin/python"
+    SEP=":"
+else
+    PY_BIN="$(command -v python3 || command -v python)"
+    SEP=":"
+fi
+
+[ -n "$PY_BIN" ] || { echo "[diffguard] Python not found." >&2; exit 1; }
+export PYTHONPATH="${DIFFGUARD_PKG_DIR}${SEP}${DIFFGUARD_HOME}${PYTHONPATH:+${SEP}${PYTHONPATH}}"
+
+exec "$PY_BIN" -m diffguard "$@"

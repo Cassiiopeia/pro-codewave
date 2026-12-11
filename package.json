@@ -1,0 +1,21 @@
+{
+  "name": "diffguard",
+  "version": "1.0.0",
+  "description": "Static diff analysis for side effects, sibling-call asymmetry and security risks (Java/Spring/MyBatis/JSP-centric heuristics)",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Cassiiopeia/diffguard"
+  },
+  "keywords": [
+    "pi-package"
+  ],
+  "pi": {
+    "extensions": [
+      "./extensions"
+    ],
+    "skills": [
+      "./skills"
+    ]
+  }
+}

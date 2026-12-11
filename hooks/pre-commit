@@ -1,0 +1,7 @@
+#!/bin/sh
+# Pass-through wrapper for repo-local pre-commit hook
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
+if [ -n "$REPO_ROOT" ] && [ -x "$REPO_ROOT/.git/hooks/pre-commit" ]; then
+    exec "$REPO_ROOT/.git/hooks/pre-commit" "$@"
+fi
+exit 0

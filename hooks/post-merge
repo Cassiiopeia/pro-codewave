@@ -1,0 +1,70 @@
+#!/bin/sh
+# Portable DiffGuard post-merge hook (updates cache only for already-indexed repos)
+
+REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
+[ -n "$REPO_ROOT" ] || exit 0
+
+# Preserve repo-local post-merge hook if present
+LOCAL_HOOK="$REPO_ROOT/.git/hooks/post-merge"
+if [ -x "$LOCAL_HOOK" ]; then
+    "$LOCAL_HOOK" "$@"
+fi
+
+DIFFGUARD_HOME="${DIFFGUARD_HOME:-$HOME/.diffguard}"
+export DIFFGUARD_HOME
+
+HOOK_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+CAND_PKG="$(CDPATH= cd -- "$HOOK_DIR/.." && pwd)"
+
+if [ -z "$DIFFGUARD_PKG_DIR" ]; then
+    if [ -f "$CAND_PKG/diffguard/__init__.py" ]; then
+        DIFFGUARD_PKG_DIR="$CAND_PKG"
+    elif [ -f "$DIFFGUARD_HOME/pkg_dir.txt" ]; then
+        DIFFGUARD_PKG_DIR="$(head -n 1 "$DIFFGUARD_HOME/pkg_dir.txt" | tr -d '\r')"
+    else
+        DIFFGUARD_PKG_DIR="$DIFFGUARD_HOME"
+    fi
+fi
+export DIFFGUARD_PKG_DIR
+
+if [ -f "$DIFFGUARD_HOME/venv/Scripts/python.exe" ]; then
+    PY_BIN="$DIFFGUARD_HOME/venv/Scripts/python.exe"
+    SEP=";"
+elif [ -x "$DIFFGUARD_HOME/venv/bin/python" ]; then
+    PY_BIN="$DIFFGUARD_HOME/venv/bin/python"
+    SEP=":"
+else
+    PY_BIN="$(command -v python3 || command -v python)"
+    SEP=":"
+fi
+
+[ -n "$PY_BIN" ] || exit 0
+export PYTHONPATH="${DIFFGUARD_PKG_DIR}${SEP}${DIFFGUARD_HOME}${PYTHONPATH:+${SEP}${PYTHONPATH}}"
+
+CACHE_DIR="$("$PY_BIN" -m diffguard cache-dir --repo-path "$REPO_ROOT" 2>/dev/null | tr -d '\r' | tr '\\' '/')"
+[ -n "$CACHE_DIR" ] || exit 0
+
+# Only auto-update repositories that have already been indexed with `diffguard init`
+[ -f "$CACHE_DIR/meta.json" ] || exit 0
+
+EXTRA_ARGS="--sql-ep-only"
+if git rev-parse --verify ORIG_HEAD >/dev/null 2>&1; then
+    if git diff --name-only ORIG_HEAD HEAD 2>/dev/null | grep -qiE '\.(java|c|cpp|cc|h|hpp)$'; then
+        EXTRA_ARGS=""
+    fi
+fi
+
+LOCK_DIR="$CACHE_DIR/.update.lock"
+LOG_FILE="$CACHE_DIR/hook-update.log"
+
+if mkdir "$LOCK_DIR" 2>/dev/null; then
+    (
+        trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
+        {
+            echo "=== [$(date '+%Y-%m-%d %H:%M:%S')] $(basename "$REPO_ROOT") update-index $EXTRA_ARGS ==="
+            "$PY_BIN" -u -m diffguard update-index --repo-path "$REPO_ROOT" --index-dir "$CACHE_DIR" $EXTRA_ARGS
+        } >> "$LOG_FILE" 2>&1
+    ) </dev/null >/dev/null 2>&1 &
+fi
+
+exit 0
