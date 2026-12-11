@@ -11,6 +11,9 @@ from unittest import mock
 
 from procodewave import cli, hooks_install
 
+# CLI 를 부르는 테스트: 분석 도구를 내려받지 않음
+os.environ['PROCODEWAVE_AUTO_INSTALL'] = '0'
+
 
 @dataclass
 class Finding:  # same shape as procodewave.core.finding.Finding (cli only needs asdict)

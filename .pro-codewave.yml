@@ -1,0 +1,3 @@
+exclude:
+  # 규칙 예시: 일부러 위험한 코드
+  - "procodewave/languages/*/examples/**"

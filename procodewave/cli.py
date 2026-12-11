@@ -10,6 +10,7 @@ from pathlib import Path
 from procodewave.core.profile import ProfileError
 from procodewave.git_ops import resolve_repo_root
 from procodewave.cli_tools import cmd_tools
+from procodewave.cli_lang import cmd_lang
 from procodewave.tools import AUTO_INSTALL_ENV
 from procodewave.cli_index import _write_meta, _check_index_staleness, cmd_init, cmd_check, cmd_cache_dir, cmd_doctor  # noqa: F401
 from procodewave.cli_profile import _detect_profile, _init_from_example, cmd_profile, cmd_config, cmd_hook  # noqa: F401
@@ -135,6 +136,12 @@ def build_parser() -> argparse.ArgumentParser:
     p_ti = tools_sub.add_parser("install")
     p_ti.add_argument("names", nargs="*")
     p_ti.set_defaults(func=cmd_tools)
+
+    p_lang = sub.add_parser("lang", help="Verify language rule packs")
+    lang_sub = p_lang.add_subparsers(dest="lang_command", required=True)
+    p_lt = lang_sub.add_parser("test")
+    p_lt.add_argument("language", nargs="?")
+    p_lt.set_defaults(func=cmd_lang)
 
     p_prof = sub.add_parser("profile", help="Detect or scaffold the .pro-codewave.yml profile")
     prof_sub = p_prof.add_subparsers(dest="profile_cmd", required=True)

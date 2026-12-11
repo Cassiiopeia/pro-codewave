@@ -1,3 +1,4 @@
+import os
 import subprocess
 import tempfile
 import unittest
@@ -5,6 +6,9 @@ from pathlib import Path
 
 from procodewave.cli import main
 from procodewave.git_ops import get_range_diff_text
+
+# CLI 를 부르는 테스트: 분석 도구를 내려받지 않음
+os.environ['PROCODEWAVE_AUTO_INSTALL'] = '0'
 
 
 def _git(repo, *args):

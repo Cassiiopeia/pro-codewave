@@ -1,0 +1,37 @@
+# 같은 rule_id 의 글자 패턴(languages/generic/patterns.json)을 JS·TS 파일에서 대체
+rules:
+  - id: generic.dynamic-eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: 변수를 eval/new Function 으로 실행 (코드 주입 위험)
+    metadata: {severity: high, category: security}
+    pattern-either:
+      - patterns:
+          - pattern: eval($CODE)
+          - pattern-not: eval("...")
+      - patterns:
+          - pattern: new Function(..., $CODE)
+          - pattern-not: new Function(..., "...")
+
+  - id: generic.os-command
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: 셸 명령을 변수로 실행 (명령 주입 위험)
+    metadata: {severity: high, category: security}
+    patterns:
+      - pattern-either:
+          - pattern: child_process.exec($COMMAND, ...)
+          - pattern: child_process.execSync($COMMAND, ...)
+      - pattern-not: child_process.exec("...", ...)
+      - pattern-not: child_process.execSync("...", ...)
+
+  - id: generic.tls-verify-disabled
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: TLS 인증서 검증 비활성화
+    metadata: {severity: high, category: security}
+    pattern-either:
+      - pattern: "{rejectUnauthorized: false}"
+      - pattern: $OPTIONS.rejectUnauthorized = false
+      - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0"
+      - pattern: process.env.NODE_TLS_REJECT_UNAUTHORIZED = 0

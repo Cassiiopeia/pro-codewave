@@ -1,0 +1,40 @@
+# 같은 rule_id 의 글자 패턴(languages/generic/patterns.json)을 Python 파일에서 대체
+rules:
+  - id: generic.dynamic-eval
+    languages: [python]
+    severity: ERROR
+    message: 변수를 eval/exec 로 실행 (코드 주입 위험)
+    metadata: {severity: high, category: security}
+    patterns:
+      - pattern-either:
+          - pattern: eval($CODE, ...)
+          - pattern: exec($CODE, ...)
+      - pattern-not: eval("...", ...)
+      - pattern-not: exec("...", ...)
+
+  - id: generic.os-command
+    languages: [python]
+    severity: ERROR
+    message: 셸/OS 명령을 변수 또는 shell=True 로 실행 (명령 주입 위험)
+    metadata: {severity: high, category: security}
+    pattern-either:
+      - patterns:
+          - pattern-either:
+              - pattern: os.system($COMMAND)
+              - pattern: os.popen($COMMAND, ...)
+              - pattern: subprocess.$FUNCTION($COMMAND, ..., shell=True, ...)
+          - pattern-not: os.system("...")
+          - pattern-not: os.popen("...", ...)
+          - pattern-not: subprocess.$FUNCTION("...", ..., shell=True, ...)
+
+  - id: generic.tls-verify-disabled
+    languages: [python]
+    severity: ERROR
+    message: TLS 인증서 검증 비활성화
+    metadata: {severity: high, category: security}
+    pattern-either:
+      - pattern: $FUNCTION(..., verify=False, ...)
+      - pattern: $SESSION.verify = False
+      - pattern: ssl._create_unverified_context
+      - pattern: os.environ["NODE_TLS_REJECT_UNAUTHORIZED"] = "0"
+      - pattern: $FUNCTION(..., "=~/\bcurl\b.*\s(-k|--insecure)\b/", ...)
