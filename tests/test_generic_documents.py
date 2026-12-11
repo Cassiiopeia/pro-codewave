@@ -15,7 +15,7 @@ def _rule_ids(path: str, line: str) -> list:
 
 class DocumentFileTest(unittest.TestCase):
     def test_code_rules_skip_documents(self):
-        for line in ('subprocess.run(cmd, shell=True)', 'requests.get(url, verify=False)'):
+        for line in ('subprocess.run(cmd, shell=True)', 'requests.get(url, verify=False)'):  # pro-codewave:ignore
             self.assertEqual(_rule_ids('README.md', line), [])
             self.assertTrue(_rule_ids('app/run.py', line))
 
