@@ -86,7 +86,7 @@ runs:
         echo "PYTHONPATH=${{ github.action_path }}" >> "$GITHUB_ENV"
         echo "PROCODEWAVE_HOME=${{ runner.temp }}/procodewave-home" >> "$GITHUB_ENV"
     - if: inputs.install-joern == 'true'
-      uses: actions/setup-java@v4
+      uses: actions/setup-java@v6
       with:
         distribution: temurin
         java-version: '21'
