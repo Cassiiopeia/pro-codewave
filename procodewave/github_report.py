@@ -41,7 +41,7 @@ def _run_core_pr(a, api, payload, repo, root, token, base: str, head: str) -> in
             resolved = bool(prev) and not (len(lines) > 1 and "결함 0건" in lines[1])
         except (RuntimeError, IndexError):
             resolved = False
-    heading = f"## ProCodeWave 리뷰 (결함 {n}건{'(해결됨)' if resolved else ''})"
+    heading = f"## 🌊 ProCodeWave 리뷰{' (해결됨)' if resolved else ''}"
     body = truncate_body(f"{MARKER}\n{heading}{notes}\n\n{res.report_md}{footer}", a.max_body_chars)
     if a.dry_run:
         print(f"[dry-run] PR #{number} 코멘트:\n{body}")

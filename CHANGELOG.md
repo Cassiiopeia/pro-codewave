@@ -2,6 +2,11 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
+## [1.1.0] - 2026-12-11
+### 변경
+- 리포트 화면 개편(판정, 심각도 표, 접히는 상세), 터미널용 색상 출력 `--format auto|text`, 리뷰 이슈에서 작성자 이메일 제거
+- README 재작성
+
 ## [1.0.1] - 2026-12-11
 ### 수정
 - macOS 에서 호출자·참조 추적이 항상 비던 문제 (git grep 정규식)

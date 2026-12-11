@@ -83,11 +83,11 @@ class ReviewIssue(unittest.TestCase):
         rv = {"markdown": "## 1. 변경 요약", "defect_count": 2, "security_count": 1}
         t, b = g.build_review_issue(self.META, rv, {"number": 5, "title": "T"})
         self.assertEqual(t, "[pro-codewave][aaaaaaaaaaa] fix: bug (결함 2건, 보안 주의 1건)")
-        self.assertIn("- **연결된 원본 일감**: #5 (T)", b)
-        self.assertIn("(할당 대상: `kim`)", b)
-        self.assertIn("기능 결함·사이드이펙트 **2건**, 보안 주의 **1건**", b)
-        self.assertIn("# 커밋 `" + "a" * 40 + "` 사이드이펙트 및 결함 분석 리포트", b)
-        self.assertIn("\n---\n", b)
+        self.assertIn("| 관련 이슈 | #5 T |", b)
+        self.assertIn("| 작성자 | `kim` |", b)
+        self.assertIn("결함·사이드이펙트 **2건** · 보안 주의 **1건**", b)
+        self.assertIn("| 커밋 | `" + "a" * 40 + "` |", b)
+        self.assertNotIn("k@x.com", b)
 
     def test_no_defects(self):
         rv = {"markdown": "x", "defect_count": 0, "security_count": 0}
