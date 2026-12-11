@@ -1,0 +1,14 @@
+# Changelog
+
+형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
+
+## [Unreleased]
+
+### Added
+- 교체형 분석기 구조: `java-web`, `generic`, `semgrep`, `command` 및 외부 어댑터(ruff, bandit, eslint 등).
+- 프로젝트 프로파일 `.diffguard.yml` 과 3계층 설정(기본값 / `~/.diffguard/config.json` / 프로젝트), `config.example.yml`.
+- `diffguard review`, `profile detect|init`, `config show`, `hook install` CLI.
+- 싱크: markdown, sarif, GitHub PR 코멘트/인라인 리뷰, 이슈.
+- 선택적 LLM 리뷰 단계(anthropic / openai 호환).
+- GitHub Action, 재사용 워크플로, npm(`npx`), 에이전트 스킬(`npx skills add`), pi 확장.
+- CI 및 릴리스 워크플로(태그 `v*` → Release + 플로팅 메이저 태그).

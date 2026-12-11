@@ -1,6 +1,6 @@
 ---
 name: diffguard
-description: 커밋 전 로컬 변경분(staged/working tree) 또는 PR 범위(--base/--head)의 사이드이펙트·결함·보안 검사. SQL/엔드포인트/Joern 영향도 CLI를 실행하고 형제 핸들러·저장/출력 이스케이프·4대 자가 반론 게이트로 검증한다. "/diffguard", "커밋 전 검사", "사이드이펙트 확인" 요청 시 사용한다.
+description: "Pre-commit / pre-PR diff review for side effects, defects and security risks (SQL/endpoint/Joern impact, sibling-handler checks). Use when asked to /diffguard, review my changes, check before commit or push, or set up diffguard config. 커밋 전 검사, 사이드이펙트 확인, PR 올리기 전 리뷰, diffguard 설정 자동 생성 요청 시 사용한다."
 ---
 
 # diffguard 커밋 전/PR 영향도·사이드이펙트 검사
@@ -44,6 +44,22 @@ description: 커밋 전 로컬 변경분(staged/working tree) 또는 PR 범위(-
    - **동일 파일·병렬 모듈·형제 메서드 패턴 대조**: `git grep`으로 같은 클래스의 유사 메서드, 버전/환경별로 분기된 병렬 모듈, 형제 경로(`Controller → Service → DAO` 등)를 찾아 기존 방어 패턴이나 검증 로직이 누락되지 않았는지 대조한다.
    - **수정 후 재검증**: 수정 완료 후 `diffguard check --pre-commit`과 관련 단위 테스트를 재실행해 잔여 비대칭·경고가 0건인지 확인한다.
 
+## PR 올리기 전 로컬 리뷰
+
+PR/푸시 전에 현재 브랜치를 기본 브랜치와 비교해 검사한다. `.diffguard.yml`이 없으면 변경 파일 언어로 프로파일을 자동 감지하고, 설치되지 않은 외부 도구(semgrep, ruff 등)는 건너뛴다.
+
+```bash
+diffguard review                         # merge-base 범위 리뷰 (마크다운)
+diffguard review --staged                # 커밋 전 staged만
+diffguard review --llm --fail-on high    # LLM 포함, high 이상이면 exit 1
+diffguard review --format sarif --output diffguard.sarif
+diffguard profile detect                 # 감지된 프로파일/분석기 확인
+diffguard hook install                   # pre-push 훅 (기본 차단 안 함, --fail-on 으로 차단 수준 지정)
+```
+
+- PATH에 없으면 `npx github:Cassiiopeia/diffguard review` 또는 `python -m diffguard review`.
+- 결과의 지적 항목은 위 4대 자가 반론 게이트로 확정/폐기한 뒤 보고한다.
+
 ## 출력 형식 (이 순서 고정)
 
 ```markdown
@@ -74,3 +90,17 @@ description: 커밋 전 로컬 변경분(staged/working tree) 또는 PR 범위(-
 ## 4. 커밋 전 보안 평가
 - SQL 인젝션(`${}`/`$var$`) / XSS(`.html()`·`${}`) / 권한·대상 변조 / 인증 우회 / 민감정보 노출: 해당 없으면 `해당 없음`
 ```
+
+## config 자동 생성 (에이전트)
+
+`.diffguard.yml` 이 없거나 설정을 요청받으면 아래 순서로 진행한다.
+
+1. `diffguard profile detect --json` 으로 언어·빌드 골격·확장자 비율을 확인한다.
+2. 레포의 `config.example.yml` 을 읽는다(각 키의 의미·선택지·판단법이 주석에 있다).
+3. 레포를 훑어(제외할 vendor/생성/빌드 경로, 설치된 외부 도구, 기본 브랜치) 알맞은 분석기·`exclude`·`fail_on` 으로 `.diffguard.yml` 초안을 작성한다.
+4. 초안을 사용자에게 보여 주고 확인을 받는다.
+5. 승인 후에만 `.diffguard.yml` 로 저장한다.
+
+주의:
+- API 키 등 비밀값은 어떤 파일에도 쓰지 않는다. `llm.api_key_env` 에는 환경변수 **이름**만 적는다.
+- 개인 설정(LLM 제공자, 프로젝트별 로컬 경로)은 커밋하지 않는 사용자 계층 `~/.diffguard/config.json` 에 둔다. 병합 결과는 `diffguard config show` 로 확인한다.

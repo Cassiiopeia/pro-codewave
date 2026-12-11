@@ -6,6 +6,7 @@ import argparse
 import json
 import shutil
 import sys
+from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -173,6 +174,130 @@ def cmd_doctor(args: argparse.Namespace) -> int:
     return 0
 
 
+def _run_review(*args, **kwargs):
+    from diffguard.core.pipeline import run_review
+    return run_review(*args, **kwargs)
+
+
+def cmd_review(args: argparse.Namespace) -> int:
+    repo_root = resolve_repo_root(args.repo_path)
+    llm_opts = {k: v for k, v in (
+        ("provider", args.llm_provider), ("model", args.llm_model), ("base_url", args.llm_base_url),
+    ) if v}
+    result = _run_review(
+        repo_root, args.base, args.head or "HEAD",
+        staged=args.staged, working=args.working, profile_path=args.profile,
+        use_llm=args.llm, llm_opts=llm_opts or None, meta=None,
+    )
+    if args.format == "json":
+        text = json.dumps({
+            "profile": result.profile_name,
+            "changed_files": result.changed_files,
+            "notes": result.notes,
+            "findings": [asdict(f) for f in result.findings],
+        }, ensure_ascii=False, indent=2)
+    elif args.format == "sarif":
+        text = json.dumps(result.to_sarif(), ensure_ascii=False, indent=2)
+    else:
+        text = result.report_md
+    if args.output:
+        out = Path(args.output)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(text, encoding="utf-8")
+        print(f"[diffguard] 결과 저장: {out.resolve()} (프로파일 {result.profile_name}, 지적 {len(result.findings)}건)")
+    else:
+        print(text)
+        print(f"[diffguard] 프로파일 {result.profile_name}, 지적 {len(result.findings)}건", file=sys.stderr)
+    for note in result.notes:
+        print(f"[diffguard] note: {note}", file=sys.stderr)
+    if args.fail_on == "none":
+        return 0
+    min_sev = "info" if args.fail_on == "findings" else args.fail_on
+    return 1 if result.count(min_sev) > 0 else 0
+
+
+_EXT_LANG = {
+    ".java": "java-web", ".jsp": "java-web", ".jspf": "java-web",
+    ".py": "python",
+    ".js": "node", ".jsx": "node", ".ts": "node", ".tsx": "node", ".mjs": "node",
+    ".go": "go",
+}
+_PRESETS = {
+    "java-web": ["java-web", "semgrep", "generic"],
+    "python": ["ruff", "bandit", "semgrep", "generic"],
+    "node": ["eslint", "semgrep", "generic"],
+    "go": ["gosec", "semgrep", "generic"],
+    "generic": ["generic"],
+}
+
+
+def _detect_profile(repo_root: Path):
+    res = run_git(repo_root, ["ls-files"])
+    files = [ln for ln in res.stdout.splitlines() if ln.strip()] if res.returncode == 0 else []
+    if not files:
+        files = [str(p.relative_to(repo_root)) for p in repo_root.rglob("*")
+                 if p.is_file() and ".git" not in p.parts and "node_modules" not in p.parts][:20000]
+    counts = {}
+    for f in files:
+        lang = _EXT_LANG.get(Path(f).suffix.lower())
+        if lang:
+            counts[lang] = counts.get(lang, 0) + 1
+    name = max(counts, key=counts.get) if counts else "generic"
+    return name, _PRESETS[name], counts
+
+
+def cmd_profile(args: argparse.Namespace) -> int:
+    repo_root = resolve_repo_root(args.repo_path)
+    if args.profile_cmd == "detect":
+        name, analyzers, counts = _detect_profile(repo_root)
+        print(f"profile: {name}")
+        print("analyzers: " + ", ".join(analyzers))
+        print("files by language: " + (", ".join(f"{k}={v}" for k, v in sorted(counts.items())) or "(none)"))
+        return 0
+    detected, _a, _c = _detect_profile(repo_root)
+    name = args.profile or detected
+    analyzers = _PRESETS.get(name, ["generic"])
+    target = repo_root / ".diffguard.yml"
+    if target.exists() and not args.force:
+        print(f"[diffguard] {target} 이미 존재합니다. 덮어쓰려면 --force", file=sys.stderr)
+        return 1
+    lines = [
+        "version: 1",
+        f"profile: {name}",
+        "# base: origin/main      # 로컬 review 기본 비교 대상 (없으면 자동 감지)",
+        "analyzers:",
+    ]
+    for a in analyzers:
+        lines.append(f"  - {a}")
+    lines += [
+        'exclude: ["**/vendor/**", "**/node_modules/**", "**/*.min.js"]',
+        "llm:",
+        "  provider: none         # anthropic | openai | none",
+        '  model: ""',
+        "  max_diff_chars: 120000",
+        "sinks:",
+        "  pull_request: [pr-comment, sarif]",
+        "  push_default_branch: [issue]",
+        "  local: [markdown]",
+        "fail_on: none            # none | low | medium | high | critical | findings",
+        "",
+    ]
+    target.write_text("\n".join(lines), encoding="utf-8")
+    print(f"[diffguard] 생성: {target} (profile={name}, analyzers={', '.join(analyzers)})")
+    return 0
+
+
+def cmd_hook(args: argparse.Namespace) -> int:
+    from diffguard import hooks_install
+    repo_root = resolve_repo_root(args.repo_path)
+    if args.hook_cmd == "install":
+        path, note = hooks_install.install_hook(repo_root, args.fail_on)
+    else:
+        path, note = hooks_install.uninstall_hook(repo_root)
+    print(f"[diffguard] {path}: {note}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="diffguard", description="Developer Local Pre-Commit DiffGuard CLI")
     sub = parser.add_subparsers(dest="command", required=True)
@@ -217,6 +342,44 @@ def build_parser() -> argparse.ArgumentParser:
     p_doc.add_argument("--repo-path", default=".", help="Optional git repository path")
     p_doc.add_argument("--index-dir", help="Custom cache directory")
     p_doc.set_defaults(func=cmd_doctor)
+
+    p_rev = sub.add_parser("review", help="Review a branch range / staged changes before opening a PR")
+    p_rev.add_argument("--repo-path", help="Target git repository path (defaults to cwd)")
+    p_rev.add_argument("--base", help="Base ref (default: merge-base with default branch)")
+    p_rev.add_argument("--head", default="HEAD", help="Head ref (default HEAD)")
+    p_rev.add_argument("--staged", action="store_true", help="Review only staged changes")
+    p_rev.add_argument("--working", action="store_true", help="Review working tree changes")
+    p_rev.add_argument("--profile", help="Path to .diffguard.yml / .diffguard.json")
+    p_rev.add_argument("--llm", action="store_true", help="Add LLM review")
+    p_rev.add_argument("--llm-provider", help="anthropic | openai")
+    p_rev.add_argument("--llm-model")
+    p_rev.add_argument("--llm-base-url")
+    p_rev.add_argument("--format", choices=["md", "json", "sarif"], default="md")
+    p_rev.add_argument("--output", help="Write result to FILE (utf-8)")
+    p_rev.add_argument("--fail-on", choices=["none", "low", "medium", "high", "critical", "findings"],
+                       default="none", help="Exit 1 when findings at/above this severity exist")
+    p_rev.set_defaults(func=cmd_review)
+
+    p_prof = sub.add_parser("profile", help="Detect or scaffold the .diffguard.yml profile")
+    prof_sub = p_prof.add_subparsers(dest="profile_cmd", required=True)
+    p_pd = prof_sub.add_parser("detect", help="Print detected profile and analyzers")
+    p_pd.add_argument("--repo-path")
+    p_pd.set_defaults(func=cmd_profile)
+    p_pi = prof_sub.add_parser("init", help="Write a starter .diffguard.yml")
+    p_pi.add_argument("--repo-path")
+    p_pi.add_argument("--profile", help="java-web | python | node | go | generic (default: detected)")
+    p_pi.add_argument("--force", action="store_true", help="Overwrite existing file")
+    p_pi.set_defaults(func=cmd_profile)
+
+    p_hook = sub.add_parser("hook", help="Install/uninstall pre-push hook running `diffguard review`")
+    hook_sub = p_hook.add_subparsers(dest="hook_cmd", required=True)
+    for hn in ("install", "uninstall"):
+        hp = hook_sub.add_parser(hn)
+        hp.add_argument("--repo-path")
+        if hn == "install":
+            hp.add_argument("--fail-on", choices=["none", "low", "medium", "high", "critical", "findings"],
+                            default="none")
+        hp.set_defaults(func=cmd_hook)
 
     return parser
 

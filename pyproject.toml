@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "diffguard"
+version = "1.0.0"
+description = "Static diff analysis for side effects, sibling-call asymmetry and security risks"
+readme = "README.md"
+license = {text = "MIT"}
+requires-python = ">=3.9"
+dependencies = ["sqlparse", "beautifulsoup4"]
+
+[project.optional-dependencies]
+yaml = ["pyyaml>=6"]
+
+[project.scripts]
+diffguard = "diffguard.cli:main"
+
+[project.urls]
+Repository = "https://github.com/Cassiiopeia/diffguard"
+
+[tool.setuptools.packages.find]
+include = ["diffguard*"]
+
+# Joern export script ships outside the package tree; installed under share/.
+[tool.setuptools.data-files]
+"share/diffguard/joern" = ["joern/export_joern_callgraph.sc"]

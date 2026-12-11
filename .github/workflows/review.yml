@@ -1,0 +1,42 @@
+name: DiffGuard Review (reusable)
+# 사용: jobs.review.uses: Cassiiopeia/diffguard/.github/workflows/review.yml@main
+# 호출 워크플로에 permissions: contents: read, pull-requests: write, issues: write,
+#   security-events: write, checks: write 를 부여하세요.
+on:
+  workflow_call:
+    inputs:
+      profile:
+        type: string
+        default: ''
+      llm-provider:
+        type: string
+        default: anthropic
+      llm-model:
+        type: string
+        default: ''
+      fail-on:
+        type: string
+        default: none
+    secrets:
+      DIFFGUARD_LLM_API_KEY:
+        required: false
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      issues: write
+      security-events: write
+      checks: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: Cassiiopeia/diffguard@main
+        with:
+          profile: ${{ inputs.profile }}
+          llm-provider: ${{ inputs.llm-provider }}
+          llm-model: ${{ inputs.llm-model }}
+          fail-on: ${{ inputs.fail-on }}
+          llm-api-key: ${{ secrets.DIFFGUARD_LLM_API_KEY }}

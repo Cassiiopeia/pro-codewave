@@ -38,6 +38,42 @@ diffguard doctor                                 # 환경 점검
 diffguard cache-dir                              # 캐시 경로 출력
 ```
 
+## 로컬에서 PR 올리기 전 실행
+
+```sh
+diffguard review                          # 현재 브랜치 vs 기본 브랜치(merge-base)
+diffguard review --staged                 # 커밋 전
+diffguard review --llm --fail-on high     # LLM 리뷰 포함, high 이상이면 exit 1
+diffguard review --format sarif --output diffguard.sarif   # md | json | sarif
+diffguard hook install [--fail-on high]   # pre-push 훅 (기본값 none: 차단 없이 결과만 출력)
+diffguard hook uninstall                  # 훅 제거, 백업해 둔 기존 훅 복원
+```
+
+기존 `pre-push` 훅이 있으면 `pre-push.diffguard-bak`으로 백업하고 먼저 실행(체인)합니다. 한 번만 건너뛰려면 `git push --no-verify`.
+
+## 프로파일 (.diffguard.yml)
+
+저장소 루트의 `.diffguard.yml`(또는 `.diffguard.json`)이 어떤 분석기를 돌릴지, 제외 경로, LLM, `fail_on`을 정합니다. 파일이 없으면 변경 파일의 언어로 자동 감지합니다. YAML은 `pyyaml`이 있을 때만 읽고, 없으면 JSON을 사용하세요. 스키마는 [docs/DESIGN.md](docs/DESIGN.md) 참고.
+
+```sh
+diffguard profile detect                  # 감지된 프로파일과 분석기 출력
+diffguard profile init [--profile python] [--force]   # 시작용 .diffguard.yml 생성
+```
+
+## npx 사용
+
+Node 18+ 와 Python 3.8+ 가 있으면 설치 없이 실행됩니다.
+
+```sh
+npx github:Cassiiopeia/diffguard review --base origin/main
+```
+
+## 내부망 / 외부망
+
+- 외부 도구 어댑터(semgrep, ruff, bandit, eslint 등)는 **PATH에 설치된 것만** 실행하고, 없으면 안내 메시지와 함께 건너뜁니다. 오류로 중단되지 않습니다.
+- 외부망: `pip install semgrep ruff bandit`, `npm i -g eslint` 등으로 바로 설치할 수 있습니다.
+- 내부망: 사내 pip/npm 미러로 같은 도구를 설치하거나, 설치 없이 내장 분석기(`java-web`, `generic`)만으로 사용하세요. `npx github:...` 는 GitHub 접근이 필요하므로 내부망에서는 저장소를 clone 해 `python -m diffguard review`를 쓰세요.
+
 ## pre-commit 훅
 
 ```sh
@@ -120,6 +156,16 @@ python -m unittest discover -s tests
 ```
 
 MIT License — [LICENSE](LICENSE)
+
+## LLM 리뷰 / 메인 머지 시 코드 리뷰 이슈
+
+`main` 에 머지(push)되면 해당 커밋(첫 부모 대비)을 정적 분석 + LLM 으로 리뷰해, Redmine 코드리뷰 일감과 같은 형식의 GitHub Issue 를 만듭니다.
+
+- 제목: `[저장소][커밋11자리] 커밋 제목 (결함 N건)` (없으면 `(특이 결함 없음)`), 라벨 `code-review`(+`defects`), 커밋 작성자를 assignee 로 지정
+- 브랜치명/커밋 제목의 `#123` 은 "연결된 원본 일감"으로 표기, 같은 커밋의 이슈가 이미 있으면 건너뜀
+- 필수 secret: `DIFFGUARD_LLM_API_KEY` (워크플로의 `llm-api-key` 입력으로 전달)
+- provider: `llm-provider` = `anthropic`(기본) | `openai` | OpenAI 호환(`llm-base-url` 지정), `llm-model` 로 모델 지정
+- API 키가 없으면 LLM 없이 정적 분석 결과만 보고합니다. PR 코멘트도 키가 있으면 LLM 리뷰를 포함합니다.
 
 ---
 

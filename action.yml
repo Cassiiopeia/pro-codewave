@@ -1,5 +1,8 @@
 name: DiffGuard Review
 description: git diff 정적 분석 리뷰를 PR 코멘트 또는 Issue 로 게시합니다 (checkout 은 fetch-depth 0 필요).
+# 필요한 권한(호출 워크플로의 permissions):
+#   contents: read, pull-requests: write (코멘트/인라인 리뷰), issues: write (Issue),
+#   security-events: write (SARIF), checks: write (Check Run). 없으면 해당 싱크만 건너뜁니다.
 inputs:
   github-token:
     description: GitHub token
@@ -20,17 +23,47 @@ inputs:
     description: Head ref override
     default: ''
   fail-on-findings:
-    description: Fail the job when findings exist
+    description: (호환) true 면 지적 1건 이상일 때 실패. fail-on 사용 권장
+    default: 'false'
+  fail-on:
+    description: none | findings | info | low | medium | high | critical (해당 심각도 이상이면 실패)
+    default: none
+  profile:
+    description: .diffguard.yml/.json 경로 (비우면 저장소 루트 파일 또는 자동 감지)
+    default: ''
+  sarif:
+    description: Code Scanning 에 SARIF 업로드 (사용 불가하면 건너뜀)
+    default: 'true'
+  inline:
+    description: PR 인라인 리뷰 코멘트 게시
+    default: 'true'
+  install-tools:
+    description: semgrep 등 외부 분석기를 pip 로 설치 (외부망 필요)
     default: 'false'
   python-version:
     default: '3.12'
   install-joern:
     description: Download Joern and build call-graph index (needs Java)
     default: 'false'
+  llm-provider:
+    description: LLM provider (anthropic | openai | openai-compatible)
+    default: anthropic
+  llm-model:
+    description: LLM model name (empty = provider default)
+    default: ''
+  llm-base-url:
+    description: LLM API base URL override
+    default: ''
+  llm-api-key:
+    description: LLM API key (empty = static findings only)
+    default: ''
 outputs:
   finding_count:
     description: Number of findings
     value: ${{ steps.report.outputs.finding_count }}
+  fail_count:
+    description: Number of findings at or above fail-on
+    value: ${{ steps.report.outputs.fail_count }}
 runs:
   using: composite
   steps:
@@ -40,6 +73,13 @@ runs:
     - name: Install dependencies
       shell: bash
       run: python -m pip install -r "${{ github.action_path }}/requirements.txt"
+    - name: Install optional deps (best-effort)
+      shell: bash
+      run: |
+        python -m pip install pyyaml || echo "pyyaml 설치 실패: .diffguard.json 사용"
+        if [ "${{ inputs.install-tools }}" = "true" ]; then
+          python -m pip install semgrep || echo "semgrep 설치 실패: 해당 분석기는 건너뜁니다"
+        fi
     - name: Environment
       shell: bash
       run: |
@@ -82,14 +122,18 @@ runs:
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
+        DIFFGUARD_LLM_API_KEY: ${{ inputs.llm-api-key }}
       run: |
-        args=(--mode "${{ inputs.mode }}" --issue-when "${{ inputs.issue-when }}" --label "${{ inputs.label }}")
+        args=(--mode "${{ inputs.mode }}" --issue-when "${{ inputs.issue-when }}" --label "${{ inputs.label }}" --llm-provider "${{ inputs.llm-provider }}" --sarif "${{ inputs.sarif }}" --inline "${{ inputs.inline }}" --fail-on "${{ inputs.fail-on }}")
+        [ -n "${{ inputs.profile }}" ] && args+=(--profile "${{ inputs.profile }}")
+        [ -n "${{ inputs.llm-model }}" ] && args+=(--llm-model "${{ inputs.llm-model }}")
+        [ -n "${{ inputs.llm-base-url }}" ] && args+=(--llm-base-url "${{ inputs.llm-base-url }}")
         [ -n "${{ inputs.base }}" ] && args+=(--base "${{ inputs.base }}")
         [ -n "${{ inputs.head }}" ] && args+=(--head "${{ inputs.head }}")
         python -m diffguard.github_report "${args[@]}"
     - name: Fail on findings
-      if: inputs.fail-on-findings == 'true' && steps.report.outputs.finding_count != '' && steps.report.outputs.finding_count != '0'
+      if: (inputs.fail-on-findings == 'true' && steps.report.outputs.finding_count != '' && steps.report.outputs.finding_count != '0') || (inputs.fail-on != 'none' && steps.report.outputs.fail_count != '' && steps.report.outputs.fail_count != '0')
       shell: bash
       run: |
-        echo "DiffGuard: ${{ steps.report.outputs.finding_count }} findings"
+        echo "DiffGuard: ${{ steps.report.outputs.finding_count }} findings (fail-on ${{ inputs.fail-on }}: ${{ steps.report.outputs.fail_count }})"
         exit 1
