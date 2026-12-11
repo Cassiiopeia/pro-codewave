@@ -6,7 +6,7 @@ import shutil
 import subprocess
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 from procodewave.core.finding import Finding
 
@@ -27,6 +27,7 @@ class AnalyzerContext:
     commit_hash: Optional[str] = None  # None => read file contents from the working tree
     target_label: str = ''
     extras: Dict[str, str] = field(default_factory=dict)  # analyzer name -> extra markdown detail
+    covered: Set[Tuple[str, str]] = field(default_factory=set)  # semgrep 이 검사한 (파일, rule_id)
 
 
 class Analyzer:

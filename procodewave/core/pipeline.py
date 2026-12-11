@@ -128,6 +128,14 @@ def dedup(findings: List[Finding]) -> List[Finding]:
 
 # ---------------------------------------------------------------- run
 
+def _with_semgrep_rules(analyzers: List[Tuple[str, dict]]) -> List[Tuple[str, dict]]:
+    """generic 이 있으면 semgrep 규칙(rules)을 먼저 실행"""
+    names = [name for name, _ in analyzers]
+    if 'generic' not in names or 'rules' in names:
+        return list(analyzers)
+    return [('rules', {})] + list(analyzers)
+
+
 def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, staged: bool = False,
                working: bool = False, profile_path: Optional[str] = None, use_llm: bool = False,
                llm_opts: Optional[dict] = None, meta: Optional[dict] = None, link_base: str = '') -> ReviewResult:
@@ -183,7 +191,8 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
         if prof.name not in used_names:
             used_names.append(prof.name)
         gdiff = diff if len(groups) == 1 else filter_diff(all_files, set(files))
-        for name, opts in prof.analyzers:
+        covered: set = set()
+        for name, opts in _with_semgrep_rules(prof.analyzers):
             try:
                 an = get_analyzer(name)
             except Exception as e:  # noqa: BLE001 - broken plugin must not kill the review
@@ -198,7 +207,8 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
                 ctx = AnalyzerContext(repo_root=repo_root, base=None if (staged or working) else base,
                                       head=None if (staged or working) else head, diff_text=gdiff,
                                       changed_files=files, options=dict(opts), cache_dir=cache_dir,
-                                      commit_hash=commit_hash, target_label=label, extras=extras)
+                                      commit_hash=commit_hash, target_label=label, extras=extras,
+                                      covered=covered)
                 for f in an.run(ctx) or []:
                     if not f.analyzer:
                         f.analyzer = name

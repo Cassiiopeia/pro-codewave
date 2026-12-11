@@ -12,9 +12,11 @@ def _builtin() -> Dict[str, Callable[[], Any]]:
     from .java_web import JavaWebAnalyzer
     from .presets import PRESETS
     from .semgrep import SemgrepAnalyzer
+    from .semgrep_rules import SemgrepRulesAnalyzer
 
     reg: Dict[str, Callable[[], Any]] = {
         'java-web': JavaWebAnalyzer,
+        'rules': SemgrepRulesAnalyzer,
         'generic': GenericAnalyzer,
         'semgrep': SemgrepAnalyzer,
         'command': CommandAnalyzer,

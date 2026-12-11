@@ -56,6 +56,8 @@ class GenericAnalyzer(Analyzer):
                 for rule_id, sev, cat, rx, msg, grp in _RULES:
                     if is_document and rule_id not in _DOCUMENT_RULES:
                         continue
+                    if (df.path, rule_id) in ctx.covered:
+                        continue
                     m = rx.search(text)
                     if not m:
                         continue
