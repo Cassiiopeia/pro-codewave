@@ -1,0 +1,27 @@
+name: 오탐 신고 / False positive
+description: 문제가 아닌 코드를 지적했거나, 잡아야 할 것을 놓친 경우
+labels: [bug]
+body:
+  - type: textarea
+    id: code
+    attributes:
+      label: 코드 예시 / Code sample
+      description: 비밀값과 사내 정보는 지우고 붙여 주세요
+      render: text
+    validations: {required: true}
+  - type: input
+    id: rule
+    attributes:
+      label: 규칙 ID / Rule ID
+      placeholder: generic.os-command
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 종류 / Kind
+      options: [오탐 (false positive), 누락 (missed)]
+    validations: {required: true}
+  - type: input
+    id: environment
+    attributes:
+      label: 버전과 OS / Version and OS
+      placeholder: 1.2.0, macOS
