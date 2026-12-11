@@ -14,8 +14,6 @@ DIFF_EXCLUDE_ARGS = [
     "--",
     ".",
     ":(exclude)**/node_modules/**",
-    ":(exclude)**/bundle_merge.js",
-    ":(exclude)**/iframe_merge.js",
     ":(exclude)**/*.min.js",
     ":(exclude)**/*.min.css",
 ]
@@ -220,7 +218,7 @@ def _synthetic_untracked_diff(repo_root: Path) -> str:
             continue
         if any(part in SKIP_DIRS for part in Path(rel).parts):
             continue
-        if rel.endswith((".min.js", ".min.css", "bundle_merge.js", "iframe_merge.js")):
+        if rel.endswith((".min.js", ".min.css")):
             continue
         full = repo_root / rel
         if not full.is_file() or full.stat().st_size > 512 * 1024:
@@ -289,7 +287,6 @@ def find_webapp_dirs(repo_root: Path) -> List[Path]:
         return webapp_dirs
 
     candidates = [
-        repo_root / "DLPCenter.View.Web" / "src" / "main" / "webapp",
         repo_root / "src" / "main" / "webapp",
         repo_root / "WebContent",
     ]

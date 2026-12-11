@@ -36,9 +36,8 @@ def normalize_url_path(raw_url: str) -> str:
     url = re.sub(r"<%.*?%>", "", url)
     url = re.sub(r"\$\{.*?\}", "", url)
     url = re.sub(r"^https?://[^/]+", "", url)
-    url = re.sub(r"^/?DLPCenter/", "/", url)
     url = re.sub(r"^\./+", "", url).lstrip("/")
-    url = re.sub(r'["\s\+]*(?:DLPCenterCode\.)?url_prefix_\w+["\s\+]*', "", url)
+    url = re.sub(r'["\s\+]*(?:\w+\.)?url_prefix_\w+["\s\+]*', "", url)
     url = re.sub(r"\.\{ext:[^\}]+\}", "", url)
     base_path = re.sub(
         r"\.(?:sms|smsa|smsd|smsc|psms|pvsms|dsms|mdsms|wdsms|asms|asmsf|gjson|json|down|print|popup|nopage|dev|smsi|do)$",

@@ -237,15 +237,13 @@ class JavaWebConvertTests(unittest.TestCase):
             "security_warnings": [{"type": "SQL_INJECTION_HINT", "location": "m.xml:7", "snippet": "${a}", "message": "sqli"}],
             "call_inconsistencies": [{"file": "A.java", "line": 9, "core_call": "a()", "missing_call": "b()", "branch": "if", "snippet": "a();"}],
             "unread_dto_getters": [{"dto_file": "D.java", "getter_name": "getFoo", "field_name": "foo", "message": "unused"}],
-            "handler_key_inconsistencies": [{"missing_file": "x.jsp", "missing_line": 5, "handler_func": "f", "message": "k"}],
         }
         f = convert_report(report, parse_diff(diff))
         by = {x.rule_id: x for x in f}
         self.assertEqual((by["java-web.session-npe-unboxing"].file, by["java-web.session-npe-unboxing"].line), ("D.java", 2))
         self.assertEqual((by["java-web.sql-injection-hint"].severity, by["java-web.sql-injection-hint"].line), ("high", 7))
         self.assertEqual(by["java-web.unread-dto-getter"].line, 3)
-        self.assertEqual(by["java-web.handler-key-missing"].category, "sideeffect")
-        self.assertEqual(len(f), 5)
+        self.assertEqual(len(f), 4)
 
 
 class DiffUtilTests(unittest.TestCase):

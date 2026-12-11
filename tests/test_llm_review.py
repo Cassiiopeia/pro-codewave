@@ -2,7 +2,7 @@ import unittest
 
 from procodewave import llm_review as lr
 
-META = {"repo": "cm", "branch": "feature/#12", "sha": "a" * 40, "subject": "fix x",
+META = {"repo": "sample", "branch": "feature/#12", "sha": "a" * 40, "subject": "fix x",
         "author": "Kim <k@x.com>", "changed_files": ["a.java", "b.jsp"]}
 
 LLM_MD = """## 1. 변경 요약 및 영향 범위

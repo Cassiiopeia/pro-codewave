@@ -23,7 +23,8 @@ from procodewave.git_ops import (
 )
 from procodewave.joern_indexer import build_joern_callgraph, resolve_java_home, resolve_joern_bin
 from procodewave.sql_indexer import build_sql_mapping
-from procodewave.static_analyzer import analyze_changes, count_findings, format_markdown_report
+from procodewave.analyzers.java_web.analyze import analyze_changes
+from procodewave.analyzers.java_web.report import count_findings, format_markdown_report
 
 if sys.platform == "win32":
     try:

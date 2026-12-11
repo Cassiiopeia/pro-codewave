@@ -72,7 +72,7 @@ npx github:Cassiiopeia/pro-codewave review --base origin/main
 
 - 외부 도구 어댑터(semgrep, ruff, bandit, eslint 등)는 **PATH에 설치된 것만** 실행하고, 없으면 안내 메시지와 함께 건너뜁니다. 오류로 중단되지 않습니다.
 - 외부망: `pip install semgrep ruff bandit`, `npm i -g eslint` 등으로 바로 설치할 수 있습니다.
-- 내부망: 사내 pip/npm 미러로 같은 도구를 설치하거나, 설치 없이 내장 분석기(`java-web`, `generic`)만으로 사용하세요. `npx github:...` 는 GitHub 접근이 필요하므로 내부망에서는 저장소를 clone 해 `python -m procodewave review`를 쓰세요.
+- 내부망: pip/npm 미러로 같은 도구를 설치하거나, 설치 없이 내장 분석기(`java-web`, `generic`)만으로 사용하세요. `npx github:...` 는 GitHub 접근이 필요하므로 내부망에서는 저장소를 clone 해 `python -m procodewave review`를 쓰세요.
 
 ## pre-commit 훅
 
@@ -159,7 +159,7 @@ MIT License — [LICENSE](LICENSE)
 
 ## LLM 리뷰 / 메인 머지 시 코드 리뷰 이슈
 
-`main` 에 머지(push)되면 해당 커밋(첫 부모 대비)을 정적 분석 + LLM 으로 리뷰해, Redmine 코드리뷰 일감과 같은 형식의 GitHub Issue 를 만듭니다.
+`main` 에 머지(push)되면 해당 커밋(첫 부모 대비)을 정적 분석 + LLM 으로 리뷰해, 코드 리뷰 GitHub Issue 를 만듭니다.
 
 - 제목: `[저장소][커밋11자리] 커밋 제목 (결함 N건)` (없으면 `(특이 결함 없음)`), 라벨 `code-review`(+`defects`), 커밋 작성자를 assignee 로 지정
 - 브랜치명/커밋 제목의 `#123` 은 "연결된 원본 일감"으로 표기, 같은 커밋의 이슈가 이미 있으면 건너뜀

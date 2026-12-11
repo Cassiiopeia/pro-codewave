@@ -23,6 +23,9 @@ Repository = "https://github.com/Cassiiopeia/pro-codewave"
 [tool.setuptools.packages.find]
 include = ["procodewave*"]
 
+[tool.setuptools.package-data]
+"procodewave.analyzers.java_web" = ["rules.json"]
+
 # Joern export script ships outside the package tree; installed under share/.
 [tool.setuptools.data-files]
 "share/procodewave/joern" = ["joern/export_joern_callgraph.sc"]
