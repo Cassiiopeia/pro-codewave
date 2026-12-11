@@ -2,6 +2,11 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
+## [1.2.2] - 2026-12-11
+### 변경
+- GitHub Actions 의존 버전 갱신. 자체 호스팅 러너는 2.327.1 이상 필요
+- Marketplace 등록용 branding 추가
+
 ## [1.2.1] - 2026-12-11
 ### 수정
 - `git add` 전의 새 파일 중 Java·JS·C 외(Python, TS, Go, `.env` 등)가 검사에서 빠지던 문제

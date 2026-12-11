@@ -1,0 +1,12 @@
+name: tmp-verify-java
+on:
+  push: {branches: [chore/actions-upgrade]}
+permissions:
+  contents: read
+jobs:
+  java:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v6
+        with: {distribution: temurin, java-version: '21'}
+      - run: java -version
