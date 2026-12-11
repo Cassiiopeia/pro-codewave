@@ -2,6 +2,11 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
+## [1.1.3] - 2026-12-11
+### 수정
+- MyBatis/iBatis 매퍼가 아닌 XML(logback 설정 등)의 `${...}` 를 SQL 주입으로 잡던 오탐
+- Joern 이 없을 때 존재하지 않는 설치 스크립트를 안내하던 문구
+
 ## [1.1.2] - 2026-12-11
 ### 수정
 - README 등 문서의 설명·예시 문장을 보안 지적으로 잡던 오탐 (문서는 비밀값 유출만 검사)
