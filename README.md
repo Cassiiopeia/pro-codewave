@@ -36,18 +36,25 @@ working tree · python · 파일 1개
 |---|---|
 | 커밋 전 내 변경 검사 | `pro-codewave review --working` |
 | PR 올리기 전 브랜치 검사 | `pro-codewave review` |
-| 영향 경로까지 자세히 (Java 웹) | `pro-codewave init` 후 `pro-codewave check` |
+| 호출 그래프까지 자세히 (Java 웹, Joern) | `pro-codewave init` 후 `pro-codewave check` |
 | push 할 때 자동 검사 | `pro-codewave hook install --fail-on high` |
 | LLM 에게도 검토 맡기기 | `pro-codewave review --llm --llm-engine claude-cli` |
 | 에이전트에게 시키기 | `npx skills add Cassiiopeia/pro-codewave` 후 "커밋 전 검사해줘" |
 | 팀 PR 에 자동 코멘트 | 아래 [GitHub Action](#github-action) |
+
+`init` 은 **내 PC 에만** 색인을 만듭니다(`~/.pro-codewave/cache`, 저장소에 쓰거나 밖으로 보내는 것 없음).
+`review` 는 필요한 색인을 알아서 만들므로 `init` 은 Joern 호출 그래프를 쓸 때만 필요합니다.
+색인 상태는 `pro-codewave doctor --repo-path .` 로 확인합니다.
 
 ## 잘하는 것과 못하는 것
 
 | 대상 | 수준 |
 |---|---|
 | Java · Spring · MyBatis · JSP | SQL 주입, XSS, null 가드, 형제 파일 호출 비대칭, SQL ↔ DAO ↔ Controller ↔ 화면 추적 |
-| 그 외 언어 | 비밀키 노출, 위험 API, TLS 검증 해제 + 설치돼 있으면 ruff · bandit · eslint · gosec · semgrep |
+| Python · JS/TS · Go · Rust | 비밀키 노출, 위험 API, TLS 검증 해제 + 설치돼 있으면 ruff · bandit · eslint · gosec · clippy · semgrep |
+| Kotlin · C# · Dart · PHP · Ruby · Swift · 그 외 | 비밀키 노출, 공통 위험 패턴 (전용 분석은 없음) |
+
+여러 언어가 섞인 변경은 언어별 분석기를 모두 돌립니다.
 
 휴리스틱 검사라서 오탐과 누락이 있습니다. 사람의 리뷰를 대신하지 않습니다.
 의도된 줄은 `pro-codewave:ignore` 주석으로 제외합니다.
@@ -60,6 +67,9 @@ working tree · python · 파일 1개
 |--:|--:|--:|--:|--:|
 | 1,000 | 0.3초 | 0.1초 | 1.0초 | 31 MB |
 | 10,000 | 1.8초 | 0.6초 | 2.9초 | 44 MB |
+
+공개 프로젝트 [macrozheng/mall](https://github.com/macrozheng/mall) (Java 524개, 매퍼 76개): 인덱싱 1.7초(38 MB),
+최근 1커밋 리뷰 0.4초, 파일 386개를 바꾼 10커밋 리뷰 약 20초(43 MB).
 
 ## 설치
 

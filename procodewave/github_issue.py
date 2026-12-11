@@ -34,13 +34,14 @@ def build_review_issue(meta: Dict[str, Any], review: Dict[str, Any],
     title = f"[{name}][{sha[:11]}] {subject} {suffix}"
     login = meta.get("login") or ""
     verdict = f"결함·사이드이펙트 **{d}건** · 보안 주의 **{s}건**" if n else "**특이 결함 없음**"
-    rows = [("판정", verdict), ("커밋", f"`{sha}`"), ("브랜치", f"`{meta.get('branch', '')}`"),
+    rows = [("커밋", f"`{sha}`"), ("브랜치", f"`{meta.get('branch', '')}`"),
             ("작성자", f"`{login}`" if login else meta.get("author", ""))]
     if linked_issue and linked_issue.get("number"):
         rows.append(("관련 이슈", f"#{linked_issue['number']} {linked_issue.get('title') or ''}".strip()))
     # 작성자 이메일은 공개 이슈에 남기지 않음
-    lines = ["| 항목 | 내용 |", "|:--|:--|"] + [f"| {key} | {value} |" for key, value in rows]
-    lines += ["", (review.get("markdown") or "").strip(), ""]
+    # 위험 먼저, 커밋 정보는 아래
+    lines = [verdict, "", (review.get("markdown") or "").strip(), "", "---", "",
+             "| 항목 | 내용 |", "|:--|:--|"] + [f"| {key} | {value} |" for key, value in rows] + [""]
     return title, "\n".join(lines)
 
 

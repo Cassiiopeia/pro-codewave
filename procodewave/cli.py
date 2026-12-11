@@ -10,7 +10,7 @@ from pathlib import Path
 from procodewave.core.profile import ProfileError
 from procodewave.git_ops import resolve_repo_root
 from procodewave.cli_index import _write_meta, _check_index_staleness, cmd_init, cmd_check, cmd_cache_dir, cmd_doctor  # noqa: F401
-from procodewave.cli_profile import _EXT_LANG, _PRESETS, _detect_profile, _init_from_example, cmd_profile, cmd_config, cmd_hook  # noqa: F401
+from procodewave.cli_profile import _detect_profile, _init_from_example, cmd_profile, cmd_config, cmd_hook  # noqa: F401
 
 
 def _run_review(*args, **kwargs):

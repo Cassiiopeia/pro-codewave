@@ -7,35 +7,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from .languages import DEFAULT_ANALYZERS, EXTENSION_PROFILES, JAVA_MARKERS, profile_by_marker
+
 PROFILE_FILENAMES = ('.pro-codewave.yml', '.pro-codewave.yaml', '.pro-codewave.json')
 FAIL_ON_VALUES = ('none', 'low', 'medium', 'high', 'critical', 'findings')
-
-# profile name -> default analyzer list (used when `analyzers:` is not given)
-DEFAULT_ANALYZERS: Dict[str, List[str]] = {
-    'java-web': ['java-web', 'generic'],
-    'python': ['generic', 'ruff', 'bandit'],
-    'node': ['generic', 'eslint'],
-    'go': ['generic', 'gosec'],
-    'rust': ['generic', 'cargo-clippy'],
-    'dotnet': ['generic'],
-    'generic': ['generic'],
-}
-
-_EXT_PROFILE = {
-    '.java': 'java-web', '.jsp': 'java-web', '.jspf': 'java-web', '.tag': 'java-web',
-    '.py': 'python', '.pyi': 'python',
-    '.js': 'node', '.jsx': 'node', '.mjs': 'node', '.cjs': 'node', '.ts': 'node', '.tsx': 'node',
-    '.go': 'go', '.rs': 'rust', '.cs': 'dotnet', '.csproj': 'dotnet', '.vb': 'dotnet',
-}
-_JAVA_SKELETON = ('pom.xml', 'build.gradle', 'build.gradle.kts')
-_SKELETON = (
-    (_JAVA_SKELETON, 'java-web'),
-    (('pyproject.toml', 'requirements.txt', 'setup.py', 'Pipfile'), 'python'),
-    (('package.json',), 'node'),
-    (('go.mod',), 'go'),
-    (('Cargo.toml',), 'rust'),
-)
-
 
 class ProfileError(Exception):
     pass
@@ -95,30 +70,25 @@ def load_profile_data(repo_root: Path, profile_path: Optional[str] = None) -> Tu
     return data, str(p), notes
 
 
-def detect_profile_name(base_dir: Path, changed_files: Iterable[str]) -> str:
+def detect_profile_names(base_dir: Path, changed_files: Iterable[str]) -> List[str]:
+    """변경 파일의 언어 전부 (파일 많은 순), 없으면 빌드 파일로 추정"""
     counts: Dict[str, int] = {}
-    files = list(changed_files)
-    java_skel = any((Path(base_dir) / n).is_file() for n in _JAVA_SKELETON)
-    for f in files:
+    java_skel = any((Path(base_dir) / n).is_file() for n in JAVA_MARKERS)
+    for f in changed_files:
         ext = os.path.splitext(f)[1].lower()
-        name = _EXT_PROFILE.get(ext)
-        if name == 'node' and java_skel and ext in ('.js',):
-            name = 'java-web'  # webapp scripts of a Maven/Gradle project
-        elif ext == '.xml' and java_skel:
-            name = 'java-web'  # MyBatis / Spring config
+        name = EXTENSION_PROFILES.get(ext)
+        # Maven/Gradle 프로젝트의 webapp 스크립트, MyBatis/Spring 설정
+        if java_skel and ext in ('.js', '.xml'):
+            name = 'java-web'
         if name:
             counts[name] = counts.get(name, 0) + 1
     if counts:
-        return sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
-    for names, prof in _SKELETON:
-        if any((Path(base_dir) / n).is_file() for n in names):
-            return prof
-    try:
-        if any(Path(base_dir).glob('*.csproj')) or any(Path(base_dir).glob('*.sln')):
-            return 'dotnet'
-    except OSError:
-        pass
-    return 'generic'
+        return sorted(counts, key=lambda name: (-counts[name], name))
+    return [profile_by_marker(Path(base_dir))]
+
+
+def detect_profile_name(base_dir: Path, changed_files: Iterable[str]) -> str:
+    return detect_profile_names(base_dir, changed_files)[0]
 
 
 def normalize_analyzers(specs: Any, notes: List[str]) -> List[Tuple[str, Dict[str, Any]]]:
@@ -143,12 +113,16 @@ def build_profile(data: Dict[str, Any], repo_root: Path, changed_files: List[str
     notes = notes if notes is not None else []
     base_dir = Path(base_dir or repo_root)
     name = str(data.get('profile') or 'auto')
+    names = [name]
     if name == 'auto':
-        name = detect_profile_name(base_dir, changed_files)
+        # 여러 언어가 섞인 변경: 언어별 분석기를 모두 실행
+        names = detect_profile_names(base_dir, changed_files)
+        name = '+'.join(names)
     if data.get('analyzers'):
         analyzers = normalize_analyzers(data['analyzers'], notes)
     else:
-        analyzers = [(n, {}) for n in DEFAULT_ANALYZERS.get(name, DEFAULT_ANALYZERS['generic'])]
+        merged = [a for n in names for a in DEFAULT_ANALYZERS.get(n, DEFAULT_ANALYZERS['generic'])]
+        analyzers = [(a, {}) for a in dict.fromkeys(merged)]
     fail_on = str(data.get('fail_on') or 'none').lower()
     if fail_on not in FAIL_ON_VALUES:
         notes.append(f'fail_on 값 `{fail_on}` 은(는) 알 수 없어 none 으로 처리')

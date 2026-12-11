@@ -54,6 +54,12 @@ def _core_available() -> bool:
         return False
 
 
+def _link_base(meta: Dict[str, Any], head: str) -> str:
+    """코드 줄 링크 앞부분 (레포 정보 없으면 빈 값)"""
+    repo = meta.get("repo", "")
+    return f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{repo}/blob/{head}" if repo else ""
+
+
 def _core_run(a, root: str, base: str, head: str, meta: Dict[str, Any]):
     from pathlib import Path
     from procodewave.core.pipeline import run_review as core_review
@@ -61,7 +67,7 @@ def _core_run(a, root: str, base: str, head: str, meta: Dict[str, Any]):
     opts = {"provider": a.llm_provider, "model": a.llm_model, "api_key": key,
             "base_url": a.llm_base_url} if key else None
     return core_review(Path(root), base, head, profile_path=a.profile or None,
-                       use_llm=bool(key), llm_opts=opts, meta=meta)
+                       use_llm=bool(key), llm_opts=opts, meta=meta, link_base=_link_base(meta, head))
 
 
 def _core_review_dict(res) -> Dict[str, Any]:

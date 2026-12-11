@@ -4,24 +4,14 @@ import json
 import sys
 from pathlib import Path
 from procodewave.core.settings import load_effective_settings, user_config_path
+from procodewave.core.languages import DEFAULT_ANALYZERS, EXTENSION_PROFILES
 from procodewave.git_ops import resolve_repo_root, run_git
 
 
-_EXT_LANG = {
-    ".java": "java-web", ".jsp": "java-web", ".jspf": "java-web",
-    ".py": "python",
-    ".js": "node", ".jsx": "node", ".ts": "node", ".tsx": "node", ".mjs": "node",
-    ".go": "go",
-}
-
-
-_PRESETS = {
-    "java-web": ["java-web", "semgrep", "generic"],
-    "python": ["ruff", "bandit", "semgrep", "generic"],
-    "node": ["eslint", "semgrep", "generic"],
-    "go": ["gosec", "semgrep", "generic"],
-    "generic": ["generic"],
-}
+def _scaffold_analyzers(name: str) -> list:
+    """설정 초안: 언어별 분석기 + semgrep + generic"""
+    external = [a for a in DEFAULT_ANALYZERS.get(name, []) if a != 'generic']
+    return external + (['semgrep'] if external else []) + ['generic']
 
 
 def _detect_profile(repo_root: Path):
@@ -32,11 +22,11 @@ def _detect_profile(repo_root: Path):
                  if p.is_file() and ".git" not in p.parts and "node_modules" not in p.parts][:20000]
     counts = {}
     for f in files:
-        lang = _EXT_LANG.get(Path(f).suffix.lower())
+        lang = EXTENSION_PROFILES.get(Path(f).suffix.lower())
         if lang:
             counts[lang] = counts.get(lang, 0) + 1
     name = max(counts, key=counts.get) if counts else "generic"
-    return name, _PRESETS[name], counts
+    return name, _scaffold_analyzers(name), counts
 
 
 def _init_from_example(repo_root: Path, is_overwrite: bool) -> int:
@@ -63,7 +53,7 @@ def cmd_profile(args: argparse.Namespace) -> int:
         return 0
     detected, _a, _c = _detect_profile(repo_root)
     name = args.profile or detected
-    analyzers = _PRESETS.get(name, ["generic"])
+    analyzers = _scaffold_analyzers(name)
     target = repo_root / ".pro-codewave.yml"
     if target.exists() and not args.force:
         print(f"[procodewave] {target} 이미 존재합니다. 덮어쓰려면 --force", file=sys.stderr)

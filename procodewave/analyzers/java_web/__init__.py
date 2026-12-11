@@ -1,12 +1,16 @@
 """java-web 분석기: analyze_changes 결과 > Finding"""
 from __future__ import annotations
 
+import contextlib
 import re
+import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from procodewave.core.diffutil import locate_added, parse_diff
 from procodewave.core.finding import Finding
+from procodewave.endpoint_indexer import build_endpoint_mapping
+from procodewave.sql_indexer import build_sql_mapping
 
 from ..base import Analyzer, AnalyzerContext
 from .analyze import analyze_changes
@@ -62,7 +66,7 @@ def convert_report(report: Dict[str, Any], diff_files: Sequence[Any], analyzer: 
     for c in report.get('call_inconsistencies') or []:
         out.append(Finding(
             'java-web.call-inconsistency', 'medium', 'sideeffect', c.get('file', ''), int(c.get('line') or 0),
-            f"`{c.get('core_call')}` 호출 뒤 `{c.get('missing_call')}` 누락 의심 ({c.get('branch', '')})",
+            f"`{c.get('core_call')}` 호출 뒤 `{c.get('missing_call')}` 누락 의심",
             evidence=str(c.get('snippet', ''))[:200], analyzer=analyzer))
 
     for u in report.get('unread_dto_getters') or []:
@@ -70,6 +74,15 @@ def convert_report(report: Dict[str, Any], diff_files: Sequence[Any], analyzer: 
         out.append(Finding('java-web.unread-dto-getter', 'low', 'sideeffect', u.get('dto_file', ''), ln,
                            u.get('message', ''), evidence=str(u.get('getter_name', '')), analyzer=analyzer))
     return out
+
+
+def _refresh_index(repo_root: Path, cache_dir: Path) -> None:
+    """SQL·엔드포인트 색인 갱신 (init 생략 시에도 영향 분석 유지, 바뀐 파일만 재파싱)"""
+    cache_dir.mkdir(parents=True, exist_ok=True)
+    # stdout 은 리뷰 결과 전용
+    with contextlib.redirect_stdout(sys.stderr):
+        build_sql_mapping(repo_root, cache_dir / 'sql_mapping.json')
+        build_endpoint_mapping(repo_root, cache_dir / 'endpoint_mapping.json')
 
 
 class JavaWebAnalyzer(Analyzer):
@@ -82,6 +95,7 @@ class JavaWebAnalyzer(Analyzer):
         from procodewave.git_ops import get_repo_cache_dir
 
         cache_dir = Path(ctx.cache_dir) if ctx.cache_dir else get_repo_cache_dir(ctx.repo_root)
+        _refresh_index(ctx.repo_root, cache_dir)
         report = analyze_changes(ctx.repo_root, cache_dir, ctx.diff_text,
                                     ctx.target_label or 'review', ctx.commit_hash)
         ctx.extras[self.name] = format_markdown_report(report)

@@ -2,6 +2,15 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
+## [1.2.0] - 2026-12-11
+### 추가
+- 여러 언어가 섞인 변경은 언어별 분석기를 모두 실행, Dart·PHP·Ruby·Swift 프로파일, Kotlin 인식
+- 언어 정의 단일 원본 `procodewave/core/languages.json`
+- PHP 명령 실행·`eval($…)`, Rust 인증서 검증 해제 규칙
+### 변경
+- 리포트: 같은 경고 묶기, 코드 줄 링크, 긴 경로 표 제거. 리뷰 이슈는 위험 내용을 먼저 표시
+- `review` 가 Java SQL·엔드포인트 색인을 자동 생성 (`init` 은 Joern 호출 그래프에만 필요), `doctor` 에 색인 상태 표시
+
 ## [1.1.3] - 2026-12-11
 ### 수정
 - MyBatis/iBatis 매퍼가 아닌 XML(logback 설정 등)의 `${...}` 를 SQL 주입으로 잡던 오탐
