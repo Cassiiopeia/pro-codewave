@@ -1,0 +1,15 @@
+{
+  "order": 8,
+  "extensions": [
+    ".rb"
+  ],
+  "markers": [
+    "Gemfile"
+  ],
+  "analyzers": [
+    "generic"
+  ],
+  "fences": {
+    ".rb": "ruby"
+  }
+}

@@ -25,8 +25,7 @@ include = ["procodewave*"]
 
 [tool.setuptools.package-data]
 "procodewave.analyzers.java_web" = ["rules.json"]
-"procodewave.analyzers" = ["generic_rules.json"]
-"procodewave.core" = ["languages.json"]
+"procodewave" = ["languages/*/*.json", "languages/*/*.yml", "languages/*/*.mjs", "languages/*/examples/*"]
 
 # Joern export script ships outside the package tree; installed under share/.
 [tool.setuptools.data-files]

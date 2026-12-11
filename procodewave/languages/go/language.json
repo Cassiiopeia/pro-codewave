@@ -1,0 +1,16 @@
+{
+  "order": 3,
+  "extensions": [
+    ".go"
+  ],
+  "markers": [
+    "go.mod"
+  ],
+  "analyzers": [
+    "generic",
+    "gosec"
+  ],
+  "fences": {
+    ".go": "go"
+  }
+}

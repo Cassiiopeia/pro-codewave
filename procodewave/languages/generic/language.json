@@ -1,0 +1,13 @@
+{
+  "order": 10,
+  "extensions": [],
+  "markers": [],
+  "analyzers": [
+    "generic"
+  ],
+  "fences": {
+    ".yml": "yaml",
+    ".yaml": "yaml",
+    ".sh": "sh"
+  }
+}

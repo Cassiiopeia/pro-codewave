@@ -1,0 +1,15 @@
+{
+  "order": 7,
+  "extensions": [
+    ".php"
+  ],
+  "markers": [
+    "composer.json"
+  ],
+  "analyzers": [
+    "generic"
+  ],
+  "fences": {
+    ".php": "php"
+  }
+}

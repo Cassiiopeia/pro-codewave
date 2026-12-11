@@ -1,0 +1,23 @@
+{
+  "order": 2,
+  "extensions": [
+    ".js",
+    ".jsx",
+    ".mjs",
+    ".cjs",
+    ".ts",
+    ".tsx"
+  ],
+  "markers": [
+    "package.json"
+  ],
+  "analyzers": [
+    "generic",
+    "eslint"
+  ],
+  "fences": {
+    ".js": "js",
+    ".ts": "ts",
+    ".tsx": "tsx"
+  }
+}

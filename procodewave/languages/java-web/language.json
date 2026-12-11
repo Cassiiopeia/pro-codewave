@@ -1,0 +1,27 @@
+{
+  "order": 0,
+  "extensions": [
+    ".java",
+    ".jsp",
+    ".jspf",
+    ".tag",
+    ".kt",
+    ".kts"
+  ],
+  "markers": [
+    "pom.xml",
+    "build.gradle",
+    "build.gradle.kts"
+  ],
+  "analyzers": [
+    "java-web",
+    "generic"
+  ],
+  "fences": {
+    ".java": "java",
+    ".kt": "kotlin",
+    ".xml": "xml",
+    ".jsp": "jsp",
+    ".sql": "sql"
+  }
+}

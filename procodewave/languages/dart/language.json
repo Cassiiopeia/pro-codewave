@@ -1,0 +1,15 @@
+{
+  "order": 6,
+  "extensions": [
+    ".dart"
+  ],
+  "markers": [
+    "pubspec.yaml"
+  ],
+  "analyzers": [
+    "generic"
+  ],
+  "fences": {
+    ".dart": "dart"
+  }
+}

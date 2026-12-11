@@ -8,6 +8,7 @@ from typing import List, Pattern, Tuple
 
 from procodewave.core.diffutil import parse_diff
 from procodewave.core.finding import Finding
+from procodewave.core.languages import LANGUAGES_DIR
 
 from .base import Analyzer, AnalyzerContext
 
@@ -15,7 +16,7 @@ _PLACEHOLDER = re.compile(
     r'^(?:\$\{.*\}|\$\(.*\)|\$[A-Za-z_]\w*|\$env:\w+|<.*>|\{\{.*\}\}|%.*%|x{3,}|\*{3,}|\.{3,}|changeme|change[_-]?me|your[_-].*|'
     r'example.*|dummy.*|placeholder.*|test|null|none|env\..*|process\.env.*|os\.environ.*)$', re.I)
 
-_RULE_PACK_PATH = Path(__file__).with_name('generic_rules.json')
+_RULE_PACK_PATH = LANGUAGES_DIR / 'generic' / 'patterns.json'
 _RULES: List[Tuple[str, str, str, Pattern[str], str, int]] = [
     (r['rule_id'], r['severity'], r['category'], re.compile(r['pattern']), r['message'], r['redact_group'])
     for r in json.loads(_RULE_PACK_PATH.read_text(encoding='utf-8'))['rules']

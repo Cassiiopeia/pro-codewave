@@ -1,0 +1,16 @@
+{
+  "order": 4,
+  "extensions": [
+    ".rs"
+  ],
+  "markers": [
+    "Cargo.toml"
+  ],
+  "analyzers": [
+    "generic",
+    "cargo-clippy"
+  ],
+  "fences": {
+    ".rs": "rust"
+  }
+}

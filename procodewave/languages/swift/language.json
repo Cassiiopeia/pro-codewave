@@ -1,0 +1,15 @@
+{
+  "order": 9,
+  "extensions": [
+    ".swift"
+  ],
+  "markers": [
+    "Package.swift"
+  ],
+  "analyzers": [
+    "generic"
+  ],
+  "fences": {
+    ".swift": "swift"
+  }
+}

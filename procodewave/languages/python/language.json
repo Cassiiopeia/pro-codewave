@@ -1,0 +1,21 @@
+{
+  "order": 1,
+  "extensions": [
+    ".py",
+    ".pyi"
+  ],
+  "markers": [
+    "pyproject.toml",
+    "requirements.txt",
+    "setup.py",
+    "Pipfile"
+  ],
+  "analyzers": [
+    "generic",
+    "ruff",
+    "bandit"
+  ],
+  "fences": {
+    ".py": "python"
+  }
+}

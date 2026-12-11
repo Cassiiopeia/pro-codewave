@@ -1,0 +1,18 @@
+{
+  "order": 5,
+  "extensions": [
+    ".cs",
+    ".csproj",
+    ".vb"
+  ],
+  "markers": [
+    "*.csproj",
+    "*.sln"
+  ],
+  "analyzers": [
+    "generic"
+  ],
+  "fences": {
+    ".cs": "csharp"
+  }
+}
