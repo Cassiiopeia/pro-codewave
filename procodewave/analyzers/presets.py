@@ -3,8 +3,9 @@ from __future__ import annotations
 
 # 관리 설치본으로 실행할 때만 적용 (저장소 도구를 쓰면 저장소 방식 그대로)
 MANAGED_OVERRIDES = {
-    # 낮음 등급은 소음이 많아 제외 (-ll: 중간 이상)
-    'bandit': {'cmd': ['bandit', '-q', '-ll', '-f', 'sarif']},
+    # 중간 이상 + 신뢰도 높음만, B704(markupsafe) 는 소음이 많아 제외
+    'bandit': {'cmd': ['bandit', '-q', '-ll', '--confidence-level', 'high', '--skip', 'B704', '-f', 'sarif'],
+               'severity': 'low'},
     # TypeScript 는 semgrep 규칙이 담당
     'eslint': {'exts': ['.js', '.jsx', '.mjs', '.cjs'], 'severity': 'low'},
 }

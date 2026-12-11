@@ -26,6 +26,12 @@ class Repo(unittest.TestCase):
     def setUp(self):
         self.d = tempfile.TemporaryDirectory()
         self.root = Path(self.d.name)
+        # PC 에 설치된 분석 도구의 영향을 받지 않게 빈 홈 사용
+        home = tempfile.TemporaryDirectory()
+        self.addCleanup(home.cleanup)
+        environment = mock.patch.dict(os.environ, {'PROCODEWAVE_HOME': home.name, 'PROCODEWAVE_AUTO_INSTALL': '0'})
+        environment.start()
+        self.addCleanup(environment.stop)
         _git(self.root, "init", "-q", "-b", "main")
         (self.root / "README.txt").write_text("hi\n")
         _git(self.root, "add", "."); _git(self.root, "commit", "-qm", "init")
