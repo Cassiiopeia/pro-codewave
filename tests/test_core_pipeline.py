@@ -43,7 +43,7 @@ class Repo(unittest.TestCase):
 
 class PipelineTests(Repo):
     def test_generic_secret_found_with_line_and_masked_evidence(self):
-        self.commit_file("app/conf.py", 'import os\n\npassword = "hunter2hunter2"\n')
+        self.commit_file("app/conf.py", 'import os\n\npassword = "hunter2hunter2"\n')  # pro-codewave:ignore
         res = pipeline.run_review(self.root, None)
         hits = [f for f in res.findings if f.rule_id == "generic.hardcoded-secret"]
         self.assertEqual(len(hits), 1)
@@ -76,8 +76,8 @@ class PipelineTests(Repo):
         self.assertTrue(any("nope" in n for n in res.notes))
 
     def test_exclude_and_paths_override(self):
-        self.commit_file("vendor/x.py", 'token_secret = "abcdefgh12345"\n')
-        self.commit_file("svc/web/a.js", 'const api_key = "abcdefgh12345";\n')
+        self.commit_file("vendor/x.py", 'token_secret = "abcdefgh12345"\n')  # pro-codewave:ignore
+        self.commit_file("svc/web/a.js", 'const api_key = "abcdefgh12345";\n')  # pro-codewave:ignore
         (self.root / ".pro-codewave.json").write_text(json.dumps({
             "exclude": ["vendor/**"], "profile": "python",
             "paths": {"svc/web": {"profile": "node", "analyzers": ["generic"]}},
@@ -96,7 +96,7 @@ class PipelineTests(Repo):
         self.assertEqual(pipeline.default_base(self.root), "main")
 
     def test_staged_mode(self):
-        (self.root / "k.py").write_text('-----BEGIN RSA PRIVATE KEY-----\n')
+        (self.root / "k.py").write_text('-----BEGIN RSA PRIVATE KEY-----\n')  # pro-codewave:ignore
         _git(self.root, "add", "k.py")
         res = pipeline.run_review(self.root, None, staged=True)
         self.assertEqual([f.rule_id for f in res.findings], ["generic.private-key"])

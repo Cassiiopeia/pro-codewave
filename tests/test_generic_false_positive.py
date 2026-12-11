@@ -1,0 +1,34 @@
+"""generic 분석기 오탐 방지 (#12)"""
+import unittest
+from pathlib import Path
+
+from procodewave.analyzers.base import AnalyzerContext
+from procodewave.analyzers.generic import GenericAnalyzer
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def scan(path, lines):
+    diff = f'diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n@@ -0,0 +1,{len(lines)} @@\n'
+    diff += ''.join(f'+{line}\n' for line in lines)
+    return GenericAnalyzer().run(AnalyzerContext(ROOT, None, None, diff, [path]))
+
+
+class FalsePositive(unittest.TestCase):
+    def test_environment_reference_is_not_secret(self):
+        line = 'TWINE_PASSWORD="$PYPI_TOKEN" python -m twine upload dist/*'
+        self.assertEqual([], scan('release.yml', [line]))
+
+    def test_ignore_marker_skips_line(self):
+        value = 'abcd' + 'efgh1234'
+        self.assertEqual([], scan('a.py', [f'password = "{value}"  # pro-codewave:ignore']))
+        self.assertEqual(1, len(scan('a.py', [f'password = "{value}"'])))
+
+    def test_own_sources_are_clean(self):
+        for path in ('.github/workflows/release.yml', 'procodewave/analyzers/generic.py', 'tests/test_core_pipeline.py'):
+            lines = (ROOT / path).read_text(encoding='utf-8').splitlines()
+            self.assertEqual([], [(f.rule_id, f.line) for f in scan(path, lines)], path)
+
+
+if __name__ == '__main__':
+    unittest.main()

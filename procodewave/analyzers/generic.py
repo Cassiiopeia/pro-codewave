@@ -10,7 +10,7 @@ from procodewave.core.finding import Finding
 from .base import Analyzer, AnalyzerContext
 
 _PLACEHOLDER = re.compile(
-    r'^(?:\$\{.*\}|\$\(.*\)|<.*>|\{\{.*\}\}|%.*%|x{3,}|\*{3,}|\.{3,}|changeme|change[_-]?me|your[_-].*|'
+    r'^(?:\$\{.*\}|\$\(.*\)|\$[A-Za-z_]\w*|\$env:\w+|<.*>|\{\{.*\}\}|%.*%|x{3,}|\*{3,}|\.{3,}|changeme|change[_-]?me|your[_-].*|'
     r'example.*|dummy.*|placeholder.*|test|null|none|env\..*|process\.env.*|os\.environ.*)$', re.I)
 
 # (rule_id, severity, category, regex, message, redact_group)
@@ -38,16 +38,18 @@ _RULES: List[Tuple[str, str, str, Pattern[str], str, int]] = [
     ('generic.tls-verify-disabled', 'high', 'security',
      re.compile(r'verify\s*=\s*False|rejectUnauthorized\s*:\s*false|InsecureSkipVerify\s*:\s*true'
                 r'|NODE_TLS_REJECT_UNAUTHORIZED\s*=\s*["\']?0|CURLOPT_SSL_VERIFY(?:PEER|HOST)\s*,\s*(?:false|0)'
-                r'|_create_unverified_context|ALLOW_ALL_HOSTNAME_VERIFIER|TrustAllCerts|\bcurl\b[^|]*\s(?:-k|--insecure)\b'),
+                r'|_create_unverified_context|ALLOW_ALL_HOSTNAME_VERIFIER|TrustAllCerts|\bcurl\b[^|]*\s(?:-k|--insecure)\b'),  # pro-codewave:ignore
      'TLS 인증서 검증 비활성화', 0),
-    ('generic.todo-security', 'low', 'security',
-     re.compile(r'(?i)\b(?:TODO|FIXME|XXX|HACK)\b.*\b(?:security|insecure|vuln\w*|auth\w*|password|secret|sanitiz\w+|xss|csrf|injection)\b'),
+    ('generic.todo-security', 'low', 'security',  # pro-codewave:ignore
+     re.compile(r'(?i)\b(?:TODO|FIXME|XXX|HACK)\b.*\b(?:security|insecure|vuln\w*|auth\w*|password|secret|sanitiz\w+|xss|csrf|injection)\b'),  # pro-codewave:ignore
      '보안 관련 TODO/FIXME 가 남아 있음', 0),
 ]
 
 _SKIP_SUFFIX = ('.min.js', '.min.css', '.map', '.lock', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml',
                 '.png', '.jpg', '.jpeg', '.gif', '.ico', '.pdf', '.zip', '.jar', '.class', '.woff', '.woff2')
 _MAX_LINE = 2000
+# 이 표시가 있는 줄은 검사 제외 (의도된 예시, 규칙 정의, 테스트 데이터)
+IGNORE_MARKER = 'pro-codewave:ignore'
 _MASKED = {'generic.aws-access-key', 'generic.github-token', 'generic.slack-token', 'generic.hardcoded-secret'}
 
 
@@ -67,7 +69,7 @@ class GenericAnalyzer(Analyzer):
             if df.deleted or df.path.lower().endswith(_SKIP_SUFFIX):
                 continue
             for no, text in df.added:
-                if len(text) > _MAX_LINE:
+                if len(text) > _MAX_LINE or IGNORE_MARKER in text:
                     continue
                 for rule_id, sev, cat, rx, msg, grp in _RULES:
                     m = rx.search(text)
