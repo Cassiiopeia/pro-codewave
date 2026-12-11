@@ -65,7 +65,7 @@ def convert_report(report: Dict[str, Any], diff_files: Sequence[Any], analyzer: 
 
     for c in report.get('call_inconsistencies') or []:
         out.append(Finding(
-            'java-web.call-inconsistency', 'medium', 'sideeffect', c.get('file', ''), int(c.get('line') or 0),
+            'java-web.call-inconsistency', 'low', 'sideeffect', c.get('file', ''), int(c.get('line') or 0),
             f"`{c.get('core_call')}` 호출 뒤 `{c.get('missing_call')}` 누락 의심",
             evidence=str(c.get('snippet', ''))[:200], analyzer=analyzer))
 

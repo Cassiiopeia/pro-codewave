@@ -1,6 +1,8 @@
 """Finding: the only thing the core knows about analyzer output."""
 from __future__ import annotations
 
+import re
+
 import hashlib
 from dataclasses import asdict, dataclass
 from typing import Any, Dict
@@ -36,3 +38,17 @@ class Finding:
 
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
+
+
+# 테스트 코드에서는 의도된 값이 대부분인 규칙 (실제 토큰 형식·개인키는 제외)
+_LOWERED_IN_TESTS = {'generic.hardcoded-secret', 'generic.dynamic-eval', 'generic.os-command',
+                     'generic.tls-verify-disabled'}
+_TEST_PATH = re.compile(r'(?:^|/)(?:tests?|testdata|__tests__|src/test)/|(?:_test\.go|_test\.py|\.(?:test|spec)\.[jt]sx?|Tests?\.java)$|(?:^|/)test_[^/]+\.py$')
+
+
+def lower_test_findings(findings: List['Finding']) -> List['Finding']:
+    """테스트 코드의 지적은 '낮음' (표시는 하되 병합을 막지 않음)"""
+    for finding in findings:
+        if finding.rule_id in _LOWERED_IN_TESTS and _TEST_PATH.search(finding.file):
+            finding.severity = 'low'
+    return findings

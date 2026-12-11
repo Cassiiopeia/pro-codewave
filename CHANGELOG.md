@@ -2,6 +2,13 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
+## [1.3.0] - 2026-12-11
+### 수정
+- 오탐: MyBatis Generator `${criterion.condition}`, 조회 조건 조립을 핵심 호출로 본 호출 누락, 문서의 설정 예시
+### 변경
+- 테스트 코드의 위험 API·하드코딩 지적은 "낮음", 형제 호출 누락은 "낮음"
+- README 에 정확도 측정 결과 공개
+
 ## [1.2.2] - 2026-12-11
 ### 변경
 - GitHub Actions 의존 버전 갱신. 자체 호스팅 러너는 2.327.1 이상 필요

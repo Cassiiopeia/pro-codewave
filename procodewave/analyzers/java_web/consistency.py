@@ -15,6 +15,11 @@ def _camel_words(name: str) -> set:
     return {w.lower() for w in re.findall(r"[A-Z]+(?![a-z])|[A-Z]?[a-z]+|\d+", name)}
 
 
+def _is_query_builder(receiver: str, name: str) -> bool:
+    """MyBatis Example/Criteria 조회 조건 조립 (데이터를 바꾸지 않음)"""
+    return name == "createCriteria" or receiver.lower().endswith(("example", "criteria"))
+
+
 def check_companion_call_inconsistencies(diff_text: str, repo_root: Path, commit_hash: Optional[str]) -> List[dict]:
     inconsistencies: List[dict] = []
     companion_rules = []
@@ -52,8 +57,9 @@ def check_companion_call_inconsistencies(diff_text: str, repo_root: Path, commit
                     b_expr = re.sub(r"\s+", "", m_b.group(1))
                     b_recv, b_name = b_expr.split(".", 1)
                     is_valid_b = (
-                        b_recv.lower() not in ignored_b_receivers
-                        and not b_name.startswith(("get", "is", "to", "valueOf", "format", "replace", "contains", "equals", "append", "add", "put"))
+                        not _is_query_builder(b_recv, b_name)
+                        and b_recv.lower() not in ignored_b_receivers
+                        and not b_name.startswith(("set", "get", "is", "to", "valueOf", "format", "replace", "contains", "equals", "append", "add", "put"))
                         and (
                             _camel_words(b_recv) & {"dao", "service", "manager", "log", "audit", "history"}
                             or _camel_words(b_name) & {"log", "audit", "history", "notify", "send", "insert", "update", "delete", "save", "sync", "publish"}
@@ -82,6 +88,7 @@ def check_companion_call_inconsistencies(diff_text: str, repo_root: Path, commit
                                         and a_name.lower() not in ignored_a_methods
                                         and a_recv.lower() not in ignored_b_receivers
                                         and a_name != b_name
+                                        and not _is_query_builder(a_recv, a_name)
                                     ):
                                         companion_rules.append((current_file, a_name, b_expr, a_expr))
             current_line_no += 1
@@ -128,7 +135,8 @@ def check_companion_call_inconsistencies(diff_text: str, repo_root: Path, commit
                             "snippet": ln.strip(),
                         }
                     )
-        if matched_count >= 1 and candidates:
+        # 짝이 함께 있는 곳이 빠진 곳보다 적으면 관례로 보지 않음
+        if matched_count >= 1 and matched_count >= len(candidates):
             inconsistencies.extend(candidates)
 
     seen = set()

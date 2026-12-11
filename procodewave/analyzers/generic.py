@@ -29,7 +29,8 @@ _DOCUMENT_SUFFIX = ('.md', '.mdx', '.rst', '.adoc')
 # 이 표시가 있는 줄은 검사 제외 (의도된 예시, 규칙 정의, 테스트 데이터)
 IGNORE_MARKER = 'pro-codewave:ignore'
 _MASKED = {'generic.aws-access-key', 'generic.github-token', 'generic.slack-token', 'generic.hardcoded-secret'}
-_DOCUMENT_RULES = _MASKED | {'generic.private-key'}
+# 문서의 'password = ...' 는 설명 예시라 제외, 실제 토큰 형식과 개인키만
+_DOCUMENT_RULES = (_MASKED - {'generic.hardcoded-secret'}) | {'generic.private-key'}
 
 
 def _mask(text: str, m: 're.Match[str]', group: int) -> str:
