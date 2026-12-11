@@ -2,6 +2,10 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
+## [1.2.1] - 2026-12-11
+### 수정
+- `git add` 전의 새 파일 중 Java·JS·C 외(Python, TS, Go, `.env` 등)가 검사에서 빠지던 문제
+
 ## [1.2.0] - 2026-12-11
 ### 추가
 - 여러 언어가 섞인 변경은 언어별 분석기를 모두 실행, Dart·PHP·Ruby·Swift 프로파일, Kotlin 인식
