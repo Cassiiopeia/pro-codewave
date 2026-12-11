@@ -7,14 +7,14 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
-from diffguard.analyzers import command as cmd_mod
-from diffguard.analyzers import get_analyzer
-from diffguard.analyzers.base import AnalyzerContext
-from diffguard.analyzers.java_web import convert_report
-from diffguard.core import pipeline, sinks
-from diffguard.core.diffutil import make_excluder, parse_diff
-from diffguard.core.finding import Finding
-from diffguard.core.profile import detect_profile_name, resolve_profile
+from procodewave.analyzers import command as cmd_mod
+from procodewave.analyzers import get_analyzer
+from procodewave.analyzers.base import AnalyzerContext
+from procodewave.analyzers.java_web import convert_report
+from procodewave.core import pipeline, sinks
+from procodewave.core.diffutil import make_excluder, parse_diff
+from procodewave.core.finding import Finding
+from procodewave.core.profile import detect_profile_name, resolve_profile
 
 
 def _git(root, *a):
@@ -64,21 +64,21 @@ class PipelineTests(Repo):
 
     def test_absent_tool_adds_note_and_does_not_crash(self):
         self.commit_file("a.py", "x = 1\n")
-        with mock.patch("diffguard.analyzers.base.shutil.which", return_value=None):
+        with mock.patch("procodewave.analyzers.base.shutil.which", return_value=None):
             res = pipeline.run_review(self.root, "main")
         self.assertTrue(any("ruff" in n and "없음" in n for n in res.notes), res.notes)
         self.assertTrue(any("bandit" in n for n in res.notes))
 
     def test_unknown_analyzer_note(self):
         self.commit_file("a.py", "x = 1\n")
-        (self.root / ".diffguard.json").write_text(json.dumps({"analyzers": ["nope", "generic"]}))
+        (self.root / ".pro-codewave.json").write_text(json.dumps({"analyzers": ["nope", "generic"]}))
         res = pipeline.run_review(self.root, "main")
         self.assertTrue(any("nope" in n for n in res.notes))
 
     def test_exclude_and_paths_override(self):
         self.commit_file("vendor/x.py", 'token_secret = "abcdefgh12345"\n')
         self.commit_file("svc/web/a.js", 'const api_key = "abcdefgh12345";\n')
-        (self.root / ".diffguard.json").write_text(json.dumps({
+        (self.root / ".pro-codewave.json").write_text(json.dumps({
             "exclude": ["vendor/**"], "profile": "python",
             "paths": {"svc/web": {"profile": "node", "analyzers": ["generic"]}},
             "fail_on": "high"}))
@@ -117,7 +117,7 @@ class ProfileTests(Repo):
         self.assertEqual(detect_profile_name(self.root, ["Program.cs"]), "dotnet")
 
     def test_yaml_or_json_loading(self):
-        (self.root / ".diffguard.json").write_text(json.dumps(
+        (self.root / ".pro-codewave.json").write_text(json.dumps(
             {"profile": "go", "analyzers": ["generic", {"semgrep": {"config": "p/x"}}], "fail_on": "medium"}))
         p = resolve_profile(self.root, ["a.py"])
         self.assertEqual(p.name, "go")
@@ -127,8 +127,8 @@ class ProfileTests(Repo):
             import yaml  # noqa: F401
         except ImportError:
             return
-        (self.root / ".diffguard.json").unlink()
-        (self.root / ".diffguard.yml").write_text("profile: auto\nanalyzers:\n  - java-web: {joern: false}\n  - generic\n")
+        (self.root / ".pro-codewave.json").unlink()
+        (self.root / ".pro-codewave.yml").write_text("profile: auto\nanalyzers:\n  - java-web: {joern: false}\n  - generic\n")
         p = resolve_profile(self.root, ["a.py"])
         self.assertEqual(p.analyzers, [("java-web", {"joern": False}), ("generic", {})])
 
@@ -146,7 +146,7 @@ class SarifTests(unittest.TestCase):
         s = res.to_sarif()
         self.assertEqual(s["version"], "2.1.0")
         run = s["runs"][0]
-        self.assertEqual(run["tool"]["driver"]["name"], "diffguard")
+        self.assertEqual(run["tool"]["driver"]["name"], "procodewave")
         self.assertEqual({r["id"] for r in run["tool"]["driver"]["rules"]}, {"r1", "r2"})
         r0, r1 = run["results"]
         self.assertEqual(r0["level"], "error")

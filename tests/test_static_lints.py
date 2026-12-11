@@ -10,7 +10,7 @@ PKG_ROOT = Path(__file__).resolve().parent.parent
 if str(PKG_ROOT) not in sys.path:
     sys.path.insert(0, str(PKG_ROOT))
 
-from diffguard.static_analyzer import lint_runtime_and_security
+from procodewave.static_analyzer import lint_runtime_and_security
 
 
 class TestStaticRuntimeLints(unittest.TestCase):

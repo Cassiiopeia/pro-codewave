@@ -6,8 +6,8 @@
 
 ### Added
 - 교체형 분석기 구조: `java-web`, `generic`, `semgrep`, `command` 및 외부 어댑터(ruff, bandit, eslint 등).
-- 프로젝트 프로파일 `.diffguard.yml` 과 3계층 설정(기본값 / `~/.diffguard/config.json` / 프로젝트), `config.example.yml`.
-- `diffguard review`, `profile detect|init`, `config show`, `hook install` CLI.
+- 프로젝트 프로파일 `.pro-codewave.yml` 과 3계층 설정(기본값 / `~/.pro-codewave/config.json` / 프로젝트), `config.example.yml`.
+- `pro-codewave review`, `profile detect|init`, `config show`, `hook install` CLI.
 - 싱크: markdown, sarif, GitHub PR 코멘트/인라인 리뷰, 이슈.
 - 선택적 LLM 리뷰 단계(anthropic / openai 호환).
 - GitHub Action, 재사용 워크플로, npm(`npx`), 에이전트 스킬(`npx skills add`), pi 확장.

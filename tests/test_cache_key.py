@@ -13,8 +13,8 @@ PKG_ROOT = Path(__file__).resolve().parent.parent
 if str(PKG_ROOT) not in sys.path:
     sys.path.insert(0, str(PKG_ROOT))
 
-from diffguard import cli
-from diffguard.git_ops import (
+from procodewave import cli
+from procodewave.git_ops import (
     get_layout_signature,
     get_repo_cache_dir,
     normalize_origin_url,
@@ -49,7 +49,7 @@ class TestCacheKeyAndCli(unittest.TestCase):
     def test_shared_cache_key_ignores_untracked_and_separates_layouts(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
-            os.environ["DIFFGUARD_HOME"] = str(tmp_path / "cb_home")
+            os.environ["PROCODEWAVE_HOME"] = str(tmp_path / "cb_home")
             try:
                 repo1 = tmp_path / "widget_j25_1"
                 repo2 = tmp_path / "widget_j25_3"
@@ -94,7 +94,7 @@ class TestCacheKeyAndCli(unittest.TestCase):
 
                 # CLI cache-dir subcommand returns exact same path
                 proc = subprocess.run(
-                    [sys.executable, "-m", "diffguard", "cache-dir", "--repo-path", str(repo1)],
+                    [sys.executable, "-m", "procodewave", "cache-dir", "--repo-path", str(repo1)],
                     cwd=str(PKG_ROOT),
                     capture_output=True,
                     text=True,
@@ -102,7 +102,7 @@ class TestCacheKeyAndCli(unittest.TestCase):
                 )
                 self.assertEqual(Path(proc.stdout.strip()), c1)
             finally:
-                os.environ.pop("DIFFGUARD_HOME", None)
+                os.environ.pop("PROCODEWAVE_HOME", None)
 
 
 if __name__ == "__main__":

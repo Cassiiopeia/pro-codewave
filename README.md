@@ -1,4 +1,4 @@
-# diffguard
+# procodewave
 
 git diff를 정적 분석해 **사이드이펙트·기능 결함·보안 위험**을 커밋/PR 전에 Markdown 리포트로 알려주는 CLI + GitHub Action 입니다.
 
@@ -23,41 +23,41 @@ sh setup.sh                 # 옵션: --skip-joern --install-hooks --install-rep
 .\setup.ps1                 # 옵션: -SkipJoern -InstallHooks -InstallRepoHooks <repo> -Offline -HomeDir <dir>
 ```
 
-기본은 온라인 `pip install`이며, `--offline`/`-Offline`은 `wheels/` 폴더를 사용합니다. 설치 후 `~/.diffguard/bin`(Windows: `%USERPROFILE%\.diffguard\bin`)을 PATH에 추가하세요. 설치 없이 `python -m diffguard ...`로도 실행됩니다.
+기본은 온라인 `pip install`이며, `--offline`/`-Offline`은 `wheels/` 폴더를 사용합니다. 설치 후 `~/.pro-codewave/bin`(Windows: `%USERPROFILE%\.procodewave\bin`)을 PATH에 추가하세요. 설치 없이 `python -m procodewave ...`로도 실행됩니다.
 
 ## CLI 사용
 
 ```sh
-diffguard init                                   # SQL/엔드포인트/Joern 인덱스 생성 (선택, 정확도 향상)
-diffguard check --pre-commit                     # staged + unstaged + untracked
-diffguard check --staged                         # staged만
-diffguard check --commit <sha>                   # 특정 커밋
-diffguard check --base origin/main --head HEAD   # PR/브랜치 범위
-diffguard check --json                           # JSON 출력
-diffguard doctor                                 # 환경 점검
-diffguard cache-dir                              # 캐시 경로 출력
+pro-codewave init                                   # SQL/엔드포인트/Joern 인덱스 생성 (선택, 정확도 향상)
+pro-codewave check --pre-commit                     # staged + unstaged + untracked
+pro-codewave check --staged                         # staged만
+pro-codewave check --commit <sha>                   # 특정 커밋
+pro-codewave check --base origin/main --head HEAD   # PR/브랜치 범위
+pro-codewave check --json                           # JSON 출력
+pro-codewave doctor                                 # 환경 점검
+pro-codewave cache-dir                              # 캐시 경로 출력
 ```
 
 ## 로컬에서 PR 올리기 전 실행
 
 ```sh
-diffguard review                          # 현재 브랜치 vs 기본 브랜치(merge-base)
-diffguard review --staged                 # 커밋 전
-diffguard review --llm --fail-on high     # LLM 리뷰 포함, high 이상이면 exit 1
-diffguard review --format sarif --output diffguard.sarif   # md | json | sarif
-diffguard hook install [--fail-on high]   # pre-push 훅 (기본값 none: 차단 없이 결과만 출력)
-diffguard hook uninstall                  # 훅 제거, 백업해 둔 기존 훅 복원
+pro-codewave review                          # 현재 브랜치 vs 기본 브랜치(merge-base)
+pro-codewave review --staged                 # 커밋 전
+pro-codewave review --llm --fail-on high     # LLM 리뷰 포함, high 이상이면 exit 1
+pro-codewave review --format sarif --output procodewave.sarif   # md | json | sarif
+pro-codewave hook install [--fail-on high]   # pre-push 훅 (기본값 none: 차단 없이 결과만 출력)
+pro-codewave hook uninstall                  # 훅 제거, 백업해 둔 기존 훅 복원
 ```
 
-기존 `pre-push` 훅이 있으면 `pre-push.diffguard-bak`으로 백업하고 먼저 실행(체인)합니다. 한 번만 건너뛰려면 `git push --no-verify`.
+기존 `pre-push` 훅이 있으면 `pre-push.procodewave-bak`으로 백업하고 먼저 실행(체인)합니다. 한 번만 건너뛰려면 `git push --no-verify`.
 
-## 프로파일 (.diffguard.yml)
+## 프로파일 (.pro-codewave.yml)
 
-저장소 루트의 `.diffguard.yml`(또는 `.diffguard.json`)이 어떤 분석기를 돌릴지, 제외 경로, LLM, `fail_on`을 정합니다. 파일이 없으면 변경 파일의 언어로 자동 감지합니다. YAML은 `pyyaml`이 있을 때만 읽고, 없으면 JSON을 사용하세요. 스키마는 [docs/DESIGN.md](docs/DESIGN.md) 참고.
+저장소 루트의 `.pro-codewave.yml`(또는 `.pro-codewave.json`)이 어떤 분석기를 돌릴지, 제외 경로, LLM, `fail_on`을 정합니다. 파일이 없으면 변경 파일의 언어로 자동 감지합니다. YAML은 `pyyaml`이 있을 때만 읽고, 없으면 JSON을 사용하세요. 스키마는 [docs/DESIGN.md](docs/DESIGN.md) 참고.
 
 ```sh
-diffguard profile detect                  # 감지된 프로파일과 분석기 출력
-diffguard profile init [--profile python] [--force]   # 시작용 .diffguard.yml 생성
+pro-codewave profile detect                  # 감지된 프로파일과 분석기 출력
+pro-codewave profile init [--profile python] [--force]   # 시작용 .pro-codewave.yml 생성
 ```
 
 ## npx 사용
@@ -65,14 +65,14 @@ diffguard profile init [--profile python] [--force]   # 시작용 .diffguard.yml
 Node 18+ 와 Python 3.8+ 가 있으면 설치 없이 실행됩니다.
 
 ```sh
-npx github:Cassiiopeia/diffguard review --base origin/main
+npx github:Cassiiopeia/pro-codewave review --base origin/main
 ```
 
 ## 내부망 / 외부망
 
 - 외부 도구 어댑터(semgrep, ruff, bandit, eslint 등)는 **PATH에 설치된 것만** 실행하고, 없으면 안내 메시지와 함께 건너뜁니다. 오류로 중단되지 않습니다.
 - 외부망: `pip install semgrep ruff bandit`, `npm i -g eslint` 등으로 바로 설치할 수 있습니다.
-- 내부망: 사내 pip/npm 미러로 같은 도구를 설치하거나, 설치 없이 내장 분석기(`java-web`, `generic`)만으로 사용하세요. `npx github:...` 는 GitHub 접근이 필요하므로 내부망에서는 저장소를 clone 해 `python -m diffguard review`를 쓰세요.
+- 내부망: 사내 pip/npm 미러로 같은 도구를 설치하거나, 설치 없이 내장 분석기(`java-web`, `generic`)만으로 사용하세요. `npx github:...` 는 GitHub 접근이 필요하므로 내부망에서는 저장소를 clone 해 `python -m pro-codewave review`를 쓰세요.
 
 ## pre-commit 훅
 
@@ -86,7 +86,7 @@ sh setup.sh --install-repo-hooks /path/repo # 특정 저장소에만 설치
 PR 코멘트 (pull_request):
 
 ```yaml
-name: diffguard
+name: pro-codewave
 on: pull_request
 permissions:
   contents: read
@@ -97,7 +97,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: Cassiiopeia/diffguard@v1
+      - uses: Cassiiopeia/pro-codewave@v1
         with:
           mode: comment
 ```
@@ -105,7 +105,7 @@ jobs:
 배포 시 코드리뷰 Issue 자동 생성 (release / deployment / push):
 
 ```yaml
-name: diffguard-deploy
+name: pro-codewave-deploy
 on:
   release: { types: [published] }
   deployment:
@@ -118,10 +118,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
-      - uses: Cassiiopeia/diffguard@v1
+      - uses: Cassiiopeia/pro-codewave@v1
         with:
           mode: issue
-          label: diffguard
+          label: procodewave
 ```
 
 | input | 설명 |
@@ -141,13 +141,13 @@ jobs:
 
 | 변수 | 기본값 | 설명 |
 |---|---|---|
-| `DIFFGUARD_HOME` | `~/.diffguard` | venv/tools/cache 위치 |
-| `DIFFGUARD_JAVA_HOME` | 자동 탐색 | Joern용 JDK 경로 |
-| `DIFFGUARD_JOERN_BIN` | 자동 탐색 | joern 실행 파일 경로 |
+| `PROCODEWAVE_HOME` | `~/.pro-codewave` | venv/tools/cache 위치 |
+| `PROCODEWAVE_JAVA_HOME` | 자동 탐색 | Joern용 JDK 경로 |
+| `PROCODEWAVE_JOERN_BIN` | 자동 탐색 | joern 실행 파일 경로 |
 
 ## pi 확장
 
-`pi` 에이전트 패키지로도 사용할 수 있습니다 (`package.json`의 `pi` 필드: `extensions/`, `skills/diffguard`).
+`pi` 에이전트 패키지로도 사용할 수 있습니다 (`package.json`의 `pi` 필드: `extensions/`, `skills/pro-codewave`).
 
 ## 테스트 / 라이선스
 
@@ -163,7 +163,7 @@ MIT License — [LICENSE](LICENSE)
 
 - 제목: `[저장소][커밋11자리] 커밋 제목 (결함 N건)` (없으면 `(특이 결함 없음)`), 라벨 `code-review`(+`defects`), 커밋 작성자를 assignee 로 지정
 - 브랜치명/커밋 제목의 `#123` 은 "연결된 원본 일감"으로 표기, 같은 커밋의 이슈가 이미 있으면 건너뜀
-- 필수 secret: `DIFFGUARD_LLM_API_KEY` (워크플로의 `llm-api-key` 입력으로 전달)
+- 필수 secret: `PROCODEWAVE_LLM_API_KEY` (워크플로의 `llm-api-key` 입력으로 전달)
 - provider: `llm-provider` = `anthropic`(기본) | `openai` | OpenAI 호환(`llm-base-url` 지정), `llm-model` 로 모델 지정
 - API 키가 없으면 LLM 없이 정적 분석 결과만 보고합니다. PR 코멘트도 키가 있으면 LLM 리뷰를 포함합니다.
 
@@ -171,10 +171,10 @@ MIT License — [LICENSE](LICENSE)
 
 # English (short)
 
-**diffguard** statically analyzes a git diff and prints a Markdown report on side effects, defects and security risks: risky patterns (SQL injection via `${}`, XSS, missing null guards), sibling-call asymmetry (a change applied to one handler but not its siblings), and SQL ↔ Java ↔ Controller ↔ JSP impact paths. Heuristics are strongest for **Java/Spring/MyBatis/JSP**; other languages only get generic diff checks and sibling/impact search.
+**procodewave** statically analyzes a git diff and prints a Markdown report on side effects, defects and security risks: risky patterns (SQL injection via `${}`, XSS, missing null guards), sibling-call asymmetry (a change applied to one handler but not its siblings), and SQL ↔ Java ↔ Controller ↔ JSP impact paths. Heuristics are strongest for **Java/Spring/MyBatis/JSP**; other languages only get generic diff checks and sibling/impact search.
 
 - **Install**: Python >= 3.9; `sh setup.sh` (macOS/Linux) or `.\setup.ps1` (Windows). Online pip by default, `--offline` uses `wheels/`. Joern/JDK 21 optional (`--skip-joern`).
-- **CLI**: `diffguard check --pre-commit`, `diffguard check --base origin/main --head HEAD`, `init`, `doctor`, `cache-dir`.
-- **GitHub Action**: `uses: Cassiiopeia/diffguard@v1` with `fetch-depth: 0`; PR comment on `pull_request`, auto-created review Issue on release/deployment. See the YAML and inputs table above.
-- **Env**: `DIFFGUARD_HOME`, `DIFFGUARD_JAVA_HOME`, `DIFFGUARD_JOERN_BIN`.
+- **CLI**: `pro-codewave check --pre-commit`, `pro-codewave check --base origin/main --head HEAD`, `init`, `doctor`, `cache-dir`.
+- **GitHub Action**: `uses: Cassiiopeia/pro-codewave@v1` with `fetch-depth: 0`; PR comment on `pull_request`, auto-created review Issue on release/deployment. See the YAML and inputs table above.
+- **Env**: `PROCODEWAVE_HOME`, `PROCODEWAVE_JAVA_HOME`, `PROCODEWAVE_JOERN_BIN`.
 - **Tests**: `python -m unittest discover -s tests`. **License**: MIT.

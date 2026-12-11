@@ -1,4 +1,4 @@
-name: DiffGuard Review
+name: ProCodeWave Review
 description: git diff 정적 분석 리뷰를 PR 코멘트 또는 Issue 로 게시합니다 (checkout 은 fetch-depth 0 필요).
 # 필요한 권한(호출 워크플로의 permissions):
 #   contents: read, pull-requests: write (코멘트/인라인 리뷰), issues: write (Issue),
@@ -15,7 +15,7 @@ inputs:
     default: findings
   label:
     description: Issue label
-    default: diffguard
+    default: procodewave
   base:
     description: Base ref override
     default: ''
@@ -29,7 +29,7 @@ inputs:
     description: none | findings | info | low | medium | high | critical (해당 심각도 이상이면 실패)
     default: none
   profile:
-    description: .diffguard.yml/.json 경로 (비우면 저장소 루트 파일 또는 자동 감지)
+    description: .pro-codewave.yml/.json 경로 (비우면 저장소 루트 파일 또는 자동 감지)
     default: ''
   sarif:
     description: Code Scanning 에 SARIF 업로드 (사용 불가하면 건너뜀)
@@ -76,7 +76,7 @@ runs:
     - name: Install optional deps (best-effort)
       shell: bash
       run: |
-        python -m pip install pyyaml || echo "pyyaml 설치 실패: .diffguard.json 사용"
+        python -m pip install pyyaml || echo "pyyaml 설치 실패: .pro-codewave.json 사용"
         if [ "${{ inputs.install-tools }}" = "true" ]; then
           python -m pip install semgrep || echo "semgrep 설치 실패: 해당 분석기는 건너뜁니다"
         fi
@@ -84,7 +84,7 @@ runs:
       shell: bash
       run: |
         echo "PYTHONPATH=${{ github.action_path }}" >> "$GITHUB_ENV"
-        echo "DIFFGUARD_HOME=${{ runner.temp }}/diffguard-home" >> "$GITHUB_ENV"
+        echo "PROCODEWAVE_HOME=${{ runner.temp }}/procodewave-home" >> "$GITHUB_ENV"
     - if: inputs.install-joern == 'true'
       uses: actions/setup-java@v4
       with:
@@ -96,7 +96,7 @@ runs:
       run: |
         python - <<'PY'
         import os, urllib.request, zipfile, pathlib
-        home = pathlib.Path(os.environ["DIFFGUARD_HOME"]) / "tools"
+        home = pathlib.Path(os.environ["PROCODEWAVE_HOME"]) / "tools"
         home.mkdir(parents=True, exist_ok=True)
         z = home / "joern-cli.zip"
         urllib.request.urlretrieve("https://github.com/joernio/joern/releases/latest/download/joern-cli.zip", z)
@@ -107,22 +107,22 @@ runs:
             for f in (home / "joern-cli").glob("*"):
                 if f.is_file(): f.chmod(f.stat().st_mode | 0o111)
         with open(os.environ["GITHUB_ENV"], "a") as e:
-            e.write(f"DIFFGUARD_JOERN_BIN={p}\n")
+            e.write(f"PROCODEWAVE_JOERN_BIN={p}\n")
         PY
     - name: Build index
       shell: bash
       run: |
         if [ "${{ inputs.install-joern }}" = "true" ]; then
-          python -m diffguard init --repo-path "$GITHUB_WORKSPACE"
+          python -m pro-codewave init --repo-path "$GITHUB_WORKSPACE"
         else
-          python -m diffguard init --repo-path "$GITHUB_WORKSPACE" --sql-ep-only
+          python -m pro-codewave init --repo-path "$GITHUB_WORKSPACE" --sql-ep-only
         fi
     - name: Report
       id: report
       shell: bash
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
-        DIFFGUARD_LLM_API_KEY: ${{ inputs.llm-api-key }}
+        PROCODEWAVE_LLM_API_KEY: ${{ inputs.llm-api-key }}
       run: |
         args=(--mode "${{ inputs.mode }}" --issue-when "${{ inputs.issue-when }}" --label "${{ inputs.label }}" --llm-provider "${{ inputs.llm-provider }}" --sarif "${{ inputs.sarif }}" --inline "${{ inputs.inline }}" --fail-on "${{ inputs.fail-on }}")
         [ -n "${{ inputs.profile }}" ] && args+=(--profile "${{ inputs.profile }}")
@@ -130,10 +130,10 @@ runs:
         [ -n "${{ inputs.llm-base-url }}" ] && args+=(--llm-base-url "${{ inputs.llm-base-url }}")
         [ -n "${{ inputs.base }}" ] && args+=(--base "${{ inputs.base }}")
         [ -n "${{ inputs.head }}" ] && args+=(--head "${{ inputs.head }}")
-        python -m diffguard.github_report "${args[@]}"
+        python -m procodewave.github_report "${args[@]}"
     - name: Fail on findings
       if: (inputs.fail-on-findings == 'true' && steps.report.outputs.finding_count != '' && steps.report.outputs.finding_count != '0') || (inputs.fail-on != 'none' && steps.report.outputs.fail_count != '' && steps.report.outputs.fail_count != '0')
       shell: bash
       run: |
-        echo "DiffGuard: ${{ steps.report.outputs.finding_count }} findings (fail-on ${{ inputs.fail-on }}: ${{ steps.report.outputs.fail_count }})"
+        echo "ProCodeWave: ${{ steps.report.outputs.finding_count }} findings (fail-on ${{ inputs.fail-on }}: ${{ steps.report.outputs.fail_count }})"
         exit 1

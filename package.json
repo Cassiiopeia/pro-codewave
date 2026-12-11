@@ -1,14 +1,14 @@
 {
-  "name": "diffguard",
+  "name": "pro-codewave",
   "version": "1.0.0",
   "description": "Static diff analysis for side effects, sibling-call asymmetry and security risks (Java/Spring/MyBatis/JSP-centric heuristics)",
   "license": "MIT",
   "bin": {
-    "diffguard": "bin/diffguard.js"
+    "pro-codewave": "bin/pro-codewave.js"
   },
   "files": [
-    "bin/diffguard.js",
-    "diffguard/",
+    "bin/pro-codewave.js",
+    "procodewave/",
     "extensions/",
     "skills/",
     "docs/DESIGN.md",
@@ -20,7 +20,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Cassiiopeia/diffguard"
+    "url": "https://github.com/Cassiiopeia/pro-codewave"
   },
   "keywords": [
     "pi-package"

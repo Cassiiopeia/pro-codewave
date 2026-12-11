@@ -10,11 +10,11 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from diffguard import cli, hooks_install
+from procodewave import cli, hooks_install
 
 
 @dataclass
-class Finding:  # same shape as diffguard.core.finding.Finding (cli only needs asdict)
+class Finding:  # same shape as procodewave.core.finding.Finding (cli only needs asdict)
     rule_id: str
     severity: str
     category: str
@@ -48,8 +48,8 @@ def run_cli(argv, result):
         return result
 
     out, err = io.StringIO(), io.StringIO()
-    with mock.patch("diffguard.cli._run_review", fake), \
-            mock.patch("diffguard.cli.resolve_repo_root", lambda p=None: Path(".")), \
+    with mock.patch("procodewave.cli._run_review", fake), \
+            mock.patch("procodewave.cli.resolve_repo_root", lambda p=None: Path(".")), \
             redirect_stdout(out), redirect_stderr(err):
         rc = cli.main(argv)
     return rc, out.getvalue(), calls
@@ -145,13 +145,13 @@ class ProfileTest(unittest.TestCase):
             out = io.StringIO()
             with redirect_stdout(out), redirect_stderr(io.StringIO()):
                 self.assertEqual(cli.main(["profile", "init", "--repo-path", d]), 0)
-                text = (repo / ".diffguard.yml").read_text(encoding="utf-8")
+                text = (repo / ".pro-codewave.yml").read_text(encoding="utf-8")
                 self.assertIn("profile: python", text)
                 self.assertIn("  - ruff", text)
                 self.assertEqual(cli.main(["profile", "init", "--repo-path", d]), 1)
                 self.assertEqual(cli.main(["profile", "init", "--repo-path", d, "--force", "--profile", "go"]), 0)
                 cli.main(["profile", "detect", "--repo-path", d])
-            self.assertIn("profile: go", (repo / ".diffguard.yml").read_text(encoding="utf-8"))
+            self.assertIn("profile: go", (repo / ".pro-codewave.yml").read_text(encoding="utf-8"))
             self.assertIn("profile: python", out.getvalue())
 
 

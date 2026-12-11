@@ -4,7 +4,7 @@ import json
 import unittest
 from types import SimpleNamespace as NS
 
-from diffguard import github_sinks as s
+from procodewave import github_sinks as s
 
 DIFF = """diff --git a/src/A.java b/src/A.java
 --- a/src/A.java
@@ -57,11 +57,11 @@ class Sinks(unittest.TestCase):
         post = [c for c in api.calls if c[0] == "POST"][0]
         self.assertEqual(post[2]["event"], "COMMENT")
         self.assertEqual(post[2]["comments"][0]["side"], "RIGHT")
-        self.assertIn("<!-- diffguard:R1:src/A.java:11 -->", post[2]["comments"][0]["body"])
+        self.assertIn("<!-- procodewave:R1:src/A.java:11 -->", post[2]["comments"][0]["body"])
         self.assertIn("src/A.java:30", post[2]["body"])
 
     def test_marker_dedup(self):
-        api = FakeApi(comments=[{"body": "x <!-- diffguard:R1:src/A.java:11 -->"}])
+        api = FakeApi(comments=[{"body": "x <!-- procodewave:R1:src/A.java:11 -->"}])
         r = s.post_pr_review(api, "o/r", 1, "sha", [F(line=11)], DIFF, "sum")
         self.assertEqual((r["inline"], r["duplicates"], r["posted"]), (0, 1, False))
         self.assertFalse([c for c in api.calls if c[0] == "POST"])

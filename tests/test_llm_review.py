@@ -1,6 +1,6 @@
 import unittest
 
-from diffguard import llm_review as lr
+from procodewave import llm_review as lr
 
 META = {"repo": "cm", "branch": "feature/#12", "sha": "a" * 40, "subject": "fix x",
         "author": "Kim <k@x.com>", "changed_files": ["a.java", "b.jsp"]}

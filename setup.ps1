@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$HomeDir = (Join-Path $HOME ".diffguard"),
+    [string]$HomeDir = (Join-Path $HOME ".procodewave"),
     [switch]$InstallHooks,
     [string]$InstallRepoHooks = "",
     [switch]$InstallJoern,
@@ -15,7 +15,7 @@ $ErrorActionPreference = "Stop"
 $pkgRoot = $PSScriptRoot
 $resolvedHome = [System.IO.Path]::GetFullPath($HomeDir)
 
-Write-Host "[*] diffguard package : $pkgRoot"
+Write-Host "[*] procodewave package : $pkgRoot"
 Write-Host "[*] Runtime home       : $resolvedHome"
 
 foreach ($sub in @("bin", "hooks", "cache")) {
@@ -25,7 +25,7 @@ foreach ($sub in @("bin", "hooks", "cache")) {
 # Record package path (UTF-8 without BOM so cmd.exe wrappers read cleanly)
 [System.IO.File]::WriteAllText((Join-Path $resolvedHome "pkg_dir.txt"), $pkgRoot, (New-Object System.Text.UTF8Encoding($false)))
 
-foreach ($f in @("diffguard", "diffguard.cmd", "diffguard.ps1")) {
+foreach ($f in @("procodewave", "procodewave.cmd", "procodewave.ps1")) {
     Copy-Item -LiteralPath (Join-Path $pkgRoot "bin\$f") -Destination (Join-Path $resolvedHome "bin\$f") -Force
 }
 foreach ($f in @("post-merge", "post-rewrite", "pre-commit", "commit-msg", "pre-push", "post-checkout")) {
@@ -68,7 +68,7 @@ if (-not $SkipJoern) {
     $ProgressPreference = "SilentlyContinue"
     try {
         if (-not (Get-ChildItem -Path $toolsDir -Filter "jdk-*" -Directory -ErrorAction SilentlyContinue)) {
-            $jdkZip = Join-Path $env:TEMP "diffguard_jdk21.zip"
+            $jdkZip = Join-Path $env:TEMP "procodewave_jdk21.zip"
             Write-Host "[*] Downloading JDK 21..."
             try {
                 Invoke-WebRequest -Uri $JdkUrl -OutFile $jdkZip -UseBasicParsing
@@ -81,7 +81,7 @@ if (-not $SkipJoern) {
         }
 
         if (-not (Test-Path (Join-Path $toolsDir "joern-cli\joern.bat"))) {
-            $joernZip = Join-Path $env:TEMP "diffguard_joern.zip"
+            $joernZip = Join-Path $env:TEMP "procodewave_joern.zip"
             Write-Host "[*] Downloading Joern CLI..."
             try {
                 Invoke-WebRequest -Uri $JoernUrl -OutFile $joernZip -UseBasicParsing
@@ -118,8 +118,8 @@ if ($InstallRepoHooks) {
 }
 
 Write-Host "[*] Verifying installation..."
-$env:DIFFGUARD_HOME = $resolvedHome
-$env:DIFFGUARD_PKG_DIR = $pkgRoot
-& (Join-Path $resolvedHome "bin\diffguard.cmd") doctor --repo-path $pkgRoot
-if ($LASTEXITCODE -ne 0) { throw "Verification failed (diffguard doctor exit=$LASTEXITCODE)." }
-Write-Host "[+] Done. Add '$resolvedHome\bin' to PATH for global 'diffguard' command."
+$env:PROCODEWAVE_HOME = $resolvedHome
+$env:PROCODEWAVE_PKG_DIR = $pkgRoot
+& (Join-Path $resolvedHome "bin\procodewave.cmd") doctor --repo-path $pkgRoot
+if ($LASTEXITCODE -ne 0) { throw "Verification failed (pro-codewave doctor exit=$LASTEXITCODE)." }
+Write-Host "[+] Done. Add '$resolvedHome\bin' to PATH for global 'procodewave' command."

@@ -1,5 +1,5 @@
-name: DiffGuard Review (reusable)
-# 사용: jobs.review.uses: Cassiiopeia/diffguard/.github/workflows/review.yml@main
+name: ProCodeWave Review (reusable)
+# 사용: jobs.review.uses: Cassiiopeia/pro-codewave/.github/workflows/review.yml@main
 # 호출 워크플로에 permissions: contents: read, pull-requests: write, issues: write,
 #   security-events: write, checks: write 를 부여하세요.
 on:
@@ -18,7 +18,7 @@ on:
         type: string
         default: none
     secrets:
-      DIFFGUARD_LLM_API_KEY:
+      PROCODEWAVE_LLM_API_KEY:
         required: false
 jobs:
   review:
@@ -33,10 +33,10 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - uses: Cassiiopeia/diffguard@main
+      - uses: Cassiiopeia/pro-codewave@main
         with:
           profile: ${{ inputs.profile }}
           llm-provider: ${{ inputs.llm-provider }}
           llm-model: ${{ inputs.llm-model }}
           fail-on: ${{ inputs.fail-on }}
-          llm-api-key: ${{ secrets.DIFFGUARD_LLM_API_KEY }}
+          llm-api-key: ${{ secrets.PROCODEWAVE_LLM_API_KEY }}

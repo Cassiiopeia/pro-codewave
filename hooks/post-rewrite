@@ -1,5 +1,5 @@
 #!/bin/sh
-# Portable DiffGuard post-rewrite hook (forwards git pull --rebase to post-merge)
+# Portable ProCodeWave post-rewrite hook (forwards git pull --rebase to post-merge)
 
 REPO_ROOT="$(git rev-parse --show-toplevel 2>/dev/null)"
 if [ -n "$REPO_ROOT" ] && [ -x "$REPO_ROOT/.git/hooks/post-rewrite" ]; then

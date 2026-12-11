@@ -3,7 +3,7 @@ import subprocess
 import tempfile
 import unittest
 
-from diffguard import github_report as g
+from procodewave import github_report as g
 
 
 def _git(root, *a):
@@ -70,9 +70,9 @@ class Posting(unittest.TestCase):
 
 
 class IssueRedmine(unittest.TestCase):
-    META = {"repo": "Cassiiopeia/diffguard", "branch": "20261211_#214450_foo",
+    META = {"repo": "Cassiiopeia/pro-codewave", "branch": "20261211_#214450_foo",
             "sha": "a" * 40, "subject": "fix: bug\n\nbody", "author": "Kim", "email": "k@x.com",
-            "login": "kim", "clone_url": "https://github.com/Cassiiopeia/diffguard.git"}
+            "login": "kim", "clone_url": "https://github.com/Cassiiopeia/pro-codewave.git"}
 
     def test_parse_issue_number(self):
         self.assertEqual(g.parse_issue_number("20261211_#214450_foo", "x #1"), 214450)
@@ -82,7 +82,7 @@ class IssueRedmine(unittest.TestCase):
     def test_with_defects(self):
         rv = {"markdown": "## 1. 변경 요약", "defect_count": 2, "security_count": 1}
         t, b = g.build_issue_redmine(self.META, rv, {"number": 5, "title": "T"})
-        self.assertEqual(t, "[diffguard][aaaaaaaaaaa] fix: bug (결함 3건)")
+        self.assertEqual(t, "[pro-codewave][aaaaaaaaaaa] fix: bug (결함 3건)")
         self.assertIn("- **연결된 원본 일감**: #5 (T)", b)
         self.assertIn("(할당 대상: `kim`)", b)
         self.assertIn("**기능 결함 및 사이드이펙트 2건 발견됨** (발견 결함 2건 + 보안 주의 1건 = **총 3건**)", b)

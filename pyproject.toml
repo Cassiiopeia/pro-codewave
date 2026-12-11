@@ -3,7 +3,7 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "diffguard"
+name = "pro-codewave"
 version = "1.0.0"
 description = "Static diff analysis for side effects, sibling-call asymmetry and security risks"
 readme = "README.md"
@@ -15,14 +15,14 @@ dependencies = ["sqlparse", "beautifulsoup4"]
 yaml = ["pyyaml>=6"]
 
 [project.scripts]
-diffguard = "diffguard.cli:main"
+pro-codewave = "procodewave.cli:main"
 
 [project.urls]
-Repository = "https://github.com/Cassiiopeia/diffguard"
+Repository = "https://github.com/Cassiiopeia/pro-codewave"
 
 [tool.setuptools.packages.find]
-include = ["diffguard*"]
+include = ["procodewave*"]
 
 # Joern export script ships outside the package tree; installed under share/.
 [tool.setuptools.data-files]
-"share/diffguard/joern" = ["joern/export_joern_callgraph.sc"]
+"share/procodewave/joern" = ["joern/export_joern_callgraph.sc"]

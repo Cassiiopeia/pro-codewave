@@ -3,8 +3,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from diffguard.cli import main
-from diffguard.git_ops import get_range_diff_text
+from procodewave.cli import main
+from procodewave.git_ops import get_range_diff_text
 
 
 def _git(repo, *args):

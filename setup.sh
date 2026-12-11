@@ -2,7 +2,7 @@
 set -eu
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-HOME_DIR="${DIFFGUARD_HOME:-$HOME/.diffguard}"
+HOME_DIR="${PROCODEWAVE_HOME:-$HOME/.procodewave}"
 INSTALL_HOOKS=0
 INSTALL_REPO_HOOKS=""
 SKIP_JOERN=0
@@ -31,7 +31,7 @@ printf '%s\n' "$SCRIPT_DIR" > "$HOME_DIR/pkg_dir.txt"
 
 cp "$SCRIPT_DIR"/bin/* "$HOME_DIR/bin/"
 cp "$SCRIPT_DIR"/hooks/* "$HOME_DIR/hooks/"
-chmod +x "$HOME_DIR/bin/diffguard" "$HOME_DIR"/hooks/*
+chmod +x "$HOME_DIR/bin/pro-codewave" "$HOME_DIR"/hooks/*
 
 if [ "$SKIP_VENV" -eq 0 ]; then
     PY_SYS="$(command -v python3 || command -v python)"
@@ -114,4 +114,4 @@ if [ -n "$INSTALL_REPO_HOOKS" ]; then
     echo "[+] Repo hooks installed to: $REPO_TOP/.git/hooks"
 fi
 
-DIFFGUARD_HOME="$HOME_DIR" DIFFGUARD_PKG_DIR="$SCRIPT_DIR" "$HOME_DIR/bin/diffguard" doctor --repo-path "$SCRIPT_DIR"
+PROCODEWAVE_HOME="$HOME_DIR" PROCODEWAVE_PKG_DIR="$SCRIPT_DIR" "$HOME_DIR/bin/pro-codewave" doctor --repo-path "$SCRIPT_DIR"
