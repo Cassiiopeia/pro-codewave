@@ -1,0 +1,36 @@
+#!/bin/sh
+# Portable POSIX/Git-Bash runner for procodewave
+
+PROCODEWAVE_HOME="${PROCODEWAVE_HOME:-$HOME/.procodewave}"
+export PROCODEWAVE_HOME
+
+SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+CAND_PKG="$(CDPATH= cd -- "$SCRIPT_DIR/.." && pwd)"
+
+if [ -z "$PROCODEWAVE_PKG_DIR" ]; then
+    if [ -f "$CAND_PKG/procodewave/__init__.py" ]; then
+        PROCODEWAVE_PKG_DIR="$CAND_PKG"
+    elif [ -f "$PROCODEWAVE_HOME/pkg_dir.txt" ]; then
+        PROCODEWAVE_PKG_DIR="$(head -n 1 "$PROCODEWAVE_HOME/pkg_dir.txt" | tr -d '\r')"
+    else
+        PROCODEWAVE_PKG_DIR="$PROCODEWAVE_HOME"
+    fi
+fi
+export PROCODEWAVE_PKG_DIR
+
+# Detect Windows Python (semicolon PYTHONPATH) vs POSIX Python (colon PYTHONPATH)
+if [ -f "$PROCODEWAVE_HOME/venv/Scripts/python.exe" ]; then
+    PY_BIN="$PROCODEWAVE_HOME/venv/Scripts/python.exe"
+    SEP=";"
+elif [ -x "$PROCODEWAVE_HOME/venv/bin/python" ]; then
+    PY_BIN="$PROCODEWAVE_HOME/venv/bin/python"
+    SEP=":"
+else
+    PY_BIN="$(command -v python3 || command -v python)"
+    SEP=":"
+fi
+
+[ -n "$PY_BIN" ] || { echo "[procodewave] Python not found." >&2; exit 1; }
+export PYTHONPATH="${PROCODEWAVE_PKG_DIR}${SEP}${PROCODEWAVE_HOME}${PYTHONPATH:+${SEP}${PYTHONPATH}}"
+
+exec "$PY_BIN" -m procodewave "$@"

@@ -1,0 +1,26 @@
+$ErrorActionPreference = "Stop"
+
+$homeDir = if ($env:PROCODEWAVE_HOME) { $env:PROCODEWAVE_HOME } else { Join-Path $HOME ".procodewave" }
+$env:PROCODEWAVE_HOME = $homeDir
+
+$pkgDir = $env:PROCODEWAVE_PKG_DIR
+if (-not $pkgDir) {
+    $candPkg = Split-Path -Parent $PSScriptRoot
+    $pkgMarker = Join-Path $candPkg "procodewave\__init__.py"
+    $pkgTxt = Join-Path $homeDir "pkg_dir.txt"
+    if (Test-Path $pkgMarker) {
+        $pkgDir = $candPkg
+    } elseif (Test-Path $pkgTxt) {
+        $pkgDir = (Get-Content -Path $pkgTxt -TotalCount 1).Trim()
+    } else {
+        $pkgDir = $homeDir
+    }
+}
+$env:PROCODEWAVE_PKG_DIR = $pkgDir
+$env:PYTHONPATH = "$pkgDir;$homeDir;$($env:PYTHONPATH)"
+
+$pyBin = Join-Path $homeDir "venv\Scripts\python.exe"
+if (-not (Test-Path $pyBin)) { $pyBin = "python" }
+
+& $pyBin -m procodewave @args
+exit $LASTEXITCODE
