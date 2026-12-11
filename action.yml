@@ -3,6 +3,9 @@ description: git diff 정적 분석 리뷰를 PR 코멘트 또는 Issue 로 게�
 # 필요한 권한(호출 워크플로의 permissions):
 #   contents: read, pull-requests: write (코멘트/인라인 리뷰), issues: write (Issue),
 #   security-events: write (SARIF), checks: write (Check Run). 없으면 해당 싱크만 건너뜁니다.
+branding:
+  icon: activity
+  color: blue
 inputs:
   github-token:
     description: GitHub token
@@ -67,7 +70,7 @@ outputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-python@v5
+    - uses: actions/setup-python@v7
       with:
         python-version: ${{ inputs.python-version }}
     - name: Install dependencies
@@ -86,7 +89,7 @@ runs:
         echo "PYTHONPATH=${{ github.action_path }}" >> "$GITHUB_ENV"
         echo "PROCODEWAVE_HOME=${{ runner.temp }}/procodewave-home" >> "$GITHUB_ENV"
     - if: inputs.install-joern == 'true'
-      uses: actions/setup-java@v4
+      uses: actions/setup-java@v6
       with:
         distribution: temurin
         java-version: '21'

@@ -5,4 +5,6 @@ updates:
     schedule: {interval: monthly}
   - package-ecosystem: pip
     directory: /
+    # 라이브러리: 지원 범위를 벗어날 때만 올림 (최소 버전 인상 PR 방지)
+    versioning-strategy: increase-if-necessary
     schedule: {interval: monthly}
