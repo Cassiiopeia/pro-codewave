@@ -48,6 +48,7 @@ class TestCacheKeyAndCli(unittest.TestCase):
     def test_shared_cache_key_ignores_untracked_and_separates_layouts(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp_path = Path(tmp)
+            previous_home = os.environ.get("PROCODEWAVE_HOME")
             os.environ["PROCODEWAVE_HOME"] = str(tmp_path / "cb_home")
             try:
                 repo1 = tmp_path / "widget_j25_1"
@@ -102,6 +103,8 @@ class TestCacheKeyAndCli(unittest.TestCase):
                 self.assertEqual(Path(proc.stdout.strip()), c1)
             finally:
                 os.environ.pop("PROCODEWAVE_HOME", None)
+                if previous_home:
+                    os.environ["PROCODEWAVE_HOME"] = previous_home
 
 
 if __name__ == "__main__":
