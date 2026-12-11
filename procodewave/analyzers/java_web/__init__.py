@@ -17,6 +17,8 @@ from .analyze import analyze_changes
 from .report import format_markdown_report
 
 _JAVA_WEB_EXTS = ('.java', '.jsp', '.jspf', '.tag', '.xml', '.js')
+# order by 뒤의 치환은 대개 코드에서 만든 정렬 컬럼 (바인딩 불가 문법)
+_ORDER_BY_ONLY = re.compile(r'^(?:(?!\$\{|\$\w+\$).)*\border\s+by\b', re.I)
 _LOC_RE = re.compile(r'''^(?P<file>[^\s"'()|]+?):(?P<line>\d+)(?:\s*\|\s*(?P<code>.*))?$''')
 
 # type -> (severity, category)
@@ -60,6 +62,8 @@ def convert_report(report: Dict[str, Any], diff_files: Sequence[Any], analyzer: 
     for s in report.get('security_warnings') or []:
         f, _, ln = str(s.get('location', '')).rpartition(':')
         sev, cat = _TYPES.get(s.get('type', ''), ('medium', 'security'))
+        if s.get('type') == 'SQL_INJECTION_HINT' and _ORDER_BY_ONLY.match(str(s.get('snippet', ''))):
+            sev = 'low'
         out.append(Finding(_rule(s.get('type', 'security')), sev, cat, f, int(ln) if ln.isdigit() else 0,
                            s.get('message', ''), evidence=str(s.get('snippet', ''))[:200], analyzer=analyzer))
 
@@ -98,5 +102,8 @@ class JavaWebAnalyzer(Analyzer):
         _refresh_index(ctx.repo_root, cache_dir)
         report = analyze_changes(ctx.repo_root, cache_dir, ctx.diff_text,
                                     ctx.target_label or 'review', ctx.commit_hash)
+        # 형제 호출 누락은 오탐이 많아 설정으로 켠 경우만
+        if not ctx.options.get('call_inconsistency'):
+            report['call_inconsistencies'] = []
         ctx.extras[self.name] = format_markdown_report(report)
         return convert_report(report, parse_diff(ctx.diff_text), self.name)

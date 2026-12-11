@@ -225,7 +225,12 @@ class CommandAnalyzer(Analyzer):
         # 설정·포매터는 설치 폴더 기준 (저장소 안의 파일은 읽지 않음)
         folder = tool_dir(TOOLS['eslint'])
         config = folder / 'eslint.config.mjs'
-        config.write_text(_ESLINT_CONFIG.read_text(encoding='utf-8'), encoding='utf-8')
+        content = _ESLINT_CONFIG.read_text(encoding='utf-8')
+        # 동시 실행이 잘린 파일을 읽지 않게 교체 방식으로 기록
+        if not config.is_file() or config.read_text(encoding='utf-8') != content:
+            temporary = folder / f'eslint.config.{os.getpid()}.tmp'
+            temporary.write_text(content, encoding='utf-8')
+            os.replace(str(temporary), str(config))
         formatter = folder / 'node_modules' / '@microsoft' / 'eslint-formatter-sarif' / 'sarif.js'
         # args[3:] = 내장 명령 뒤에 붙은 검사 대상 파일
         return [args[0], '--no-config-lookup', '--no-inline-config', '-c', str(config),

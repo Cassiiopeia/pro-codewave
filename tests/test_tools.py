@@ -1,6 +1,7 @@
 """도구 설치기 (설치 명령은 가짜 실행기로 대체)"""
 import os
 import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -30,6 +31,10 @@ class ToolInstallTest(unittest.TestCase):
         patch = mock.patch.dict(os.environ, {'PROCODEWAVE_HOME': self.home.name})
         patch.start()
         self.addCleanup(patch.stop)
+        # 설치 명령은 가짜 실행기가 받으므로 PC 의 파이썬 버전과 무관하게
+        python = mock.patch.object(tools, 'find_tool_python', return_value=sys.executable)
+        python.start()
+        self.addCleanup(python.stop)
 
     def test_installs_once_and_keeps_stdout_clean(self):
         runner = FakeRunner()

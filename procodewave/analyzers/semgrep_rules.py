@@ -59,7 +59,8 @@ def _materialize(ctx: AnalyzerContext, paths: List[str], folder: Path) -> Dict[s
 
 def _scan(executable: Path, rule_files: List[Path], folder: Path, timeout: int) -> dict:
     command = [str(executable), 'scan', '--json', '--quiet', '--metrics=off', '--disable-version-check',
-               '--no-git-ignore']
+               '--no-git-ignore',
+               '--disable-nosem']
     for rule_file in rule_files:
         command += ['--config', str(rule_file)]
     environment = dict(os.environ, SEMGREP_ENABLE_VERSION_CHECK='0',
@@ -92,10 +93,12 @@ class SemgrepRulesAnalyzer(Analyzer):
             used = [pack for pack in packs if any(path.lower().endswith(pack[1]) for path in written)]
             data = _scan(executable, [pack[0] for pack in used], folder,
                          int(ctx.options.get('timeout') or _TIMEOUT_SECONDS))
-        self._mark_covered(ctx, data, used)
         rule_ids = {rule_id for _, _, ids in used for rule_id in ids}
-        return [finding for result in data.get('results') or []
-                for finding in self._to_findings(result, rule_ids, added, written)]
+        findings = [finding for result in data.get('results') or []
+                    for finding in self._to_findings(result, rule_ids, added, written)]
+        # 변환까지 끝난 뒤에 글자 패턴 제외 (중간에 실패하면 패턴 검사가 대신함)
+        self._mark_covered(ctx, data, used)
+        return findings
 
     @staticmethod
     def _mark_covered(ctx: AnalyzerContext, data: dict, packs: list) -> None:

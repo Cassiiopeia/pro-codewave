@@ -23,7 +23,7 @@ _RETRY_AFTER_SECONDS = 3600
 class ToolSpec:
     name: str
     version: str
-    kind: str  # python | node
+    kind: str  # python | node | go
     packages: Tuple[str, ...]
 
 
@@ -33,6 +33,7 @@ TOOLS = {spec.name: spec for spec in (
     ToolSpec('bandit', '1.9.4', 'python', ('bandit[sarif]==1.9.4',)),
     ToolSpec('eslint', '10.16.0', 'node', ('eslint@10.16.0', 'eslint-plugin-security@4.2.1',
                                            '@microsoft/eslint-formatter-sarif@3.1.0')),
+    ToolSpec('gosec', '2.30.0', 'go', ('github.com/securego/gosec/v2/cmd/gosec@v2.30.0',)),
 )}
 
 
@@ -48,6 +49,8 @@ def executable_path(spec: ToolSpec, folder: Path) -> Path:
     is_windows = os.name == 'nt'
     if spec.kind == 'node':
         return folder / 'node_modules' / '.bin' / (spec.name + ('.cmd' if is_windows else ''))
+    if spec.kind == 'go':
+        return folder / 'bin' / (spec.name + ('.exe' if is_windows else ''))
     return folder / 'venv' / ('Scripts' if is_windows else 'bin') / (spec.name + ('.exe' if is_windows else ''))
 
 
@@ -66,25 +69,46 @@ def find_tool_python() -> Optional[str]:
     """도구 venv 를 만들 3.10 이상 파이썬"""
     if sys.version_info >= _MINIMUM_TOOL_PYTHON:
         return sys.executable
-    check = f'import sys; sys.exit(sys.version_info < {_MINIMUM_TOOL_PYTHON})'
+    check = f'import sys; sys.version_info >= {_MINIMUM_TOOL_PYTHON} or sys.exit(1)'
     for name in ('python3.13', 'python3.12', 'python3.11', 'python3.10', 'python3', 'python'):
         found = shutil.which(name)
         if found and subprocess.run([found, '-c', check], capture_output=True).returncode == 0:
             return found
-    return None
+    return _find_with_windows_launcher(check)
+
+
+def _find_with_windows_launcher(check: str) -> Optional[str]:
+    """Windows: PATH 에 없는 버전은 py 런처로 찾음"""
+    launcher = shutil.which('py') if os.name == 'nt' else None
+    if not launcher:
+        return None
+    done = subprocess.run([launcher, '-3', '-c', check + '; print(sys.executable)'],
+                          capture_output=True, text=True)
+    return done.stdout.strip() if done.returncode == 0 else None
+
+
+def missing_requirement(spec: ToolSpec) -> str:
+    """설치에 필요한 것이 없으면 그 이유"""
+    if spec.kind == 'node' and not shutil.which('npm'):
+        return 'Node(npm) 가 필요합니다'
+    if spec.kind == 'go' and not shutil.which('go'):
+        return 'Go 가 필요합니다'
+    if spec.kind == 'python' and not find_tool_python():
+        return 'Python 3.10 이상이 필요합니다'
+    return ''
 
 
 def _install_commands(spec: ToolSpec, folder: Path) -> Tuple[list, str]:
     """(실행할 명령들, 못 하는 이유)"""
+    reason = missing_requirement(spec)
+    if reason:
+        return [], reason
     if spec.kind == 'node':
-        npm = shutil.which('npm')
-        if not npm:
-            return [], 'Node(npm) 가 필요합니다'
-        return [[npm, 'install', '--prefix', str(folder), '--no-audit', '--no-fund', '--fetch-retries=1',
-                 *spec.packages]], ''
+        return [[shutil.which('npm'), 'install', '--prefix', str(folder), '--no-audit', '--no-fund',
+                 '--fetch-retries=1', *spec.packages]], ''
+    if spec.kind == 'go':
+        return [[shutil.which('go'), 'install', *spec.packages]], ''
     python = find_tool_python()
-    if not python:
-        return [], 'Python 3.10 이상이 필요합니다'
     return [[python, '-m', 'venv', str(folder / 'venv')],
             [str(interpreter_path(folder)), '-m', 'pip', 'install', '--disable-pip-version-check',
              '--retries', '1', '--timeout', '15', *spec.packages]], ''
@@ -142,8 +166,9 @@ def _install(spec: ToolSpec, runner: Callable, lock: Path) -> str:
         with contextlib.suppress(OSError):
             os.utime(str(lock))
         try:
+            # GOBIN: go 도구도 설치 폴더 안에만 설치
             done = runner(command, capture_output=True, text=True, errors='replace',
-                          timeout=_INSTALL_TIMEOUT_SECONDS)
+                          timeout=_INSTALL_TIMEOUT_SECONDS, env=dict(os.environ, GOBIN=str(folder / 'bin')))
         except (OSError, subprocess.TimeoutExpired) as error:
             return f'설치 실패: {error}'
         if done.returncode != 0:

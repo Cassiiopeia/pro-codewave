@@ -120,6 +120,7 @@ def _default_meta(repo_root: Path, head: str, files: List[str]) -> Dict[str, Any
 _EQUIVALENT_RULES = {
     'B102': 'generic.dynamic-eval', 'B307': 'generic.dynamic-eval',
     'B602': 'generic.os-command', 'B605': 'generic.os-command',
+    'G204': 'generic.os-command', 'G402': 'generic.tls-verify-disabled',
     'B501': 'generic.tls-verify-disabled', 'B323': 'generic.tls-verify-disabled',
     'B105': 'generic.hardcoded-secret', 'B106': 'generic.hardcoded-secret', 'B107': 'generic.hardcoded-secret',
 }
