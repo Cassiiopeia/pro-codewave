@@ -15,3 +15,6 @@ node_modules/
 Thumbs.db
 .pytest_cache/
 *.egg-info/
+
+# 개인 작업 문서
+/docs/
