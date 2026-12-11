@@ -41,8 +41,8 @@ inputs:
     description: PR 인라인 리뷰 코멘트 게시
     default: 'true'
   install-tools:
-    description: semgrep 등 외부 분석기를 pip 로 설치 (외부망 필요)
-    default: 'false'
+    description: 변경된 언어에 필요한 분석 도구(semgrep·ruff·bandit·eslint)를 고정 버전으로 설치하고 캐시
+    default: 'true'
   python-version:
     default: '3.12'
   install-joern:
@@ -80,14 +80,23 @@ runs:
       shell: bash
       run: |
         python -m pip install pyyaml || echo "pyyaml 설치 실패: .pro-codewave.json 사용"
-        if [ "${{ inputs.install-tools }}" = "true" ]; then
-          python -m pip install semgrep || echo "semgrep 설치 실패: 해당 분석기는 건너뜁니다"
-        fi
     - name: Environment
       shell: bash
       run: |
         echo "PYTHONPATH=${{ github.action_path }}" >> "$GITHUB_ENV"
+        # 도구 버전 정의가 바뀌면 캐시 갱신
+        echo "PROCODEWAVE_TOOLS_KEY=$(python -c 'import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest()[:16])' "${{ github.action_path }}/procodewave/tools.py")" >> "$GITHUB_ENV"
         echo "PROCODEWAVE_HOME=${{ runner.temp }}/procodewave-home" >> "$GITHUB_ENV"
+        echo "PROCODEWAVE_AUTO_INSTALL=${{ inputs.install-tools == 'true' && '1' || '0' }}" >> "$GITHUB_ENV"
+    - if: inputs.install-tools == 'true'
+      uses: actions/cache@v6
+      with:
+        path: |
+          ${{ runner.temp }}/procodewave-home/tools/semgrep-*
+          ${{ runner.temp }}/procodewave-home/tools/ruff-*
+          ${{ runner.temp }}/procodewave-home/tools/bandit-*
+          ${{ runner.temp }}/procodewave-home/tools/eslint-*
+        key: procodewave-tools-${{ runner.os }}-${{ runner.arch }}-py${{ inputs.python-version }}-${{ env.PROCODEWAVE_TOOLS_KEY }}
     - if: inputs.install-joern == 'true'
       uses: actions/setup-java@v6
       with:

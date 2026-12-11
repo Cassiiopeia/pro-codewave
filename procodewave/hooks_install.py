@@ -19,6 +19,8 @@ DG_FAIL_ON="{fail_on}"
 DG_PKG_ROOT="{pkg_root}"
 DG_HOOK_DIR="$(cd "$(dirname "$0")" && pwd)"
 DG_STDIN="$(cat)"
+# push 중에는 분석 도구를 내려받지 않음 (미리 설치: pro-codewave tools install)
+export PROCODEWAVE_AUTO_INSTALL=0
 
 if [ -f "$DG_HOOK_DIR/{backup}" ]; then
   printf '%s\\n' "$DG_STDIN" | sh "$DG_HOOK_DIR/{backup}" "$@" || exit $?

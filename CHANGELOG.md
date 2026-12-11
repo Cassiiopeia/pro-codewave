@@ -2,6 +2,22 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
+## [2.0.0rc1] - 2026-12-11
+### 추가
+- semgrep 규칙(Python, JS/TS): 문자열·주석·고정 인자는 지적하지 않음. 못 쓰는 환경은 기존 글자 패턴으로 검사
+- 분석 도구(semgrep·ruff·bandit·eslint) 자동 설치: `~/.pro-codewave/tools/` 에 고정 버전. `tools list` · `tools install` · `review --no-install`
+- `lang test`: 언어 폴더의 규칙을 예시로 검증
+### 변경 (호환 주의)
+- 언어 정의 위치: `procodewave/languages/<id>/`
+- 도구 결과는 추가된 줄만 보고, bandit 은 중간 이상·신뢰도 높음만
+- 저장소의 `node_modules/.bin` 도구와 eslint 설정은 `use_local_tools: true` 일 때만 사용
+- clippy 는 기본 꺼짐 (`analyzers` 에 `cargo-clippy` 추가)
+- fork PR 에서는 저장소의 `command` 분석기와 `use_local_tools` 를 무시
+- Action `install-tools` 기본값 true
+- 기존에 설치한 pre-push 훅은 `pro-codewave hook install` 을 다시 실행해야 자동 설치가 꺼짐
+### 수정
+- 커밋이 1개인 저장소에서 기준 없이 검토하면 실패하던 문제
+
 ## [1.3.0] - 2026-12-11
 ### 수정
 - 오탐: MyBatis Generator `${criterion.condition}`, 조회 조건 조립을 핵심 호출로 본 호출 누락, 문서의 설정 예시

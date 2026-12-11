@@ -51,12 +51,29 @@ working tree · python · 파일 1개
 | 대상 | 수준 |
 |---|---|
 | Java · Spring · MyBatis · JSP | SQL 주입, XSS, null 가드, 형제 파일 호출 비대칭, SQL ↔ DAO ↔ Controller ↔ 화면 추적 |
-| Python · JS/TS · Go · Rust | 비밀키 노출, 위험 API, TLS 검증 해제 + 설치돼 있으면 ruff · bandit · eslint · gosec · clippy · semgrep |
+| Python · JS/TS | 문법을 읽는 semgrep 규칙(eval · 셸 명령 · TLS 검증 해제), 비밀키 노출 + ruff · bandit · eslint (자동 설치) |
+| Go · Rust | 비밀키 노출, 위험 API, TLS 검증 해제 + 설치돼 있으면 gosec (clippy 는 설정으로 켬) |
 | Kotlin · C# · Dart · PHP · Ruby · Swift · 그 외 | 비밀키 노출, 공통 위험 패턴 (전용 분석은 없음) |
 
 여러 언어가 섞인 변경은 언어별 분석기를 모두 돌립니다.
 
 휴리스틱 검사라서 오탐과 누락이 있습니다. 사람의 리뷰를 대신하지 않습니다.
+
+### 분석 도구
+
+처음 필요할 때 `~/.pro-codewave/tools/` 에 고정 버전을 설치합니다. 프로젝트와 전역 환경은 건드리지 않습니다.
+
+| 도구 | 조건 | 못 쓰면 |
+|:--|:--|:--|
+| semgrep | Python 3.10+ (Intel Mac, Windows arm64 제외) | 글자 패턴 검사 |
+| ruff · bandit | Python 3.10+ | 건너뜀 |
+| eslint (JS) | Node 20.19+ / 22.13+ / 24+ | 건너뜀 |
+
+```sh
+pro-codewave tools install      # 미리 설치 (pre-push 훅은 설치하지 않음)
+pro-codewave tools list
+pro-codewave review --no-install
+```
 
 ### 정확도
 
@@ -64,10 +81,12 @@ working tree · python · 파일 1개
 
 | 프로젝트 | 지적 수 (개선 전 → 후) | 남은 지적의 판정 |
 |:--|--:|:--|
-| flask | 9 → 3 | 설정 파일 실행 2건(의도된 기능), 테스트 키 1건(낮음) |
-| express | 2 → 2 | 테스트의 XSS 예시 문자열(낮음) |
+| flask | 9 → 4 | 설정 파일 실행 2건(의도된 기능), 테스트 키 1건(낮음), SHA-1 사용 1건(낮음, 도구 추가분) |
+| express | 2 → 0 | |
 | gin | 5 → 5 | 테스트 인증서 1건, 테스트 코드 4건(낮음) |
 | macrozheng/mall | 794 → 88 | `order by ${…}` 84건: 확인 대상 형태지만 이 저장소는 값이 모두 상수. 호출 누락 4건: 3건 오탐, 1건(주문 삭제 시 처리 이력 미기록)은 확인할 만함 |
+
+flask · express 는 2.0.0rc1, 나머지는 1.3.0 기준입니다.
 
 **형제 호출 누락 검사는 오탐이 많아 "낮음"으로 표시합니다.** 참고용으로만 보세요.
 평소에는 전체가 아니라 바꾼 줄만 검사하므로 한 번에 보는 지적은 훨씬 적습니다.
@@ -99,7 +118,7 @@ pro-codewave doctor
 
 ### 내부망
 
-`--offline` 은 동봉한 `wheels/` 만 쓰고 외부에서 받지 않습니다. 외부 분석기는 PATH 에 있는 것만 실행하고 없으면 건너뜁니다.
+`--offline` 은 동봉한 `wheels/` 만 쓰고 외부에서 받지 않습니다. 분석 도구는 자동 설치하지 않게 `--no-install` 을 쓰세요.
 
 ## 설정
 
@@ -172,6 +191,7 @@ jobs:
 | `base` / `head` | 비교 범위 (미지정 시 이벤트에서 추론) |
 | `fail-on-findings` | 경고 발견 시 job 실패 여부 |
 | `python-version` | 사용할 Python 버전 |
+| `install-tools` | 분석 도구 설치·캐시 (기본 `true`) |
 | `install-joern` | Joern 설치 여부 (느리지만 콜그래프 정확도 향상) |
 
 정확한 기본값은 `action.yml`을 확인하세요. Joern은 선택 사항이며 없으면 `git grep` 폴백으로 동작합니다.
@@ -183,6 +203,7 @@ jobs:
 | 변수 | 기본값 | 설명 |
 |---|---|---|
 | `PROCODEWAVE_HOME` | `~/.pro-codewave` | venv/tools/cache 위치 |
+| `PROCODEWAVE_AUTO_INSTALL` | `review` 는 `1` | `0` 이면 분석 도구를 설치하지 않음 |
 | `PROCODEWAVE_JAVA_HOME` | 자동 탐색 | Joern용 JDK 경로 |
 | `PROCODEWAVE_JOERN_BIN` | 자동 탐색 | joern 실행 파일 경로 |
 

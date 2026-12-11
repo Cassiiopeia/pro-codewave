@@ -80,3 +80,7 @@ paths:
   # web:
   #   profile: node
   #   analyzers: [eslint, generic]
+
+# 분석 도구: 기본은 ~/.pro-codewave/tools/ 의 고정 버전
+# true 면 PATH·저장소 node_modules 의 도구와 저장소 설정(eslint 등)을 사용
+# use_local_tools: false

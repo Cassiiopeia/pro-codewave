@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from procodewave import hooks_install
 from procodewave.hooks_install import install_hook
 
 
@@ -31,6 +32,11 @@ class PrePush(unittest.TestCase):
             self.assertNotEqual(0, pushed.returncode, output)
             self.assertEqual(1, output.count('병합 전 확인 필요'), output)
             self.assertNotIn('No module named', output)
+
+
+class HookNeverInstallsTest(unittest.TestCase):
+    def test_hook_script_turns_auto_install_off(self):
+        self.assertIn('export PROCODEWAVE_AUTO_INSTALL=0', hooks_install._TEMPLATE)
 
 
 if __name__ == '__main__':

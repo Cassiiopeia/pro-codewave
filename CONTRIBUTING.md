@@ -16,10 +16,19 @@ node bin/pro-codewave.js doctor
 Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`). 본문은 한국어 가능.
 
 ## 언어 추가
-1. `procodewave/core/languages.json` 에 프로파일 한 항목 (확장자, 빌드 파일, 분석기, 코드블록 언어)
-2. 언어 전용 위험 패턴은 `procodewave/analyzers/generic_rules.json` 에 규칙 추가
-3. 외부 도구(린터)가 있으면 `procodewave/analyzers/presets.py` 에 SARIF/정규식 설정 추가
-4. `tests/test_languages.py` 에 예시 추가
+`procodewave/languages/<id>/` 폴더 하나에 모읍니다.
+
+| 파일 | 내용 |
+|:--|:--|
+| `language.json` | 확장자, 빌드 파일, 분석기, 코드블록 언어, `order` |
+| `rules.yml` | semgrep 규칙 (`metadata.severity` · `metadata.category`) |
+| `examples/` | `ruleid:` / `ok:` 표시가 있는 예시 (규칙마다 각각 2개 이상) |
+
+- 새 규칙은 "낮음"으로 시작합니다.
+- 글자 패턴(`languages/generic/patterns.json`)과 같은 `rule_id` 를 쓰면 semgrep 이 있을 때 대신합니다.
+  글자 패턴이 못 잡는 예시는 `ruleid:` 윗줄에 `semgrep-only` 를 적습니다.
+- 확인: `pro-codewave lang test <id>` 와 `python -m unittest discover -s tests`
+- 외부 린터가 있으면 `procodewave/tools.py` 에 고정 버전, `procodewave/analyzers/presets.py` 에 실행 설정
 
 ## 분석기 추가
 1. `procodewave/analyzers/<name>.py` 한 파일에 `Analyzer` 인터페이스(`procodewave/core/`)를 구현하고 `Finding` 을 반환한다.
