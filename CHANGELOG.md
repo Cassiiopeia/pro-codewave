@@ -2,16 +2,7 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
-## [Unreleased]
-### 추가
-- `--llm-engine claude-cli | codex-cli`, `config show`, `profile init --from-example`, 사용자 설정 계층
-- 파일 해시 증분 캐시(SQL 인덱스), `Finding.fingerprint`
-### 변경
-- java-web 분석기를 패키지와 규칙 파일(`rules.json`)로 분해, 특정 제품 전용 규칙 제거
-### 수정
-- 이름 변경 잔재, 없는 ref 처리, pre-push 훅 중복 실행, 내부망 오프라인 설치, 오탐, CI
-
-## [Unreleased]
+## [1.0.0] - 2026-12-11
 
 ### Added
 - 교체형 분석기 구조: `java-web`, `generic`, `semgrep`, `command` 및 외부 어댑터(ruff, bandit, eslint 등).
