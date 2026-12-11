@@ -47,28 +47,40 @@ def headline(findings: List[Finding]) -> str:
     return f'{SEVERITY_ICONS.get(worst, "⚪")} {verdict}: {len(findings)}건'
 
 
-def _short_location(f: Finding) -> str:
-    if not f.file:
-        return '위치 미상'
-    name = Path(f.file).name
-    return f'{name}:{f.line}' if f.line > 0 else name
+def _by_file(group: List[Finding]) -> Dict[str, List[Finding]]:
+    files: Dict[str, List[Finding]] = {}
+    for f in group:
+        files.setdefault(f.file, []).append(f)
+    return files
 
 
-def _link(f: Finding, link_base: str) -> str:
-    # 링크가 없으면 전체 경로, 있으면 파일명만 (긴 경로가 내용을 밀어내는 문제)
-    if not link_base or not f.file:
-        full = f'{f.file}:{f.line}' if f.file and f.line > 0 else (f.file or '위치 미상')
-        return f'`{full}`'
-    anchor = f'#L{f.line}' if f.line > 0 else ''
-    return f'[`{_short_location(f)}`]({link_base}/{quote(f.file)}{anchor})'
+def _locations(group: List[Finding], link_base: str) -> List[str]:
+    """파일마다 한 줄: 파일명 한 번 + 줄 번호별 링크 (링크 없으면 전체 경로)"""
+    out = []
+    for path, found in _by_file(group).items():
+        numbered = [f for f in found if f.line > 0]
+        if not path:
+            out.append('`위치 미상`')
+        elif link_base:
+            url = f'{link_base}/{quote(path)}'
+            links = ' · '.join(f'[{f.line}]({url}#L{f.line})' for f in numbered)
+            out.append(f'`{Path(path).name}` {links}' if links else f'[`{Path(path).name}`]({url})')
+        else:
+            numbers = ', '.join(str(f.line) for f in numbered)
+            out.append(f'`{path}:{numbers}`' if numbers else f'`{path}`')
+    return out
+
+
+def _group_summary(findings: List[Finding]) -> str:
+    groups = len(_group(findings))
+    return f' ({groups}종류)' if groups < len(findings) else ''
 
 
 def _item(number: int, group: List[Finding], link_base: str) -> List[str]:
     first = group[0]
     count = f' · {len(group)}곳' if len(group) > 1 else ''
     lines = [f'**{number}. {SEVERITY_ICONS.get(first.severity, "⚪")} {_text(first.message)}**{count}  ',
-             # 링크(짧음)는 한 줄, 전체 경로는 줄바꿈
-             (' · ' if link_base else '  \n').join(_link(f, link_base) for f in group), '']
+             '  \n'.join(_locations(group, link_base)), '']
     snippets = [f for f in group if f.evidence][:_MAX_SNIPPETS]
     if not snippets:
         return lines
@@ -92,7 +104,7 @@ def _demote(markdown: str) -> str:
 def build_report_md(label: str, profile_name: str, files: List[str], findings: List[Finding],
                     notes: List[str], extras: Dict[str, str], link_base: str = '') -> str:
     counts = f'{_severity_counts(findings)} · ' if findings else ''
-    out = [f'### {headline(findings)}', '',
+    out = [f'### {headline(findings)}{_group_summary(findings)}', '',
            f'{counts}파일 {len(files)}개 · `{_short_label(label)}` · `{profile_name}`', '']
     for number, group in enumerate(_group(findings), 1):
         out += _item(number, group, link_base)
@@ -109,19 +121,20 @@ def render_terminal(label: str, profile_name: str, files: List[str], findings: L
                     notes: List[str], is_colored: bool = True) -> str:
     paint = (lambda code, text: f'\033[{code}m{text}\033[0m') if is_colored else (lambda code, text: text)
     summary = f'{_severity_counts(findings)} · ' if findings else ''
-    out = ['', paint('1', f'ProCodeWave  {headline(findings)}'),
+    out = ['', paint('1', f'ProCodeWave  {headline(findings)}{_group_summary(findings)}'),
            paint('90', f'{summary}파일 {len(files)}개 · {_short_label(label)} · {profile_name}'), '']
+    # 파일명이 겹칠 때만 전체 경로
+    paths = {f.file for f in findings}
+    names = [Path(p).name for p in paths]
+    short = {p: Path(p).name if names.count(Path(p).name) == 1 else p for p in paths}
     for number, group in enumerate(_group(findings), 1):
         first = group[0]
         badge = paint(_ANSI_COLORS.get(first.severity, '0'), SEVERITY_LABELS.get(first.severity, first.severity))
         count = f'  ({len(group)}곳)' if len(group) > 1 else ''
         out.append(f'{number:>3}. {badge}  {paint("1", first.message.replace("`", ""))}{count}')
-        # 파일별 줄 번호 묶음, 전체 경로 (터미널에서 바로 열기)
-        lines_by_file: Dict[str, List[str]] = {}
-        for f in group:
-            lines_by_file.setdefault(f.file or '위치 미상', []).append(str(f.line) if f.line > 0 else '')
-        for path, numbers in lines_by_file.items():
-            out.append(f'       {path}:{",".join(n for n in numbers if n)}'.rstrip(':'))
+        for path, found in _by_file(group).items():
+            numbers = ','.join(str(f.line) for f in found if f.line > 0)
+            out.append(f'       {short[path] or "위치 미상"}:{numbers}'.rstrip(':'))
         if first.evidence:
             out.append(paint('2', '       │ ' + first.evidence.strip().splitlines()[0][:70]))
         out.append(paint('90', f'       {first.rule_id}'))

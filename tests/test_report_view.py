@@ -12,7 +12,8 @@ class ReportView(unittest.TestCase):
         findings = [Finding('r.x', 'medium', 'defect', 'src/a/B.java', line, '같은 내용') for line in (3, 9)]
         report = build_report_md('x', 'java-web', ['src/a/B.java'], findings, [], {}, 'https://h/o/r/blob/abc')
         self.assertIn('2곳', report)
-        self.assertIn('[`B.java:9`](https://h/o/r/blob/abc/src/a/B.java#L9)', report)
+        self.assertIn('(1종류)', report)
+        self.assertIn('[9](https://h/o/r/blob/abc/src/a/B.java#L9)', report)
 
     def test_markdown_text_is_escaped(self):
         report = build_report_md('main...HEAD', 'python', ['a.py'], [FINDING], [], {})
