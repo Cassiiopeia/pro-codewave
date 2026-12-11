@@ -18,7 +18,6 @@ DIFF_EXCLUDE_ARGS = [
     ":(exclude)**/*.min.css",
 ]
 
-SOURCE_EXTS = (".java", ".xml", ".jsp", ".js", ".c", ".cpp", ".cc", ".h", ".hpp")
 SKIP_DIRS = {".git", "node_modules", "target", "build", "dist", ".gradle", ".idea", "__pycache__"}
 _MERGE_MASTER_INTO_RE = re.compile(r"^Merge branch\s+['\"][^'\"]+['\"]\s+into\s+(.+)$", re.I)
 _SCP_REMOTE_RE = re.compile(r"^(?:[^@/\s]+@)?([^:/\s]+):(.+)$")
@@ -218,6 +217,12 @@ def _diff_base_rev(repo_root: Path, commit_hash: str) -> str:
     return f"{commit_hash}^2"
 
 
+def _is_binary(path: Path) -> bool:
+    # git 과 같은 기준: 앞부분에 NUL 바이트
+    with path.open("rb") as handle:
+        return b"\0" in handle.read(8000)
+
+
 def _synthetic_untracked_diff(repo_root: Path) -> str:
     res = run_git(repo_root, ["ls-files", "--others", "--exclude-standard"])
     if res.returncode != 0 or not res.stdout.strip():
@@ -225,14 +230,14 @@ def _synthetic_untracked_diff(repo_root: Path) -> str:
     blocks: List[str] = []
     for raw_path in res.stdout.splitlines():
         rel = raw_path.strip().replace("\\", "/")
-        if not rel or not rel.endswith(SOURCE_EXTS):
+        if not rel:
             continue
         if any(part in SKIP_DIRS for part in Path(rel).parts):
             continue
         if rel.endswith((".min.js", ".min.css")):
             continue
         full = repo_root / rel
-        if not full.is_file() or full.stat().st_size > 512 * 1024:
+        if not full.is_file() or full.stat().st_size > 512 * 1024 or _is_binary(full):
             continue
         lines = read_repo_lines(repo_root, rel, None)
         if not lines:

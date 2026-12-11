@@ -1,6 +1,6 @@
 {
   "name": "pro-codewave",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "Static diff analysis for side effects, sibling-call asymmetry and security risks (Java/Spring/MyBatis/JSP-centric heuristics)",
   "license": "MIT",
   "bin": {
