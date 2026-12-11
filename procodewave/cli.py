@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+from procodewave.core.profile import ProfileError
 from procodewave.endpoint_indexer import build_endpoint_mapping
 from procodewave.git_ops import (
     get_diff_text,
@@ -299,7 +300,7 @@ def cmd_hook(args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="procodewave", description="Developer Local Pre-Commit ProCodeWave CLI")
+    parser = argparse.ArgumentParser(prog="pro-codewave", description="Developer Local Pre-Commit ProCodeWave CLI")
     sub = parser.add_subparsers(dest="command", required=True)
 
     p_init = sub.add_parser("init", help="Build SQL/Endpoint/Joern indexes for a repository")
@@ -402,7 +403,12 @@ def _normalize_argv(argv):
 def main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(_normalize_argv(argv))
-    return int(args.func(args) or 0)
+    try:
+        return int(args.func(args) or 0)
+    except (RuntimeError, ProfileError) as error:
+        # 사용자 입력 오류: traceback 없이 종료 코드 2
+        print(f"[procodewave] {error}", file=sys.stderr)
+        return 2
 
 
 if __name__ == "__main__":

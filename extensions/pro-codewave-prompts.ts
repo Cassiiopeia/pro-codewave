@@ -9,7 +9,7 @@ const PACKAGE_ROOT = path.resolve(__dirname, "..");
 
 function resolveCodeboardingHome(): string {
   const envHome = (process.env.PROCODEWAVE_HOME || "").trim();
-  return envHome ? path.resolve(envHome) : path.join(os.homedir(), ".procodewave");
+  return envHome ? path.resolve(envHome) : path.join(os.homedir(), ".pro-codewave");
 }
 
 function resolveCodeboardingCmd(): string {

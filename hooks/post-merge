@@ -10,7 +10,7 @@ if [ -x "$LOCAL_HOOK" ]; then
     "$LOCAL_HOOK" "$@"
 fi
 
-PROCODEWAVE_HOME="${PROCODEWAVE_HOME:-$HOME/.procodewave}"
+PROCODEWAVE_HOME="${PROCODEWAVE_HOME:-$HOME/.pro-codewave}"
 export PROCODEWAVE_HOME
 
 HOOK_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
@@ -41,7 +41,7 @@ fi
 [ -n "$PY_BIN" ] || exit 0
 export PYTHONPATH="${PROCODEWAVE_PKG_DIR}${SEP}${PROCODEWAVE_HOME}${PYTHONPATH:+${SEP}${PYTHONPATH}}"
 
-CACHE_DIR="$("$PY_BIN" -m pro-codewave cache-dir --repo-path "$REPO_ROOT" 2>/dev/null | tr -d '\r' | tr '\\' '/')"
+CACHE_DIR="$("$PY_BIN" -m procodewave cache-dir --repo-path "$REPO_ROOT" 2>/dev/null | tr -d '\r' | tr '\\' '/')"
 [ -n "$CACHE_DIR" ] || exit 0
 
 # Only auto-update repositories that have already been indexed with `pro-codewave init`
@@ -62,7 +62,7 @@ if mkdir "$LOCK_DIR" 2>/dev/null; then
         trap 'rmdir "$LOCK_DIR" 2>/dev/null || true' EXIT
         {
             echo "=== [$(date '+%Y-%m-%d %H:%M:%S')] $(basename "$REPO_ROOT") update-index $EXTRA_ARGS ==="
-            "$PY_BIN" -u -m pro-codewave update-index --repo-path "$REPO_ROOT" --index-dir "$CACHE_DIR" $EXTRA_ARGS
+            "$PY_BIN" -u -m procodewave update-index --repo-path "$REPO_ROOT" --index-dir "$CACHE_DIR" $EXTRA_ARGS
         } >> "$LOG_FILE" 2>&1
     ) </dev/null >/dev/null 2>&1 &
 fi

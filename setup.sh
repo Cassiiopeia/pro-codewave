@@ -2,14 +2,15 @@
 set -eu
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
-HOME_DIR="${PROCODEWAVE_HOME:-$HOME/.procodewave}"
+HOME_DIR="${PROCODEWAVE_HOME:-$HOME/.pro-codewave}"
 INSTALL_HOOKS=0
 INSTALL_REPO_HOOKS=""
 SKIP_JOERN=0
 SKIP_VENV=0
 JDK_URL=""
 OFFLINE=0
-JOERN_URL="https://github.com/joernio/joern/releases/latest/download/joern-cli.zip"
+DEFAULT_JOERN_URL="https://github.com/joernio/joern/releases/latest/download/joern-cli.zip"
+JOERN_URL="$DEFAULT_JOERN_URL"
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -53,6 +54,12 @@ if [ "$SKIP_VENV" -eq 0 ]; then
         "$VENV_PY" -m pip install --upgrade pip -q
         "$VENV_PY" -m pip install -r "$SCRIPT_DIR/requirements.txt" -q
     fi
+    # YAML 프로파일용 (선택): 못 받으면 .pro-codewave.json 사용
+    if [ "$OFFLINE" -eq 1 ]; then
+        "$VENV_PY" -m pip install --no-index --find-links "$SCRIPT_DIR/wheels" pyyaml -q 2>/dev/null || echo "[!] pyyaml unavailable: use .pro-codewave.json"
+    else
+        "$VENV_PY" -m pip install pyyaml -q || echo "[!] pyyaml unavailable: use .pro-codewave.json"
+    fi
 fi
 
 download_tool() {
@@ -72,6 +79,12 @@ detect_jdk_url() {
     esac
     echo "https://api.adoptium.net/v3/binary/latest/21/ga/$_os/$_arch/jdk/hotspot/normal/eclipse?project=jdk"
 }
+
+# 내부망(--offline): 미러 주소를 직접 준 경우에만 JDK/Joern 다운로드
+if [ "$OFFLINE" -eq 1 ] && { [ -z "$JDK_URL" ] || [ "$JOERN_URL" = "$DEFAULT_JOERN_URL" ]; }; then
+    echo "[*] Offline: skipping JDK/Joern download (pass --jdk-url and --joern-url to use a mirror)"
+    SKIP_JOERN=1
+fi
 
 if [ "$SKIP_JOERN" -eq 0 ]; then
     mkdir -p "$HOME_DIR/tools"

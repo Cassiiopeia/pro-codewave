@@ -1,7 +1,7 @@
 @echo off
 setlocal EnableDelayedExpansion
 
-if "%PROCODEWAVE_HOME%"=="" set "PROCODEWAVE_HOME=%USERPROFILE%\.procodewave"
+if "%PROCODEWAVE_HOME%"=="" set "PROCODEWAVE_HOME=%USERPROFILE%\.pro-codewave"
 
 if "%PROCODEWAVE_PKG_DIR%"=="" (
     for %%I in ("%~dp0..") do set "CAND_PKG=%%~fI"

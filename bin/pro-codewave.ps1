@@ -1,6 +1,6 @@
 $ErrorActionPreference = "Stop"
 
-$homeDir = if ($env:PROCODEWAVE_HOME) { $env:PROCODEWAVE_HOME } else { Join-Path $HOME ".procodewave" }
+$homeDir = if ($env:PROCODEWAVE_HOME) { $env:PROCODEWAVE_HOME } else { Join-Path $HOME ".pro-codewave" }
 $env:PROCODEWAVE_HOME = $homeDir
 
 $pkgDir = $env:PROCODEWAVE_PKG_DIR

@@ -1,4 +1,4 @@
-# procodewave
+# ProCodeWave
 
 git diff를 정적 분석해 **사이드이펙트·기능 결함·보안 위험**을 커밋/PR 전에 Markdown 리포트로 알려주는 CLI + GitHub Action 입니다.
 
@@ -23,7 +23,7 @@ sh setup.sh                 # 옵션: --skip-joern --install-hooks --install-rep
 .\setup.ps1                 # 옵션: -SkipJoern -InstallHooks -InstallRepoHooks <repo> -Offline -HomeDir <dir>
 ```
 
-기본은 온라인 `pip install`이며, `--offline`/`-Offline`은 `wheels/` 폴더를 사용합니다. 설치 후 `~/.pro-codewave/bin`(Windows: `%USERPROFILE%\.procodewave\bin`)을 PATH에 추가하세요. 설치 없이 `python -m procodewave ...`로도 실행됩니다.
+기본은 온라인 `pip install`이며, `--offline`/`-Offline`은 `wheels/` 폴더를 사용합니다. 설치 후 `~/.pro-codewave/bin`(Windows: `%USERPROFILE%\.pro-codewave\bin`)을 PATH에 추가하세요. 설치 없이 `python -m procodewave ...`로도 실행됩니다.
 
 ## CLI 사용
 
@@ -72,7 +72,7 @@ npx github:Cassiiopeia/pro-codewave review --base origin/main
 
 - 외부 도구 어댑터(semgrep, ruff, bandit, eslint 등)는 **PATH에 설치된 것만** 실행하고, 없으면 안내 메시지와 함께 건너뜁니다. 오류로 중단되지 않습니다.
 - 외부망: `pip install semgrep ruff bandit`, `npm i -g eslint` 등으로 바로 설치할 수 있습니다.
-- 내부망: 사내 pip/npm 미러로 같은 도구를 설치하거나, 설치 없이 내장 분석기(`java-web`, `generic`)만으로 사용하세요. `npx github:...` 는 GitHub 접근이 필요하므로 내부망에서는 저장소를 clone 해 `python -m pro-codewave review`를 쓰세요.
+- 내부망: 사내 pip/npm 미러로 같은 도구를 설치하거나, 설치 없이 내장 분석기(`java-web`, `generic`)만으로 사용하세요. `npx github:...` 는 GitHub 접근이 필요하므로 내부망에서는 저장소를 clone 해 `python -m procodewave review`를 쓰세요.
 
 ## pre-commit 훅
 
@@ -171,7 +171,7 @@ MIT License — [LICENSE](LICENSE)
 
 # English (short)
 
-**procodewave** statically analyzes a git diff and prints a Markdown report on side effects, defects and security risks: risky patterns (SQL injection via `${}`, XSS, missing null guards), sibling-call asymmetry (a change applied to one handler but not its siblings), and SQL ↔ Java ↔ Controller ↔ JSP impact paths. Heuristics are strongest for **Java/Spring/MyBatis/JSP**; other languages only get generic diff checks and sibling/impact search.
+**ProCodeWave** statically analyzes a git diff and prints a Markdown report on side effects, defects and security risks: risky patterns (SQL injection via `${}`, XSS, missing null guards), sibling-call asymmetry (a change applied to one handler but not its siblings), and SQL ↔ Java ↔ Controller ↔ JSP impact paths. Heuristics are strongest for **Java/Spring/MyBatis/JSP**; other languages only get generic diff checks and sibling/impact search.
 
 - **Install**: Python >= 3.9; `sh setup.sh` (macOS/Linux) or `.\setup.ps1` (Windows). Online pip by default, `--offline` uses `wheels/`. Joern/JDK 21 optional (`--skip-joern`).
 - **CLI**: `pro-codewave check --pre-commit`, `pro-codewave check --base origin/main --head HEAD`, `init`, `doctor`, `cache-dir`.

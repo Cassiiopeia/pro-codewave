@@ -113,9 +113,9 @@ runs:
       shell: bash
       run: |
         if [ "${{ inputs.install-joern }}" = "true" ]; then
-          python -m pro-codewave init --repo-path "$GITHUB_WORKSPACE"
+          python -m procodewave init --repo-path "$GITHUB_WORKSPACE"
         else
-          python -m pro-codewave init --repo-path "$GITHUB_WORKSPACE" --sql-ep-only
+          python -m procodewave init --repo-path "$GITHUB_WORKSPACE" --sql-ep-only
         fi
     - name: Report
       id: report

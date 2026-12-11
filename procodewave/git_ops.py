@@ -71,7 +71,7 @@ def get_procodewave_home() -> Path:
     env_home = (os.environ.get("PROCODEWAVE_HOME") or "").strip()
     if env_home:
         return Path(env_home).expanduser().resolve()
-    return Path.home() / ".procodewave"
+    return Path.home() / ".pro-codewave"
 
 
 def normalize_origin_url(raw_url: str) -> str:
@@ -238,6 +238,9 @@ def get_range_diff_text(repo_root: Path, base: str, head: str) -> str:
     res = run_git(repo_root, ["diff", f"{base}...{head}", *DIFF_EXCLUDE_ARGS])
     if res.returncode != 0:
         res = run_git(repo_root, ["diff", base, head, *DIFF_EXCLUDE_ARGS])
+    # 빈 결과와 구분 (없는 ref, 얕은 clone)
+    if res.returncode != 0:
+        raise RuntimeError(f"비교할 수 없는 범위: {base}...{head} ({res.stderr.strip().splitlines()[0] if res.stderr.strip() else 'git diff 실패'})")
     return res.stdout or ""
 
 

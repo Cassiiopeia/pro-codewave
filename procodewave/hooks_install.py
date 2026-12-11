@@ -24,8 +24,8 @@ if [ -f "$DG_HOOK_DIR/{backup}" ]; then
 fi
 
 dg_run() {{
-  if command -v procodewave >/dev/null 2>&1; then
-    procodewave "$@"
+  if command -v pro-codewave >/dev/null 2>&1; then
+    pro-codewave "$@"
   else
     PYTHONPATH="$DG_PKG_ROOT${{PYTHONPATH:+:$PYTHONPATH}}" python3 -m procodewave "$@" 2>/dev/null \\
       || PYTHONPATH="$DG_PKG_ROOT${{PYTHONPATH:+:$PYTHONPATH}}" python -m procodewave "$@"

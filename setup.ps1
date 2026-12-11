@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string]$HomeDir = (Join-Path $HOME ".procodewave"),
+    [string]$HomeDir = (Join-Path $HOME ".pro-codewave"),
     [switch]$InstallHooks,
     [string]$InstallRepoHooks = "",
     [switch]$InstallJoern,
@@ -25,7 +25,7 @@ foreach ($sub in @("bin", "hooks", "cache")) {
 # Record package path (UTF-8 without BOM so cmd.exe wrappers read cleanly)
 [System.IO.File]::WriteAllText((Join-Path $resolvedHome "pkg_dir.txt"), $pkgRoot, (New-Object System.Text.UTF8Encoding($false)))
 
-foreach ($f in @("procodewave", "procodewave.cmd", "procodewave.ps1")) {
+foreach ($f in @("pro-codewave", "pro-codewave.cmd", "pro-codewave.ps1")) {
     Copy-Item -LiteralPath (Join-Path $pkgRoot "bin\$f") -Destination (Join-Path $resolvedHome "bin\$f") -Force
 }
 foreach ($f in @("post-merge", "post-rewrite", "pre-commit", "commit-msg", "pre-push", "post-checkout")) {
@@ -53,6 +53,16 @@ if (-not $SkipVenv) {
         & $venvPy -m pip install -r $reqFile -q
         if ($LASTEXITCODE -ne 0) { throw "Failed to install Python dependencies." }
     }
+    # YAML 프로파일용 (선택): 못 받으면 .pro-codewave.json 사용
+    if ($Offline) { & $venvPy -m pip install --no-index --find-links $wheelsDir pyyaml -q 2>$null }
+    else { & $venvPy -m pip install pyyaml -q }
+    if ($LASTEXITCODE -ne 0) { Write-Warning "pyyaml unavailable: use .pro-codewave.json" }
+}
+
+# 내부망(-Offline): 미러 주소를 직접 준 경우에만 JDK/Joern 다운로드
+if ($Offline -and -not ($PSBoundParameters.ContainsKey("JdkUrl") -and $PSBoundParameters.ContainsKey("JoernUrl"))) {
+    Write-Host "[*] Offline: skipping JDK/Joern download (pass -JdkUrl and -JoernUrl to use a mirror)"
+    $SkipJoern = $true
 }
 
 if (-not $SkipJoern) {
@@ -120,6 +130,6 @@ if ($InstallRepoHooks) {
 Write-Host "[*] Verifying installation..."
 $env:PROCODEWAVE_HOME = $resolvedHome
 $env:PROCODEWAVE_PKG_DIR = $pkgRoot
-& (Join-Path $resolvedHome "bin\procodewave.cmd") doctor --repo-path $pkgRoot
+& (Join-Path $resolvedHome "bin\pro-codewave.cmd") doctor --repo-path $pkgRoot
 if ($LASTEXITCODE -ne 0) { throw "Verification failed (pro-codewave doctor exit=$LASTEXITCODE)." }
-Write-Host "[+] Done. Add '$resolvedHome\bin' to PATH for global 'procodewave' command."
+Write-Host "[+] Done. Add '$resolvedHome\bin' to PATH for global 'pro-codewave' command."
