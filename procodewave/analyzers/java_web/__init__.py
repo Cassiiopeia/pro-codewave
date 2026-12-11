@@ -1,4 +1,4 @@
-"""java-web analyzer: wraps static_analyzer.analyze_changes and converts its warnings to Findings."""
+"""java-web 분석기: analyze_changes 결과 > Finding"""
 from __future__ import annotations
 
 import re
@@ -8,7 +8,9 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from procodewave.core.diffutil import locate_added, parse_diff
 from procodewave.core.finding import Finding
 
-from .base import Analyzer, AnalyzerContext
+from ..base import Analyzer, AnalyzerContext
+from .analyze import analyze_changes
+from .report import format_markdown_report
 
 _JAVA_WEB_EXTS = ('.java', '.jsp', '.jspf', '.tag', '.xml', '.js')
 _LOC_RE = re.compile(r'''^(?P<file>[^\s"'()|]+?):(?P<line>\d+)(?:\s*\|\s*(?P<code>.*))?$''')
@@ -67,11 +69,6 @@ def convert_report(report: Dict[str, Any], diff_files: Sequence[Any], analyzer: 
         f, ln = locate(str(u.get('getter_name', '')) or str(u.get('field_name', '')), u.get('dto_file', ''))
         out.append(Finding('java-web.unread-dto-getter', 'low', 'sideeffect', u.get('dto_file', ''), ln,
                            u.get('message', ''), evidence=str(u.get('getter_name', '')), analyzer=analyzer))
-
-    for h in report.get('handler_key_inconsistencies') or []:
-        out.append(Finding('java-web.handler-key-missing', 'medium', 'sideeffect', h.get('missing_file', ''),
-                           int(h.get('missing_line') or 0), h.get('message', ''),
-                           evidence=str(h.get('handler_func', '')), analyzer=analyzer))
     return out
 
 
@@ -82,11 +79,10 @@ class JavaWebAnalyzer(Analyzer):
         return any(f.lower().endswith(_JAVA_WEB_EXTS) for f in changed_files)
 
     def run(self, ctx: AnalyzerContext) -> List[Finding]:
-        from procodewave import static_analyzer as sa
         from procodewave.git_ops import get_repo_cache_dir
 
         cache_dir = Path(ctx.cache_dir) if ctx.cache_dir else get_repo_cache_dir(ctx.repo_root)
-        report = sa.analyze_changes(ctx.repo_root, cache_dir, ctx.diff_text,
+        report = analyze_changes(ctx.repo_root, cache_dir, ctx.diff_text,
                                     ctx.target_label or 'review', ctx.commit_hash)
-        ctx.extras[self.name] = sa.format_markdown_report(report)
+        ctx.extras[self.name] = format_markdown_report(report)
         return convert_report(report, parse_diff(ctx.diff_text), self.name)

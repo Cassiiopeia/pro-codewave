@@ -1,7 +1,7 @@
 #!/bin/sh
 # Portable POSIX/Git-Bash runner for procodewave
 
-PROCODEWAVE_HOME="${PROCODEWAVE_HOME:-$HOME/.procodewave}"
+PROCODEWAVE_HOME="${PROCODEWAVE_HOME:-$HOME/.pro-codewave}"
 export PROCODEWAVE_HOME
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"

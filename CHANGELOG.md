@@ -2,7 +2,7 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
-## [Unreleased]
+## [1.0.0] - 2026-12-11
 
 ### Added
 - 교체형 분석기 구조: `java-web`, `generic`, `semgrep`, `command` 및 외부 어댑터(ruff, bandit, eslint 등).

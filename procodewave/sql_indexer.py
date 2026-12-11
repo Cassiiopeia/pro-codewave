@@ -8,13 +8,9 @@ import warnings
 from pathlib import Path
 from typing import Dict, List
 
-import sqlparse
-from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
-from sqlparse.sql import Identifier, IdentifierList
 
+from procodewave.core.file_cache import parse_with_cache
 from procodewave.git_ops import iter_repo_files
-
-warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
 
 _IGNORED_XML_NAMES = ("pom.xml", "web.xml", "decorators.xml", "sitemesh.xml", "logback.xml", "log4j")
 _TAG_TYPES = ("select", "insert", "update", "delete", "statement")
@@ -28,6 +24,12 @@ _METHOD_DECL_RE = re.compile(
 
 
 def extract_tables_from_sql(sql_text: str) -> List[str]:
+    # 선택 의존성: 없어도 다른 명령은 동작 (npx 실행)
+    try:
+        import sqlparse
+        from sqlparse.sql import Identifier, IdentifierList
+    except ImportError:
+        sqlparse = None
     clean_sql = re.sub(r'#\[?[\w\.]+\]?#', '1', sql_text)
     clean_sql = re.sub(r'\$[\w\.]+\$', '1', clean_sql)
     clean_sql = re.sub(r'#\{[\w\.]+\}', '1', clean_sql)
@@ -36,7 +38,7 @@ def extract_tables_from_sql(sql_text: str) -> List[str]:
 
     tables = set()
     try:
-        for stmt in sqlparse.parse(clean_sql):
+        for stmt in (sqlparse.parse(clean_sql) if sqlparse else []):
             from_seen = False
             into_seen = False
             update_seen = False
@@ -87,81 +89,88 @@ def extract_tables_from_sql(sql_text: str) -> List[str]:
     return sorted(cleaned)
 
 
-def parse_sql_xml_files(repo_root: Path) -> Dict[str, dict]:
+def _parse_sql_xml(content: str, rel: str) -> Dict[str, dict]:
+    queries: Dict[str, dict] = {}
+    if "<sqlMap" not in content and "<mapper" not in content:
+        return queries
+    try:
+        from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
+    except ImportError:
+        raise RuntimeError("SQL 인덱싱에는 beautifulsoup4 필요: pip install -r requirements.txt")
+    warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
+    ns_match = re.search(r'<(?:sqlMap|mapper)[^>]+namespace=["\']([^"\']+)["\']', content, re.IGNORECASE)
+    namespace = ns_match.group(1) if ns_match else ""
+    soup = BeautifulSoup(content, "html.parser")
+
+    for q_type in _TAG_TYPES:
+        for tag in soup.find_all(q_type):
+            q_id = tag.get("id")
+            if not q_id:
+                continue
+            full_key = f"{namespace}.{q_id}" if namespace else q_id
+            sql_text = tag.text.strip()
+            tables = extract_tables_from_sql(sql_text)
+            m = re.search(rf'<{q_type}[^>]+id=["\']{re.escape(q_id)}["\']', content, re.IGNORECASE)
+            line_no = content[: m.start()].count("\n") + 1 if m else 1
+            queries[full_key] = {
+                "namespace": namespace,
+                "id": q_id,
+                "query_type": q_type.upper(),
+                "xml_file": rel,
+                "line": line_no,
+                "tables": tables,
+                "sql_preview": sql_text[:120].replace("\n", " ").strip(),
+            }
+    return queries
+
+
+def parse_sql_xml_files(repo_root: Path, cache_file: Path) -> Dict[str, dict]:
+    xml_paths = [p for p in iter_repo_files(repo_root, (".xml",))
+                 if not any(ign in p.relative_to(repo_root).as_posix().lower() for ign in _IGNORED_XML_NAMES)]
     xml_queries: Dict[str, dict] = {}
-    for xml_path in iter_repo_files(repo_root, (".xml",)):
-        rel = str(xml_path.relative_to(repo_root)).replace("\\", "/")
-        low = rel.lower()
-        if any(ign in low for ign in _IGNORED_XML_NAMES):
-            continue
-        try:
-            content = xml_path.read_text(encoding="utf-8", errors="ignore")
-        except Exception:
-            continue
-        if "<sqlMap" not in content and "<mapper" not in content:
-            continue
-
-        ns_match = re.search(r'<(?:sqlMap|mapper)[^>]+namespace=["\']([^"\']+)["\']', content, re.IGNORECASE)
-        namespace = ns_match.group(1) if ns_match else ""
-        soup = BeautifulSoup(content, "html.parser")
-
-        for q_type in _TAG_TYPES:
-            for tag in soup.find_all(q_type):
-                q_id = tag.get("id")
-                if not q_id:
-                    continue
-                full_key = f"{namespace}.{q_id}" if namespace else q_id
-                sql_text = tag.text.strip()
-                tables = extract_tables_from_sql(sql_text)
-                m = re.search(rf'<{q_type}[^>]+id=["\']{re.escape(q_id)}["\']', content, re.IGNORECASE)
-                line_no = content[: m.start()].count("\n") + 1 if m else 1
-                xml_queries[full_key] = {
-                    "namespace": namespace,
-                    "id": q_id,
-                    "query_type": q_type.upper(),
-                    "xml_file": rel,
-                    "line": line_no,
-                    "tables": tables,
-                    "sql_preview": sql_text[:120].replace("\n", " ").strip(),
-                }
+    for _, queries in parse_with_cache(cache_file, xml_paths,
+                                       lambda p, text: _parse_sql_xml(text, p.relative_to(repo_root).as_posix())):
+        xml_queries.update(queries)
     return xml_queries
 
 
-def parse_java_dao_files(repo_root: Path) -> Dict[str, List[dict]]:
+def _parse_java_dao(content: str, rel: str) -> Dict[str, List[dict]]:
     dao_calls: Dict[str, List[dict]] = {}
-    for j_path in iter_repo_files(repo_root, (".java",)):
-        if "dao" not in j_path.name.lower():
-            continue
-        rel = str(j_path.relative_to(repo_root)).replace("\\", "/")
-        try:
-            lines = j_path.read_text(encoding="utf-8", errors="ignore").splitlines()
-        except Exception:
-            continue
+    lines = content.splitlines()
+    current_method = None
+    current_method_line = 1
+    for idx, line in enumerate(lines, 1):
+        m_match = _METHOD_DECL_RE.search(line)
+        if m_match and not any(kw in line for kw in ("if", "while", "for", "switch", "catch", "new")):
+            current_method = m_match.group(1)
+            current_method_line = idx
+        call_match = _SQL_CALL_RE.search(line)
+        if call_match:
+            sql_id = call_match.group(1)
+            dao_calls.setdefault(sql_id, []).append(
+                {
+                    "java_file": rel,
+                    "method": current_method or "unknown",
+                    "method_line": current_method_line,
+                    "call_line": idx,
+                }
+            )
+    return dao_calls
 
-        current_method = None
-        current_method_line = 1
-        for idx, line in enumerate(lines, 1):
-            m_match = _METHOD_DECL_RE.search(line)
-            if m_match and not any(kw in line for kw in ("if", "while", "for", "switch", "catch", "new")):
-                current_method = m_match.group(1)
-                current_method_line = idx
-            call_match = _SQL_CALL_RE.search(line)
-            if call_match:
-                sql_id = call_match.group(1)
-                dao_calls.setdefault(sql_id, []).append(
-                    {
-                        "java_file": rel,
-                        "method": current_method or "unknown",
-                        "method_line": current_method_line,
-                        "call_line": idx,
-                    }
-                )
+
+def parse_java_dao_files(repo_root: Path, cache_file: Path) -> Dict[str, List[dict]]:
+    dao_paths = [p for p in iter_repo_files(repo_root, (".java",)) if "dao" in p.name.lower()]
+    dao_calls: Dict[str, List[dict]] = {}
+    for _, calls in parse_with_cache(cache_file, dao_paths,
+                                     lambda p, text: _parse_java_dao(text, p.relative_to(repo_root).as_posix())):
+        for sql_id, callers in calls.items():
+            dao_calls.setdefault(sql_id, []).extend(callers)
     return dao_calls
 
 
 def build_sql_mapping(repo_root: Path, out_file: Path) -> Dict[str, dict]:
-    xml_queries = parse_sql_xml_files(repo_root)
-    dao_calls = parse_java_dao_files(repo_root)
+    xml_queries = parse_sql_xml_files(repo_root, out_file.with_name("sql_xml_files.json"))
+    dao_calls = parse_java_dao_files(repo_root, out_file.with_name("sql_dao_files.json"))
     integrated: Dict[str, dict] = {}
 
     for key in set(xml_queries.keys()) | set(dao_calls.keys()):

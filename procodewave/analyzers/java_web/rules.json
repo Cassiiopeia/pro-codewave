@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "rules": [
+    {
+      "type": "SESSION_NPE_UNBOXING",
+      "category": "runtime",
+      "pattern": "\\((boolean|int|long|double|float)\\)\\s*(?:[\\w.]+\\.)?getSession\\(\\)\\.getAttribute\\s*\\(\\s*[\"\\']([^\"\\']+)[\"\\']\\s*\\)",
+      "message": "세션 속성 '{1}'가 null일 때 ({0}) 언박싱으로 NullPointerException(500) 위험"
+    },
+    {
+      "type": "EXCEPTION_MSG_NULL_DEREF",
+      "category": "runtime",
+      "pattern": "\\b(\\w*[eE](?:x|xception)?)\\.getMessage\\(\\)\\.(replace|replaceAll|trim|split|toLowerCase|toUpperCase|substring|contains)\\s*\\(",
+      "unless_regex": "getMessage\\(\\)\\s*!=\\s*null|null\\s*!=\\s*\\w+\\.getMessage\\(\\)",
+      "message": "'{0}.getMessage()'가 null일 때 '.{1}()' 체이닝으로 catch 블록 2차 NPE 위험"
+    },
+    {
+      "type": "UNCAUGHT_JAVA_ERROR_FALLBACK",
+      "category": "runtime",
+      "pattern": "(ABSTRACTMETHODERROR|NOSUCHMETHODERROR|NOCLASSDEFFOUNDERROR|UNSUPPORTEDCLASSVERSIONERROR)",
+      "is_case_insensitive": true,
+      "unless_diff_contains": [
+        "catch (Throwable",
+        "catch(Throwable",
+        "LinkageError",
+        "catch (Error"
+      ],
+      "message": "'{0}'는 java.lang.Error 계열이므로 catch (Exception)에서 포착되지 않을 위험"
+    },
+    {
+      "type": "ES_HIT_FIELDS_STRING_CAST",
+      "category": "runtime",
+      "suffixes": [
+        ".java"
+      ],
+      "skip_path_regex": "Test\\.java$",
+      "pattern": "\\(\\s*String\\s*\\)\\s*\\w+\\s*\\.\\s*fields\\(\\)\\s*\\.\\s*get\\s*\\(",
+      "message": "Hit.fields().get(...)의 실제 값은 JsonData일 수 있어 (String) 캐스팅 시 ClassCastException 위험 (JsonData.to 확인 필요)"
+    },
+    {
+      "type": "NULL_ONLY_CHECK_ON_STRING_FIELD",
+      "category": "runtime",
+      "suffixes": [
+        ".java"
+      ],
+      "skip_path_regex": "Test\\.java$",
+      "pattern": "\\bif\\s*\\(\\s*(?:null\\s*==\\s*)?(\\w*[pP]ath)\\s*(?:==\\s*null)?\\s*\\)",
+      "unless_regex": "isBlank|isEmpty",
+      "message": "문자열 경로 '{0}'에 == null만 검사하면 빈 문자열일 때 폴백 누락 위험 (isBlank 검토 필요)"
+    },
+    {
+      "type": "SQL_INJECTION_HINT",
+      "category": "security",
+      "suffixes": [
+        ".xml"
+      ],
+      "skip_path_regex": "pom\\.xml|web\\.xml|context-|log4j",
+      "pattern": "(\\$[\\w.]+\\$|\\$\\{[\\w.]+\\})",
+      "message": "SQL XML 비바인딩 치환 `{0}` 사용"
+    },
+    {
+      "type": "XSS_HTML_HINT",
+      "category": "security",
+      "suffixes": [
+        ".jsp",
+        ".js"
+      ],
+      "pattern": "\\.html\\s*\\(\\s*[^)\\s]",
+      "unless_regex": "escape",
+      "message": "`.html(...)` 동적 DOM 삽입 (이스케이프 확인 필요)"
+    },
+    {
+      "type": "AUTH_BYPASS_HINT",
+      "category": "security",
+      "path_regex": "web\\.xml|context-common\\.xml",
+      "pattern": "<value>.*\\.(?:json|do)",
+      "message": "인증/보안 필터 예외 URL 목록 변경"
+    }
+  ]
+}

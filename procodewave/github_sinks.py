@@ -7,7 +7,7 @@ import base64
 import gzip
 import json
 import re
-from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Set
 
 MAX_INLINE = 30
 SEVERITY_ORDER = ["info", "low", "medium", "high", "critical"]

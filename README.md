@@ -1,4 +1,4 @@
-# procodewave
+# ProCodeWave
 
 git diff를 정적 분석해 **사이드이펙트·기능 결함·보안 위험**을 커밋/PR 전에 Markdown 리포트로 알려주는 CLI + GitHub Action 입니다.
 
@@ -23,7 +23,7 @@ sh setup.sh                 # 옵션: --skip-joern --install-hooks --install-rep
 .\setup.ps1                 # 옵션: -SkipJoern -InstallHooks -InstallRepoHooks <repo> -Offline -HomeDir <dir>
 ```
 
-기본은 온라인 `pip install`이며, `--offline`/`-Offline`은 `wheels/` 폴더를 사용합니다. 설치 후 `~/.pro-codewave/bin`(Windows: `%USERPROFILE%\.procodewave\bin`)을 PATH에 추가하세요. 설치 없이 `python -m procodewave ...`로도 실행됩니다.
+기본은 온라인 `pip install`이며, `--offline`/`-Offline`은 `wheels/` 폴더를 사용합니다. 설치 후 `~/.pro-codewave/bin`(Windows: `%USERPROFILE%\.pro-codewave\bin`)을 PATH에 추가하세요. 설치 없이 `python -m procodewave ...`로도 실행됩니다.
 
 ## CLI 사용
 
@@ -53,11 +53,23 @@ pro-codewave hook uninstall                  # 훅 제거, 백업해 둔 기존 
 
 ## 프로파일 (.pro-codewave.yml)
 
-저장소 루트의 `.pro-codewave.yml`(또는 `.pro-codewave.json`)이 어떤 분석기를 돌릴지, 제외 경로, LLM, `fail_on`을 정합니다. 파일이 없으면 변경 파일의 언어로 자동 감지합니다. YAML은 `pyyaml`이 있을 때만 읽고, 없으면 JSON을 사용하세요. 스키마는 [docs/DESIGN.md](docs/DESIGN.md) 참고.
+저장소 루트의 `.pro-codewave.yml`(또는 `.pro-codewave.json`)이 어떤 분석기를 돌릴지, 제외 경로, LLM, `fail_on`을 정합니다. 파일이 없으면 변경 파일의 언어로 자동 감지합니다. YAML은 `pyyaml`이 있을 때만 읽고, 없으면 JSON을 사용하세요. 모든 키의 설명은 [config.example.yml](config.example.yml) 참고.
 
 ```sh
 pro-codewave profile detect                  # 감지된 프로파일과 분석기 출력
 pro-codewave profile init [--profile python] [--force]   # 시작용 .pro-codewave.yml 생성
+pro-codewave profile init --from-example     # 주석 달린 config.example.yml 복사
+pro-codewave config show                     # 합쳐진 최종 설정 확인
+```
+
+설정은 3계층입니다: 기본값 → 사용자(`~/.pro-codewave/config.json`) → 프로젝트(`.pro-codewave.yml`). 뒤가 앞을 덮습니다.
+
+### LLM 엔진
+
+```sh
+pro-codewave review --llm                              # API 키 사용 (api)
+pro-codewave review --llm --llm-engine claude-cli      # 로그인된 Claude Code, Read/Grep/Glob 만 허용
+pro-codewave review --llm --llm-engine codex-cli       # 로그인된 Codex, read-only sandbox (명령 실행은 가능)
 ```
 
 ## npx 사용
@@ -72,7 +84,7 @@ npx github:Cassiiopeia/pro-codewave review --base origin/main
 
 - 외부 도구 어댑터(semgrep, ruff, bandit, eslint 등)는 **PATH에 설치된 것만** 실행하고, 없으면 안내 메시지와 함께 건너뜁니다. 오류로 중단되지 않습니다.
 - 외부망: `pip install semgrep ruff bandit`, `npm i -g eslint` 등으로 바로 설치할 수 있습니다.
-- 내부망: 사내 pip/npm 미러로 같은 도구를 설치하거나, 설치 없이 내장 분석기(`java-web`, `generic`)만으로 사용하세요. `npx github:...` 는 GitHub 접근이 필요하므로 내부망에서는 저장소를 clone 해 `python -m pro-codewave review`를 쓰세요.
+- 내부망: pip/npm 미러로 같은 도구를 설치하거나, 설치 없이 내장 분석기(`java-web`, `generic`)만으로 사용하세요. `npx github:...` 는 GitHub 접근이 필요하므로 내부망에서는 저장소를 clone 해 `python -m procodewave review`를 쓰세요.
 
 ## pre-commit 훅
 
@@ -159,7 +171,7 @@ MIT License — [LICENSE](LICENSE)
 
 ## LLM 리뷰 / 메인 머지 시 코드 리뷰 이슈
 
-`main` 에 머지(push)되면 해당 커밋(첫 부모 대비)을 정적 분석 + LLM 으로 리뷰해, Redmine 코드리뷰 일감과 같은 형식의 GitHub Issue 를 만듭니다.
+`main` 에 머지(push)되면 해당 커밋(첫 부모 대비)을 정적 분석 + LLM 으로 리뷰해, 코드 리뷰 GitHub Issue 를 만듭니다.
 
 - 제목: `[저장소][커밋11자리] 커밋 제목 (결함 N건)` (없으면 `(특이 결함 없음)`), 라벨 `code-review`(+`defects`), 커밋 작성자를 assignee 로 지정
 - 브랜치명/커밋 제목의 `#123` 은 "연결된 원본 일감"으로 표기, 같은 커밋의 이슈가 이미 있으면 건너뜀
@@ -171,7 +183,7 @@ MIT License — [LICENSE](LICENSE)
 
 # English (short)
 
-**procodewave** statically analyzes a git diff and prints a Markdown report on side effects, defects and security risks: risky patterns (SQL injection via `${}`, XSS, missing null guards), sibling-call asymmetry (a change applied to one handler but not its siblings), and SQL ↔ Java ↔ Controller ↔ JSP impact paths. Heuristics are strongest for **Java/Spring/MyBatis/JSP**; other languages only get generic diff checks and sibling/impact search.
+**ProCodeWave** statically analyzes a git diff and prints a Markdown report on side effects, defects and security risks: risky patterns (SQL injection via `${}`, XSS, missing null guards), sibling-call asymmetry (a change applied to one handler but not its siblings), and SQL ↔ Java ↔ Controller ↔ JSP impact paths. Heuristics are strongest for **Java/Spring/MyBatis/JSP**; other languages only get generic diff checks and sibling/impact search.
 
 - **Install**: Python >= 3.9; `sh setup.sh` (macOS/Linux) or `.\setup.ps1` (Windows). Online pip by default, `--offline` uses `wheels/`. Joern/JDK 21 optional (`--skip-joern`).
 - **CLI**: `pro-codewave check --pre-commit`, `pro-codewave check --base origin/main --head HEAD`, `init`, `doctor`, `cache-dir`.

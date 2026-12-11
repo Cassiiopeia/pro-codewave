@@ -69,7 +69,7 @@ class Posting(unittest.TestCase):
         self.assertEqual(g.truncate_body("abc", 200), "abc")
 
 
-class IssueRedmine(unittest.TestCase):
+class ReviewIssue(unittest.TestCase):
     META = {"repo": "Cassiiopeia/pro-codewave", "branch": "20261211_#214450_foo",
             "sha": "a" * 40, "subject": "fix: bug\n\nbody", "author": "Kim", "email": "k@x.com",
             "login": "kim", "clone_url": "https://github.com/Cassiiopeia/pro-codewave.git"}
@@ -81,17 +81,17 @@ class IssueRedmine(unittest.TestCase):
 
     def test_with_defects(self):
         rv = {"markdown": "## 1. 변경 요약", "defect_count": 2, "security_count": 1}
-        t, b = g.build_issue_redmine(self.META, rv, {"number": 5, "title": "T"})
-        self.assertEqual(t, "[pro-codewave][aaaaaaaaaaa] fix: bug (결함 3건)")
+        t, b = g.build_review_issue(self.META, rv, {"number": 5, "title": "T"})
+        self.assertEqual(t, "[pro-codewave][aaaaaaaaaaa] fix: bug (결함 2건, 보안 주의 1건)")
         self.assertIn("- **연결된 원본 일감**: #5 (T)", b)
         self.assertIn("(할당 대상: `kim`)", b)
-        self.assertIn("**기능 결함 및 사이드이펙트 2건 발견됨** (발견 결함 2건 + 보안 주의 1건 = **총 3건**)", b)
+        self.assertIn("기능 결함·사이드이펙트 **2건**, 보안 주의 **1건**", b)
         self.assertIn("# 커밋 `" + "a" * 40 + "` 사이드이펙트 및 결함 분석 리포트", b)
         self.assertIn("\n---\n", b)
 
     def test_no_defects(self):
         rv = {"markdown": "x", "defect_count": 0, "security_count": 0}
-        t, b = g.build_issue_redmine(self.META, rv, None)
+        t, b = g.build_review_issue(self.META, rv, None)
         self.assertTrue(t.endswith("(특이 결함 없음)"))
         self.assertIn("**특이 결함 없음**", b)
         self.assertNotIn("연결된 원본 일감", b)

@@ -14,8 +14,6 @@ DIFF_EXCLUDE_ARGS = [
     "--",
     ".",
     ":(exclude)**/node_modules/**",
-    ":(exclude)**/bundle_merge.js",
-    ":(exclude)**/iframe_merge.js",
     ":(exclude)**/*.min.js",
     ":(exclude)**/*.min.css",
 ]
@@ -71,7 +69,7 @@ def get_procodewave_home() -> Path:
     env_home = (os.environ.get("PROCODEWAVE_HOME") or "").strip()
     if env_home:
         return Path(env_home).expanduser().resolve()
-    return Path.home() / ".procodewave"
+    return Path.home() / ".pro-codewave"
 
 
 def normalize_origin_url(raw_url: str) -> str:
@@ -220,7 +218,7 @@ def _synthetic_untracked_diff(repo_root: Path) -> str:
             continue
         if any(part in SKIP_DIRS for part in Path(rel).parts):
             continue
-        if rel.endswith((".min.js", ".min.css", "bundle_merge.js", "iframe_merge.js")):
+        if rel.endswith((".min.js", ".min.css")):
             continue
         full = repo_root / rel
         if not full.is_file() or full.stat().st_size > 512 * 1024:
@@ -238,6 +236,9 @@ def get_range_diff_text(repo_root: Path, base: str, head: str) -> str:
     res = run_git(repo_root, ["diff", f"{base}...{head}", *DIFF_EXCLUDE_ARGS])
     if res.returncode != 0:
         res = run_git(repo_root, ["diff", base, head, *DIFF_EXCLUDE_ARGS])
+    # 빈 결과와 구분 (없는 ref, 얕은 clone)
+    if res.returncode != 0:
+        raise RuntimeError(f"비교할 수 없는 범위: {base}...{head} ({res.stderr.strip().splitlines()[0] if res.stderr.strip() else 'git diff 실패'})")
     return res.stdout or ""
 
 
@@ -286,7 +287,6 @@ def find_webapp_dirs(repo_root: Path) -> List[Path]:
         return webapp_dirs
 
     candidates = [
-        repo_root / "DLPCenter.View.Web" / "src" / "main" / "webapp",
         repo_root / "src" / "main" / "webapp",
         repo_root / "WebContent",
     ]

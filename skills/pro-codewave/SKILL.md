@@ -1,9 +1,9 @@
 ---
 name: pro-codewave
-description: "Pre-commit / pre-PR diff review for side effects, defects and security risks (SQL/endpoint/Joern impact, sibling-handler checks). Use when asked to /procodewave, review my changes, check before commit or push, or set up pro-codewave config. 커밋 전 검사, 사이드이펙트 확인, PR 올리기 전 리뷰, procodewave 설정 자동 생성 요청 시 사용한다."
+description: "Pre-commit / pre-PR diff review for side effects, defects and security risks (SQL/endpoint/Joern impact, sibling-handler checks). Use when asked to /pro-codewave, review my changes, check before commit or push, or set up pro-codewave config. 커밋 전 검사, 사이드이펙트 확인, PR 올리기 전 리뷰, pro-codewave 설정 자동 생성 요청 시 사용한다."
 ---
 
-# procodewave 커밋 전/PR 영향도·사이드이펙트 검사
+# ProCodeWave 커밋 전/PR 영향도·사이드이펙트 검사
 
 현재 작업 디렉터리(Git 워킹트리 또는 staged 변경분)를 대상으로 **사이드이펙트, 기능 결함, 보안 취약점을 커밋 전에 검출**하고, 결과는 파일로 저장하지 않고 채팅에 마크다운으로만 바로 출력한다.
 
@@ -19,7 +19,7 @@ description: "Pre-commit / pre-PR diff review for side effects, defects and secu
      pro-codewave check --pre-commit
      ```
    - PR/브랜치 범위를 리뷰할 때는 `pro-codewave check --base origin/main --head HEAD`를 사용한다.
-   - `procodewave` 명령이 PATH에 없으면 `~/.pro-codewave/bin/pro-codewave` (`%USERPROFILE%\.procodewave\bin\procodewave.cmd`) 또는 패키지 루트에서 `python -m pro-codewave check --pre-commit`으로 실행한다.
+   - `pro-codewave` 명령이 PATH에 없으면 `~/.pro-codewave/bin/pro-codewave` (`%USERPROFILE%\.pro-codewave\bin\pro-codewave.cmd`) 또는 패키지 루트에서 `python -m procodewave check --pre-commit`으로 실행한다.
    - 인덱스가 없거나 오래된 경우 `pro-codewave init` 또는 `pro-codewave update-index --sql-ep-only` 실행을 권장하되, `git grep` 폴백 결과로 검사를 계속 진행한다.
    - 출력된 `[정적 경고]`, `[감사] 형제 파일 호출 비대칭 및 상수 참조처`, `[참고] 심볼 목차`, `[영향 경로] SQL <-> Java/Joern <-> Controller <-> JSP/JS`를 모두 읽는다.
 
@@ -57,7 +57,7 @@ pro-codewave profile detect                 # 감지된 프로파일/분석기 �
 pro-codewave hook install                   # pre-push 훅 (기본 차단 안 함, --fail-on 으로 차단 수준 지정)
 ```
 
-- PATH에 없으면 `npx github:Cassiiopeia/pro-codewave review` 또는 `python -m pro-codewave review`.
+- PATH에 없으면 `npx github:Cassiiopeia/pro-codewave review` 또는 `python -m procodewave review`.
 - 결과의 지적 항목은 위 4대 자가 반론 게이트로 확정/폐기한 뒤 보고한다.
 
 ## 출력 형식 (이 순서 고정)

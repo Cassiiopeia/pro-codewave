@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import json
-from typing import List, Sequence
+from typing import List
 
 from procodewave.core.finding import Finding
 

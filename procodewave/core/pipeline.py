@@ -3,14 +3,15 @@ from __future__ import annotations
 
 import os
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from procodewave import __version__
 from procodewave.core.diffutil import DiffFile, filter_diff, make_excluder, parse_diff
 from procodewave.core.finding import SEVERITY_ORDER, Finding, severity_rank
-from procodewave.core.profile import Profile, load_profile_data, resolve_profile
+from procodewave.core.profile import Profile, resolve_profile
+from procodewave.core.settings import load_effective_settings
 
 _SARIF_LEVEL = {'critical': 'error', 'high': 'error', 'medium': 'warning', 'low': 'note', 'info': 'note'}
 _SECURITY_SCORE = {'critical': '9.5', 'high': '8.0', 'medium': '5.5', 'low': '3.0', 'info': '0.1'}
@@ -44,7 +45,7 @@ class ReviewResult:
                 rules[f.rule_id] = {'id': f.rule_id, 'name': f.rule_id, 'shortDescription': {'text': f.message[:120] or f.rule_id},
                                     'defaultConfiguration': {'level': _SARIF_LEVEL[sev]}, 'properties': props}
             res: Dict[str, Any] = {
-                'ruleId': f.rule_id, 'level': _SARIF_LEVEL[sev], 'message': {'text': f.message or f.rule_id},
+                'ruleId': f.rule_id, 'partialFingerprints': {'procodewave/v1': f.fingerprint}, 'level': _SARIF_LEVEL[sev], 'message': {'text': f.message or f.rule_id},
                 'properties': {'analyzer': f.analyzer, 'category': f.category, 'severity': sev},
             }
             if f.file:
@@ -95,7 +96,7 @@ def default_base(repo_root: Path, head: str = 'HEAD') -> str:
 def _llm_key(provider: str, opts: Dict[str, Any]) -> str:
     if opts.get('api_key'):
         return str(opts['api_key'])
-    k = os.environ.get('PROCODEWAVE_LLM_API_KEY', '')
+    k = os.environ.get('PROCODEWAVE_LLM_API_KEY', '') or os.environ.get(str(opts.get('api_key_env') or ''), '')
     if k:
         return k
     return os.environ.get('OPENAI_API_KEY' if provider == 'openai' else 'ANTHROPIC_API_KEY', '')
@@ -174,7 +175,8 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
     from procodewave.git_ops import get_diff_text, get_range_diff_text, get_repo_cache_dir
 
     repo_root = Path(repo_root)
-    data, source, notes = load_profile_data(repo_root, profile_path)
+    data, sources, notes = load_effective_settings(repo_root, profile_path)
+    source = sources[-1] if sources else ''
 
     commit_hash: Optional[str] = None
     if staged:
@@ -251,8 +253,10 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
     if use_llm:
         opts = {**profile.llm, **(llm_opts or {})}
         provider = str(opts.get('provider') or 'anthropic')
-        key = _llm_key(provider, opts) if provider != 'none' else ''
-        if not key:
+        engine = str(opts.get('engine') or 'api')
+        # CLI 엔진은 로그인된 도구를 쓰므로 API 키 불필요
+        key = _llm_key(provider, opts) if engine == 'api' and provider != 'none' else ''
+        if engine == 'api' and not key:
             notes.append('LLM 리뷰 건너뜀: 프로바이더 none 이거나 API 키 없음 (정적 결과만 출력)')
             report_md = build_report_md(label, profile_name, changed, findings, notes, extras)
         else:
@@ -263,7 +267,8 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
             static_md = build_report_md(label, profile_name, changed, findings, notes, extras)
             llm = review_commit(diff, static_md, m, provider=provider, model=str(opts.get('model') or ''),
                                 api_key=key, base_url=str(opts.get('base_url') or ''),
-                                max_diff_chars=int(opts.get('max_diff_chars') or 120000))
+                                max_diff_chars=int(opts.get('max_diff_chars') or 120000),
+                                engine=engine, repo_root=str(repo_root))
             if llm.get('llm_used'):
                 report_md = str(llm.get('markdown') or report_md)
             else:

@@ -4,6 +4,7 @@
 import os
 import stat
 import subprocess
+import sys
 from pathlib import Path
 from typing import Tuple
 
@@ -23,12 +24,14 @@ if [ -f "$DG_HOOK_DIR/{backup}" ]; then
   printf '%s\\n' "$DG_STDIN" | sh "$DG_HOOK_DIR/{backup}" "$@" || exit $?
 fi
 
+# 인터프리터를 먼저 고르고 한 번만 실행 (지적 있음 exit 1 을 실행 실패로 보지 않음)
+DG_PYTHON="{python}"
+[ -x "$DG_PYTHON" ] || DG_PYTHON="$(command -v python3 || command -v python)"
 dg_run() {{
-  if command -v procodewave >/dev/null 2>&1; then
-    procodewave "$@"
+  if command -v pro-codewave >/dev/null 2>&1; then
+    pro-codewave "$@"
   else
-    PYTHONPATH="$DG_PKG_ROOT${{PYTHONPATH:+:$PYTHONPATH}}" python3 -m procodewave "$@" 2>/dev/null \\
-      || PYTHONPATH="$DG_PKG_ROOT${{PYTHONPATH:+:$PYTHONPATH}}" python -m procodewave "$@"
+    PYTHONPATH="$DG_PKG_ROOT${{PYTHONPATH:+:$PYTHONPATH}}" "$DG_PYTHON" -m procodewave "$@"
   fi
 }}
 
@@ -88,7 +91,8 @@ def install_hook(repo_root: Path, fail_on: str = "none") -> Tuple[Path, str]:
         hook.replace(backup)
         note = "installed (existing hook backed up as %s and chained)" % BACKUP_NAME
     pkg_root = Path(__file__).resolve().parent.parent.as_posix()
-    script = _TEMPLATE.format(marker=MARKER, fail_on=fail_on, pkg_root=pkg_root, backup=BACKUP_NAME)
+    script = _TEMPLATE.format(marker=MARKER, fail_on=fail_on, pkg_root=pkg_root, backup=BACKUP_NAME,
+                              python=Path(sys.executable).as_posix())
     with open(hook, "w", encoding="utf-8", newline="\n") as f:
         f.write(script)
     mode = hook.stat().st_mode
