@@ -19,7 +19,8 @@ description: "Pre-commit / pre-PR diff review for side effects, defects and secu
      pro-codewave check --pre-commit
      ```
    - PR/브랜치 범위를 리뷰할 때는 `pro-codewave check --base origin/main --head HEAD`를 사용한다.
-   - `pro-codewave` 명령이 PATH에 없으면 `~/.pro-codewave/bin/pro-codewave` (`%USERPROFILE%\.pro-codewave\bin\pro-codewave.cmd`) 또는 패키지 루트에서 `python -m procodewave check --pre-commit`으로 실행한다.
+   - `pro-codewave` 명령이 PATH에 없거나 이 스킬이 설명하는 옵션을 모르면(옛 설치본) 사용자에게 시키지 말고 직접 설치한다: 이 SKILL.md 실제 경로(심볼릭 링크 해석)의 두 단계 위 패키지 루트에서 `sh setup.sh --skip-joern` (Windows: `.\setup.ps1 -SkipJoern`, 내부망: `--offline` / `-Offline` 추가).
+   - 설치 후 실행 파일은 `~/.pro-codewave/bin/pro-codewave` (`%USERPROFILE%\.pro-codewave\bin\pro-codewave.cmd`). 패키지 루트가 없으면(스킬만 복사된 경우) `npx github:Cassiiopeia/pro-codewave review`를 쓴다.
    - 인덱스가 없거나 오래된 경우 `pro-codewave init` 또는 `pro-codewave update-index --sql-ep-only` 실행을 권장하되, `git grep` 폴백 결과로 검사를 계속 진행한다.
    - 출력된 `[정적 경고]`, `[감사] 형제 파일 호출 비대칭 및 상수 참조처`, `[참고] 심볼 목차`, `[영향 경로] SQL <-> Java/Joern <-> Controller <-> JSP/JS`를 모두 읽는다.
 
