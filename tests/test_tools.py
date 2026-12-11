@@ -19,6 +19,7 @@ class FakeRunner:
             target = tools.executable_path(tools.TOOLS['ruff'], Path(command[-1]).parent)
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text('')
+            tools.interpreter_path(Path(command[-1]).parent).write_text('')
         return subprocess.CompletedProcess(command, self.returncode, '', 'boom')
 
 

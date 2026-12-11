@@ -14,9 +14,11 @@ from procodewave.tools import TOOLS, ensure_tool, tool_dir
 
 from .base import (Analyzer, AnalyzerContext, AnalyzerSkipped, find_executable,
                    normalize_path, run_process)
-from .presets import MANAGED_OVERRIDES, PRESETS
+from .presets import BUILD_SCRIPT_PRESETS, MANAGED_OVERRIDES, PRESETS
 
 _ESLINT_CONFIG = LANGUAGES_DIR / 'node' / 'eslint.config.mjs'
+# 무엇을 실행할지 정하는 옵션
+_EXECUTION_OPTIONS = ('cmd', 'format', 'regex', 'append_files')
 
 _LEVEL_SEVERITY = {'error': 'high', 'warning': 'medium', 'note': 'low', 'none': 'info',
                    'critical': 'critical', 'high': 'high', 'medium': 'medium', 'low': 'low',
@@ -151,10 +153,20 @@ class CommandAnalyzer(Analyzer):
         is_preset = self.name in PRESETS
         if not is_preset and not ctx.is_repo_trusted:
             raise AnalyzerSkipped(f'{self.name}: fork PR 에서는 저장소 설정의 명령을 실행하지 않음')
+        options = dict(ctx.options or {})
+        if not ctx.is_repo_trusted:
+            # fork PR: 빌드 스크립트를 실행하는 도구는 끄고, 저장소가 바꾼 실행 설정은 무시
+            if self.name in BUILD_SCRIPT_PRESETS:
+                raise AnalyzerSkipped(f'{self.name}: fork PR 에서는 빌드를 실행하는 도구를 쓰지 않음')
+            options = {key: value for key, value in options.items() if key not in _EXECUTION_OPTIONS}
         # 관리 설치본 사용 여부 (use_local_tools 면 PATH·node_modules)
-        is_managed = self.name in PRESETS and self.name in TOOLS and not ctx.is_local_tool_allowed
+        is_managed = is_preset and self.name in TOOLS and not ctx.is_local_tool_allowed
         managed = MANAGED_OVERRIDES.get(self.name, {}) if is_managed else {}
-        opts = {**self.preset, **managed, **(ctx.options or {})}
+        opts = {**self.preset, **managed, **options}
+        # 내장 eslint 설정을 쓰는 동안 저장소의 명령은 받지 않음
+        if is_managed and self.name == 'eslint':
+            opts['cmd'] = self.preset['cmd']
+            opts['format'] = self.preset['format']
         cmd = opts.get('cmd')
         if not cmd:
             raise AnalyzerSkipped(f'{self.name}: `cmd` 가 지정되지 않음')
@@ -215,5 +227,6 @@ class CommandAnalyzer(Analyzer):
         config = folder / 'eslint.config.mjs'
         config.write_text(_ESLINT_CONFIG.read_text(encoding='utf-8'), encoding='utf-8')
         formatter = folder / 'node_modules' / '@microsoft' / 'eslint-formatter-sarif' / 'sarif.js'
+        # args[3:] = 내장 명령 뒤에 붙은 검사 대상 파일
         return [args[0], '--no-config-lookup', '--no-inline-config', '-c', str(config),
                 '--format', str(formatter)] + args[3:]

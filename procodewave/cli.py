@@ -23,7 +23,9 @@ def _run_review(*args, **kwargs):
 
 def cmd_review(args: argparse.Namespace) -> int:
     repo_root = resolve_repo_root(args.repo_path)
-    if not args.no_install:
+    if args.no_install:
+        os.environ[AUTO_INSTALL_ENV] = "0"
+    else:
         os.environ.setdefault(AUTO_INSTALL_ENV, "1")
     llm_opts = {k: v for k, v in (
         ("engine", args.llm_engine), ("provider", args.llm_provider), ("model", args.llm_model), ("base_url", args.llm_base_url),

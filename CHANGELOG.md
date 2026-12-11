@@ -9,10 +9,11 @@
 - `lang test`: 언어 폴더의 규칙을 예시로 검증
 ### 변경 (호환 주의)
 - 언어 정의 위치: `procodewave/languages/<id>/`
-- 도구 결과는 추가된 줄만 보고, bandit 은 중간 이상·신뢰도 높음만
+- 도구 결과는 추가된 줄만 보고, bandit 은 중간 이상·신뢰도 높음만, ruff 는 저장소 설정 대신 E9·F 규칙만
+- 자동 설치가 실패하면 1시간 동안 다시 시도하지 않음 (`tools install` 은 바로 시도)
 - 저장소의 `node_modules/.bin` 도구와 eslint 설정은 `use_local_tools: true` 일 때만 사용
 - clippy 는 기본 꺼짐 (`analyzers` 에 `cargo-clippy` 추가)
-- fork PR 에서는 저장소의 `command` 분석기와 `use_local_tools` 를 무시
+- fork PR 에서는 저장소의 `command` 분석기, 실행 설정(`cmd` 등), `use_local_tools`, clippy 를 무시
 - Action `install-tools` 기본값 true
 - 기존에 설치한 pre-push 훅은 `pro-codewave hook install` 을 다시 실행해야 자동 설치가 꺼짐
 ### 수정

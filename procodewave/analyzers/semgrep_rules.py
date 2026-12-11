@@ -28,13 +28,17 @@ def _rule_packs() -> List[Tuple[Path, Tuple[str, ...], List[str]]]:
     return packs
 
 
-def _read_target(ctx: AnalyzerContext, path: str) -> List[str]:
-    """검토 대상 시점의 파일 내용 (staged 는 index)"""
-    from procodewave.git_ops import read_repo_lines, run_git
-    if ctx.target_label == 'staged':
-        shown = run_git(ctx.repo_root, ['show', f':{path}'])
-        return shown.stdout.splitlines() if shown.returncode == 0 else []
-    return read_repo_lines(ctx.repo_root, path, ctx.commit_hash)
+def _read_target(ctx: AnalyzerContext, path: str) -> bytes:
+    """검토 대상 시점의 원본 바이트 (staged 는 index). 줄 번호가 git 과 같아야 함"""
+    revision = '' if ctx.target_label == 'staged' else ctx.commit_hash
+    if revision is not None:
+        shown = subprocess.run(['git', '-C', str(ctx.repo_root), 'cat-file', 'blob', f'{revision}:{path}'],
+                               capture_output=True)
+        return shown.stdout if shown.returncode == 0 else b''
+    try:
+        return (ctx.repo_root / path).read_bytes()
+    except OSError:
+        return b''
 
 
 def _materialize(ctx: AnalyzerContext, paths: List[str], folder: Path) -> Dict[str, List[str]]:
@@ -45,10 +49,11 @@ def _materialize(ctx: AnalyzerContext, paths: List[str], folder: Path) -> Dict[s
         target = folder / path
         if '..' in Path(path).parts or target.name == '.semgrepignore':
             continue
-        lines = _read_target(ctx, path)
+        content = _read_target(ctx, path)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text('\n'.join(lines) + '\n', encoding='utf-8')
-        written[path] = lines
+        target.write_bytes(content)
+        # '\n' 으로만 나눔 (\f, U+2028 은 git 기준으로 줄바꿈이 아님)
+        written[path] = content.decode('utf-8', errors='replace').split('\n')
     return written
 
 

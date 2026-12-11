@@ -6,9 +6,15 @@ MANAGED_OVERRIDES = {
     # 중간 이상 + 신뢰도 높음만, B704(markupsafe) 는 소음이 많아 제외
     'bandit': {'cmd': ['bandit', '-q', '-ll', '--confidence-level', 'high', '--skip', 'B704', '-f', 'sarif'],
                'severity': 'low'},
+    # --isolated: 저장소 설정 무시, 결함 위주 규칙만, --no-cache: 저장소에 캐시를 만들지 않음
+    'ruff': {'cmd': ['ruff', 'check', '--isolated', '--no-cache', '--select', 'E9,F',
+                     '--output-format', 'sarif']},
     # TypeScript 는 semgrep 규칙이 담당
     'eslint': {'exts': ['.js', '.jsx', '.mjs', '.cjs'], 'severity': 'low'},
 }
+
+# 검사 중에 저장소의 빌드 스크립트를 실행하는 도구
+BUILD_SCRIPT_PRESETS = ('cargo-clippy',)
 
 PRESETS = {
     'ruff': {

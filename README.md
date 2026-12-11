@@ -62,6 +62,7 @@ working tree · python · 파일 1개
 ### 분석 도구
 
 처음 필요할 때 `~/.pro-codewave/tools/` 에 고정 버전을 설치합니다. 프로젝트와 전역 환경은 건드리지 않습니다.
+저장소의 ruff · eslint 설정을 쓰려면 `use_local_tools: true` 를 설정하세요.
 
 | 도구 | 조건 | 못 쓰면 |
 |:--|:--|:--|

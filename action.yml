@@ -71,6 +71,7 @@ runs:
   using: composite
   steps:
     - uses: actions/setup-python@v7
+      id: python
       with:
         python-version: ${{ inputs.python-version }}
     - name: Install dependencies
@@ -96,7 +97,7 @@ runs:
           ${{ runner.temp }}/procodewave-home/tools/ruff-*
           ${{ runner.temp }}/procodewave-home/tools/bandit-*
           ${{ runner.temp }}/procodewave-home/tools/eslint-*
-        key: procodewave-tools-${{ runner.os }}-${{ runner.arch }}-py${{ inputs.python-version }}-${{ env.PROCODEWAVE_TOOLS_KEY }}
+        key: procodewave-tools-${{ runner.os }}-${{ runner.arch }}-py${{ steps.python.outputs.python-version }}-${{ env.PROCODEWAVE_TOOLS_KEY }}
     - if: inputs.install-joern == 'true'
       uses: actions/setup-java@v6
       with:
