@@ -1,27 +1,45 @@
 {
   "name": "pro-codewave",
   "version": "1.3.0",
-  "description": "Static diff analysis for side effects, sibling-call asymmetry and security risks (Java/Spring/MyBatis/JSP-centric heuristics)",
+  "description": "Review a git diff before you commit: risky patterns, missed sibling changes and SQL → Java → UI impact paths (CLI, GitHub Action, agent skill)",
   "license": "MIT",
   "bin": {
     "pro-codewave": "bin/pro-codewave.js"
   },
   "files": [
-    "bin/pro-codewave.js",
+    "bin/",
     "procodewave/",
     "extensions/",
     "skills/",
+    "joern/",
+    "config.example.yml",
     "README.md",
-    "LICENSE"
+    "README.ko.md",
+    "LICENSE",
+    "!**/__pycache__",
+    "!**/*.pyc"
   ],
   "engines": {
     "node": ">=18"
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Cassiiopeia/pro-codewave"
+    "url": "git+https://github.com/Cassiiopeia/pro-codewave.git"
   },
   "keywords": [
+    "code-review",
+    "static-analysis",
+    "diff",
+    "impact-analysis",
+    "pre-commit",
+    "github-actions",
+    "security",
+    "java",
+    "spring",
+    "mybatis",
+    "agent-skills",
+    "claude-code",
+    "cli",
     "pi-package"
   ],
   "pi": {
@@ -31,5 +49,13 @@
     "skills": [
       "./skills"
     ]
+  },
+  "author": {
+    "name": "Cassiiopeia",
+    "url": "https://github.com/Cassiiopeia"
+  },
+  "homepage": "https://cassiiopeia.github.io/pro-codewave/",
+  "bugs": {
+    "url": "https://github.com/Cassiiopeia/pro-codewave/issues"
   }
 }
