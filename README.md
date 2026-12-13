@@ -34,6 +34,17 @@ Run it in the git repository you want to check. Nothing to install first (Node.j
 
 Output is English. For Korean run `pro-codewave config set lang ko --global` ([Language](#language)).
 
+`review` chooses its output with `--format auto|text|md|json|sarif` (default `auto`):
+
+| `--format` | Prints |
+|---|---|
+| `auto` | Colored text when standard output is a terminal. Markdown when the output is piped or redirected, written with `--output`, or `--llm` is on. |
+| `text` | The text view even when piped or written to a file. Colored whenever standard output is a terminal, including when writing with `--output` from a terminal. |
+| `md` | The Markdown report |
+| `json` / `sarif` | JSON or SARIF for scripts and code scanning, never colored |
+
+Set `NO_COLOR` to any value to turn colors off in the text view, for example `NO_COLOR=1 pro-codewave review --working`.
+
 ## What you get
 
 | Feature | What it does |
