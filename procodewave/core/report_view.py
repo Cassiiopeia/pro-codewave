@@ -1,7 +1,7 @@
 """리뷰 결과 화면: GitHub/파일용 Markdown, 터미널용 텍스트"""
 import re
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Sequence
 from urllib.parse import quote
 
 from .finding import SEVERITY_ORDER, Finding, severity_rank
@@ -39,9 +39,11 @@ def _severity_counts(findings: List[Finding]) -> str:
     return ' · '.join(f'{SEVERITY_LABELS[level]} {count}' for level, count in counts if count)
 
 
-def headline(findings: List[Finding]) -> str:
+def headline(findings: List[Finding], notes: Sequence[str] = ()) -> str:
     if not findings:
-        return '✅ 지적 사항 없음'
+        # 분석기가 실패했으면 "문제 없음"이라고 말하지 않음
+        is_incomplete = any(n.startswith('분석기 `') and ('실패' in n) for n in notes)
+        return '⚠️ 일부 검사를 실행하지 못함 (지적 0건)' if is_incomplete else '✅ 지적 사항 없음'
     worst = max(findings, key=lambda f: severity_rank(f.severity)).severity
     verdict = '병합 전 확인 필요' if severity_rank(worst) >= severity_rank('high') else '검토 권장'
     return f'{SEVERITY_ICONS.get(worst, "⚪")} {verdict}: {len(findings)}건'
@@ -104,7 +106,7 @@ def _demote(markdown: str) -> str:
 def build_report_md(label: str, profile_name: str, files: List[str], findings: List[Finding],
                     notes: List[str], extras: Dict[str, str], link_base: str = '') -> str:
     counts = f'{_severity_counts(findings)} · ' if findings else ''
-    out = [f'### {headline(findings)}{_group_summary(findings)}', '',
+    out = [f'### {headline(findings, notes)}{_group_summary(findings)}', '',
            f'{counts}파일 {len(files)}개 · `{_short_label(label)}` · `{profile_name}`', '']
     for number, group in enumerate(_group(findings), 1):
         out += _item(number, group, link_base)
@@ -121,7 +123,7 @@ def render_terminal(label: str, profile_name: str, files: List[str], findings: L
                     notes: List[str], is_colored: bool = True) -> str:
     paint = (lambda code, text: f'\033[{code}m{text}\033[0m') if is_colored else (lambda code, text: text)
     summary = f'{_severity_counts(findings)} · ' if findings else ''
-    out = ['', paint('1', f'ProCodeWave  {headline(findings)}{_group_summary(findings)}'),
+    out = ['', paint('1', f'ProCodeWave  {headline(findings, notes)}{_group_summary(findings)}'),
            paint('90', f'{summary}파일 {len(files)}개 · {_short_label(label)} · {profile_name}'), '']
     # 파일명이 겹칠 때만 전체 경로
     paths = {f.file for f in findings}
