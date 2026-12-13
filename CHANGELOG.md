@@ -9,6 +9,8 @@
 - 저장소에 `procodewave/`·`runpy.py` 같은 파일을 두면 실행되던 문제 (GitHub Action, `npx`, git 훅, 셸 실행기)
 - 저장소에 커밋되었거나 루트에 놓인 실행 파일은 실행하지 않음
 - `-` 로 시작하는 `base` 값이 git 옵션으로 해석되던 문제
+### 수정
+- `pom.xml`·Gradle 파일이 없는 저장소에서 매퍼 XML 만 바꾸면 SQL 주입을 놓치던 문제
 ### 변경
 - 저장소 설정으로 `command` 분석기나 LLM 접속을 쓰던 팀은 `--trust-repo-config` 를 붙이거나 사용자 설정으로 옮겨야 합니다
 

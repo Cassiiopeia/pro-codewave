@@ -53,7 +53,7 @@ npx github:Cassiiopeia/pro-codewave review --working
 | Python · JS/TS · Go · Rust | 비밀키 노출, 위험 API, TLS 검증 해제 + 설치된 린터 |
 | Kotlin · C# · Dart · PHP · Ruby · Swift · 그 외 | 비밀키 노출, 공통 위험 패턴 (전용 분석은 없음) |
 
-여러 언어가 섞인 변경은 언어별 분석기를 모두 돌립니다. Java 웹 분석은 저장소에 `pom.xml` 이나 Gradle 빌드 파일이 있을 때 선택됩니다.
+여러 언어가 섞인 변경은 언어별 분석기를 모두 돌립니다. Java 웹 분석은 Java 파일, MyBatis/iBatis 매퍼 XML, 또는 `pom.xml`·Gradle 빌드 파일이 있는 저장소에서 선택됩니다.
 
 ## 맞지 않는 경우
 

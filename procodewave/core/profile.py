@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
@@ -70,6 +71,18 @@ def load_profile_data(repo_root: Path, profile_path: Optional[str] = None) -> Tu
     return data, str(p), notes
 
 
+_MAPPER_RE = re.compile(r'<!DOCTYPE\s+(?:mapper|sqlMap)\b|<mapper\s[^>]*\bnamespace\s*=|<sqlMap[\s>]')
+
+
+def _is_sql_mapper(path: Path) -> bool:
+    """MyBatis/iBatis 매퍼. 빌드 파일이 없는 저장소(Ant 등)에서도 SQL 검사를 하기 위함."""
+    try:
+        with open(path, encoding='utf-8', errors='replace') as handle:
+            return bool(_MAPPER_RE.search(handle.read(8192)))
+    except OSError:
+        return False
+
+
 def detect_profile_names(base_dir: Path, changed_files: Iterable[str]) -> List[str]:
     """변경 파일의 언어 전부 (파일 많은 순), 없으면 빌드 파일로 추정"""
     counts: Dict[str, int] = {}
@@ -79,6 +92,8 @@ def detect_profile_names(base_dir: Path, changed_files: Iterable[str]) -> List[s
         name = EXTENSION_PROFILES.get(ext)
         # Maven/Gradle 프로젝트의 webapp 스크립트, MyBatis/Spring 설정
         if java_skel and ext in ('.js', '.xml'):
+            name = 'java-web'
+        elif ext == '.xml' and _is_sql_mapper(Path(base_dir) / f):
             name = 'java-web'
         if name:
             counts[name] = counts.get(name, 0) + 1
