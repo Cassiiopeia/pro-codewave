@@ -94,7 +94,7 @@ which is also made available under the MIT license. Copyright (c)
 Isaac Muse
 ~~~
 
-## soupsieve 2.10
+## soupsieve 2.8.4
 
 ### LICENSE.md
 
@@ -122,7 +122,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~
 
-## sqlparse 0.6.1
+## sqlparse 0.5.5
 
 ### AUTHORS
 
