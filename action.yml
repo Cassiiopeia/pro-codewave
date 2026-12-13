@@ -31,6 +31,9 @@ inputs:
   fail-on:
     description: none | findings | info | low | medium | high | critical (해당 심각도 이상이면 실패)
     default: none
+  trust-repo-config:
+    description: "true 면 저장소 설정의 실행 명령·LLM 주소를 적용. 포크 PR 을 받는 저장소에서는 켜지 마세요"
+    default: 'false'
   profile:
     description: .pro-codewave.yml/.json 경로 (비우면 저장소 루트 파일 또는 자동 감지)
     default: ''
@@ -75,9 +78,11 @@ runs:
         python-version: ${{ inputs.python-version }}
     - name: Install dependencies
       shell: bash
+      working-directory: ${{ runner.temp }}
       run: python -m pip install -r "${{ github.action_path }}/requirements.txt"
     - name: Install optional deps (best-effort)
       shell: bash
+      working-directory: ${{ runner.temp }}
       run: |
         python -m pip install pyyaml || echo "pyyaml 설치 실패: .pro-codewave.json 사용"
         if [ "${{ inputs.install-tools }}" = "true" ]; then
@@ -96,6 +101,7 @@ runs:
     - name: Install Joern
       if: inputs.install-joern == 'true'
       shell: bash
+      working-directory: ${{ runner.temp }}
       run: |
         python - <<'PY'
         import os, urllib.request, zipfile, pathlib
@@ -116,9 +122,9 @@ runs:
       shell: bash
       run: |
         if [ "${{ inputs.install-joern }}" = "true" ]; then
-          python -m procodewave init --repo-path "$GITHUB_WORKSPACE"
+          python "${{ github.action_path }}/procodewave/launch.py" init --repo-path "$GITHUB_WORKSPACE"
         else
-          python -m procodewave init --repo-path "$GITHUB_WORKSPACE" --sql-ep-only
+          python "${{ github.action_path }}/procodewave/launch.py" init --repo-path "$GITHUB_WORKSPACE" --sql-ep-only
         fi
     - name: Report
       id: report
@@ -127,13 +133,13 @@ runs:
         GITHUB_TOKEN: ${{ inputs.github-token }}
         PROCODEWAVE_LLM_API_KEY: ${{ inputs.llm-api-key }}
       run: |
-        args=(--mode "${{ inputs.mode }}" --issue-when "${{ inputs.issue-when }}" --label "${{ inputs.label }}" --llm-provider "${{ inputs.llm-provider }}" --sarif "${{ inputs.sarif }}" --inline "${{ inputs.inline }}" --fail-on "${{ inputs.fail-on }}")
+        args=(--mode "${{ inputs.mode }}" --issue-when "${{ inputs.issue-when }}" --label "${{ inputs.label }}" --llm-provider "${{ inputs.llm-provider }}" --sarif "${{ inputs.sarif }}" --trust-repo-config "${{ inputs.trust-repo-config }}" --inline "${{ inputs.inline }}" --fail-on "${{ inputs.fail-on }}")
         [ -n "${{ inputs.profile }}" ] && args+=(--profile "${{ inputs.profile }}")
         [ -n "${{ inputs.llm-model }}" ] && args+=(--llm-model "${{ inputs.llm-model }}")
         [ -n "${{ inputs.llm-base-url }}" ] && args+=(--llm-base-url "${{ inputs.llm-base-url }}")
         [ -n "${{ inputs.base }}" ] && args+=(--base "${{ inputs.base }}")
         [ -n "${{ inputs.head }}" ] && args+=(--head "${{ inputs.head }}")
-        python -m procodewave.github_report "${args[@]}"
+        python "${{ github.action_path }}/procodewave/launch.py" --module=procodewave.github_report "${args[@]}"
     - name: Fail on findings
       if: (inputs.fail-on-findings == 'true' && steps.report.outputs.finding_count != '' && steps.report.outputs.finding_count != '0') || (inputs.fail-on != 'none' && steps.report.outputs.fail_count != '' && steps.report.outputs.fail_count != '0')
       shell: bash

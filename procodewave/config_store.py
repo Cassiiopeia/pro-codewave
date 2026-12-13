@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, NamedTuple, Optional
 
 from .core.languages import DEFAULT_ANALYZERS
+from .core import trust
 from .core.profile import FAIL_ON_VALUES, PROFILE_FILENAMES, ProfileError
 from .core.settings import user_config_path
 
@@ -102,6 +103,11 @@ def spec(key: str) -> Key:
     if key not in KEYS:
         raise ProfileError(f'알 수 없는 설정 키: {key} (`pro-codewave config keys` 로 확인)')
     return KEYS[key]
+
+
+def require_user_scope(key: str, value: Any, is_global: bool) -> None:
+    if not is_global and trust.is_user_only(key, value):
+        raise ProfileError(f'`{key}` 는 저장소 설정에서 받지 않습니다. --global 을 붙이세요')
 
 
 def target_path(repo_root: Optional[Path], is_global: bool) -> Path:

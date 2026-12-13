@@ -1,7 +1,9 @@
 """설치된 에이전트 CLI(claude, codex)를 읽기 전용으로 실행"""
-import shutil
 import subprocess
+from pathlib import Path
 from typing import Callable, List, Optional
+
+from procodewave.core.trust import safe_which
 
 CLI_ENGINES = ('claude-cli', 'codex-cli')
 CLI_TIMEOUT_SECONDS = 900
@@ -33,7 +35,7 @@ def call_cli(engine: str, model: str, system: str, user: str, cwd: Optional[str]
              runner: Optional[Callable] = None) -> str:
     name = engine.split('-')[0]
     # which: Windows 의 .cmd 도 찾음
-    executable = shutil.which(name)
+    executable = safe_which(name, Path(cwd) if cwd else None)
     if not executable:
         raise RuntimeError(name + ' CLI not found')
     # 긴 프롬프트는 인자 대신 stdin (Windows 명령줄 길이 제한)

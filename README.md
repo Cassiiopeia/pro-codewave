@@ -122,6 +122,12 @@ pro-codewave config unset fail_on           # back to the default
 
 Comments in the YAML file are kept. Without `pyyaml` a new file is written as `.pro-codewave.json`. Every option is described in [config.example.yml](config.example.yml); `config show` prints the merged result.
 
+### Untrusted repositories
+
+The repository being reviewed cannot choose what runs or where your code goes. These keys in its `.pro-codewave.yml` are **ignored with a warning**: analyzer `cmd`, `llm.engine`, `llm.provider` (except `none`), `llm.base_url`, `llm.api_key_env`, `llm.api_key`. Put them in your user config (`config set … --global`), or pass `--trust-repo-config` (Action input `trust-repo-config`) for a repository you trust. Do not turn it on where fork pull requests are reviewed.
+
+External tools you have installed (eslint, cargo clippy and so on) may execute code from the project they analyze.
+
 ### LLM review
 
 | Engine | Authentication | Access |

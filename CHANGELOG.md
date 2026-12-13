@@ -2,6 +2,16 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
+## [1.4.1] - 2026-12-14
+### 보안 (1.4.0 이하 사용자는 업데이트하세요)
+신뢰할 수 없는 저장소(포크 PR 포함)를 검사하면 그 저장소가 임의 코드를 실행하거나 diff·API 키를 다른 서버로 보낼 수 있었습니다.
+- 저장소 설정의 `command` 분석기 `cmd` 와 LLM 접속 설정을 기본으로 무시. 허용은 `--trust-repo-config` 또는 사용자 설정
+- 저장소에 `procodewave/`·`runpy.py` 같은 파일을 두면 실행되던 문제 (GitHub Action, `npx`, git 훅, 셸 실행기)
+- 저장소에 커밋되었거나 루트에 놓인 실행 파일은 실행하지 않음
+- `-` 로 시작하는 `base` 값이 git 옵션으로 해석되던 문제
+### 변경
+- 저장소 설정으로 `command` 분석기나 LLM 접속을 쓰던 팀은 `--trust-repo-config` 를 붙이거나 사용자 설정으로 옮겨야 합니다
+
 ## [1.4.0] - 2026-12-14
 ### 추가
 - `pro-codewave config set|get|unset|keys`: 설정 파일을 편집하지 않고 옵션 변경

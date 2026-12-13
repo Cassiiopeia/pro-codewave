@@ -13,3 +13,7 @@ def _use_bundled_wheels() -> None:
 
 
 _use_bundled_wheels()
+
+from procodewave.core.trust import harden_process_environment  # noqa: E402
+
+harden_process_environment()

@@ -91,6 +91,8 @@ def _cmd_config_key(args: argparse.Namespace) -> int:
     repo_root = None if args.is_global else resolve_repo_root(args.repo_path)
     path = config_store.target_path(repo_root, args.is_global)
     value = key.parse(args.value) if args.config_cmd == "set" else None
+    if args.config_cmd == "set":
+        config_store.require_user_scope(args.key, value, args.is_global)
     is_changed = config_store.write_value(path, args.key, value)
     if args.config_cmd == "unset":
         print(f"[procodewave] {path}: {args.key} {'삭제' if is_changed else '설정돼 있지 않음'}")
@@ -140,7 +142,7 @@ def cmd_hook(args: argparse.Namespace) -> int:
     from procodewave import hooks_install
     repo_root = resolve_repo_root(args.repo_path)
     if args.hook_cmd == "install":
-        path, note = hooks_install.install_hook(repo_root, args.fail_on)
+        path, note = hooks_install.install_hook(repo_root, args.fail_on, args.trust_repo_config)
     else:
         path, note = hooks_install.uninstall_hook(repo_root)
     print(f"[procodewave] {path}: {note}")

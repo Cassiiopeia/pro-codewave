@@ -150,7 +150,7 @@ class CommandAnalyzer(Analyzer):
         if not files:
             return []
         args = _split_cmd(cmd)
-        exe = find_executable(args[0], ctx.repo_root)
+        exe = find_executable(args[0], ctx.repo_root, ctx.is_trusted)
         if not exe:
             raise AnalyzerSkipped(f'{self.name}: 실행 파일 `{args[0]}` 없음 — 건너뜀')
         args[0] = exe

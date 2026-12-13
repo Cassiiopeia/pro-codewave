@@ -16,7 +16,7 @@ class SemgrepAnalyzer(Analyzer):
     name = 'semgrep'
 
     def run(self, ctx: AnalyzerContext) -> List[Finding]:
-        exe = find_executable('semgrep', ctx.repo_root)
+        exe = find_executable('semgrep', ctx.repo_root, ctx.is_trusted)
         if not exe:
             raise AnalyzerSkipped('semgrep: 실행 파일 없음 — 건너뜀 (pip install semgrep)')
         config = str(ctx.options.get('config') or 'auto')

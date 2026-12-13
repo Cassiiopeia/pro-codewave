@@ -78,6 +78,7 @@ def main(argv: Optional[List[str]] = None, api=None, check: Callable = run_check
     ap.add_argument("--llm-base-url", default=os.environ.get("PROCODEWAVE_LLM_BASE_URL", ""))
     ap.add_argument("--engine", choices=["auto", "core", "legacy"], default="auto")
     ap.add_argument("--profile", default="")
+    ap.add_argument("--trust-repo-config", choices=["true", "false"], default="false")
     ap.add_argument("--sarif", choices=["true", "false"], default="false")
     ap.add_argument("--inline", choices=["true", "false"], default="true")
     ap.add_argument("--fail-on", default="none",

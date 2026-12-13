@@ -130,14 +130,15 @@ def dedup(findings: List[Finding]) -> List[Finding]:
 
 def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, staged: bool = False,
                working: bool = False, profile_path: Optional[str] = None, use_llm: bool = False,
-               llm_opts: Optional[dict] = None, meta: Optional[dict] = None, link_base: str = '') -> ReviewResult:
+               llm_opts: Optional[dict] = None, meta: Optional[dict] = None, link_base: str = '',
+               trust_repo_config: bool = False) -> ReviewResult:
     """Review a git range (base...head), the staged changes, or the working tree (uncommitted vs HEAD)."""
     from procodewave.analyzers import get_analyzer
     from procodewave.analyzers.base import AnalyzerContext, AnalyzerSkipped
     from procodewave.git_ops import get_diff_text, get_range_diff_text, get_repo_cache_dir
 
     repo_root = Path(repo_root)
-    data, sources, notes = load_effective_settings(repo_root, profile_path)
+    data, sources, notes = load_effective_settings(repo_root, profile_path, trust_repo_config)
     source = sources[-1] if sources else ''
 
     commit_hash: Optional[str] = None
@@ -198,6 +199,7 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
                 ctx = AnalyzerContext(repo_root=repo_root, base=None if (staged or working) else base,
                                       head=None if (staged or working) else head, diff_text=gdiff,
                                       changed_files=files, options=dict(opts), cache_dir=cache_dir,
+                                      is_trusted=trust_repo_config,
                                       commit_hash=commit_hash, target_label=label, extras=extras)
                 for f in an.run(ctx) or []:
                     if not f.analyzer:

@@ -27,6 +27,7 @@ def cmd_review(args: argparse.Namespace) -> int:
         repo_root, args.base, args.head or "HEAD",
         staged=args.staged, working=args.working, profile_path=args.profile,
         use_llm=args.llm, llm_opts=llm_opts or None, meta=None,
+        trust_repo_config=args.trust_repo_config,
     )
     if args.format == "json":
         text = json.dumps({
@@ -112,6 +113,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_rev.add_argument("--staged", action="store_true", help="Review only staged changes")
     p_rev.add_argument("--working", action="store_true", help="Review working tree changes")
     p_rev.add_argument("--profile", help="Path to .pro-codewave.yml / .pro-codewave.json")
+    p_rev.add_argument("--trust-repo-config", action="store_true",
+                       help="Let the repository's config set commands and the LLM endpoint (only for repositories you trust)")
     p_rev.add_argument("--llm", action="store_true", help="Add LLM review")
     p_rev.add_argument("--llm-provider", help="anthropic | openai")
     p_rev.add_argument("--llm-model")
@@ -161,6 +164,8 @@ def build_parser() -> argparse.ArgumentParser:
         if hn == "install":
             hp.add_argument("--fail-on", choices=["none", "low", "medium", "high", "critical", "findings"],
                             default="none")
+            hp.add_argument("--trust-repo-config", action="store_true",
+                            help="pass --trust-repo-config to the review run by the hook")
         hp.set_defaults(func=cmd_hook)
 
     return parser

@@ -19,5 +19,5 @@ set "PYTHONPATH=%PROCODEWAVE_PKG_DIR%;%PROCODEWAVE_HOME%;%PYTHONPATH%"
 set "PY_BIN=%PROCODEWAVE_HOME%\venv\Scripts\python.exe"
 if not exist "%PY_BIN%" set "PY_BIN=python"
 
-"%PY_BIN%" -m procodewave %*
+"%PY_BIN%" "%PROCODEWAVE_PKG_DIR%\procodewave\launch.py" %*
 exit /b %ERRORLEVEL%

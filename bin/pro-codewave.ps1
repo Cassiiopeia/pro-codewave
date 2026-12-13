@@ -22,5 +22,5 @@ $env:PYTHONPATH = "$pkgDir;$homeDir;$($env:PYTHONPATH)"
 $pyBin = Join-Path $homeDir "venv\Scripts\python.exe"
 if (-not (Test-Path $pyBin)) { $pyBin = "python" }
 
-& $pyBin -m procodewave @args
+& $pyBin (Join-Path $pkgDir "procodewave\launch.py") @args
 exit $LASTEXITCODE

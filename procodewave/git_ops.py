@@ -249,6 +249,9 @@ def _synthetic_untracked_diff(repo_root: Path) -> str:
 
 
 def get_range_diff_text(repo_root: Path, base: str, head: str) -> str:
+    # `-` 로 시작하는 ref 는 git 옵션으로 해석됨 (--output 으로 파일 쓰기 가능)
+    if base.startswith("-") or head.startswith("-"):
+        raise RuntimeError(f"ref 는 `-` 로 시작할 수 없습니다: {base} {head}")
     res = run_git(repo_root, ["diff", f"{base}...{head}", *DIFF_EXCLUDE_ARGS])
     if res.returncode != 0:
         res = run_git(repo_root, ["diff", base, head, *DIFF_EXCLUDE_ARGS])

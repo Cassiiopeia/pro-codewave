@@ -58,7 +58,7 @@ pro-codewave profile detect                 # 감지된 프로파일/분석기 �
 pro-codewave hook install                   # pre-push 훅 (기본 차단 안 함, --fail-on 으로 차단 수준 지정)
 ```
 
-- PATH에 없으면 `npx github:Cassiiopeia/pro-codewave review` 또는 `python -m procodewave review`.
+- PATH에 없으면 `npx github:Cassiiopeia/pro-codewave review` 를 쓴다 (`python -m procodewave` 는 검사 대상 폴더의 파일을 import 할 수 있어 쓰지 않는다). 결과에 저장소 설정을 무시했다는 경고가 있어도 `--trust-repo-config` 는 사용자가 명시적으로 요청할 때만 붙인다.
 - 결과의 지적 항목은 위 4대 자가 반론 게이트로 확정/폐기한 뒤 보고한다.
 
 ## 출력 형식 (이 순서 고정)

@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 from procodewave.core.finding import Finding
+from procodewave.core.trust import safe_which
 
 
 class AnalyzerSkipped(Exception):
@@ -27,6 +28,7 @@ class AnalyzerContext:
     commit_hash: Optional[str] = None  # None => read file contents from the working tree
     target_label: str = ''
     extras: Dict[str, str] = field(default_factory=dict)  # analyzer name -> extra markdown detail
+    is_trusted: bool = False  # --trust-repo-config
 
 
 class Analyzer:
@@ -40,14 +42,15 @@ class Analyzer:
         raise NotImplementedError
 
 
-def find_executable(name: str, repo_root: Path) -> Optional[str]:
-    """shutil.which, also checking <repo>/node_modules/.bin."""
-    found = shutil.which(name)
+def find_executable(name: str, repo_root: Path, is_trusted: bool = False) -> Optional[str]:
+    """shutil.which, also checking <repo>/node_modules/.bin. 저장소가 심은 실행 파일은 신뢰할 때만."""
+    guard = None if is_trusted else repo_root
+    found = safe_which(name, guard)
     if found:
         return found
     local = os.path.join(str(repo_root), 'node_modules', '.bin')
     if os.path.isdir(local):
-        return shutil.which(name, path=local)
+        return safe_which(name, guard, path=local)
     return None
 
 
