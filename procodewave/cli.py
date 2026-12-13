@@ -53,9 +53,10 @@ def cmd_review(args: argparse.Namespace) -> int:
     if args.format == "md" or args.output:
         for note in result.notes:
             print(f"[procodewave] note: {note}", file=sys.stderr)
-    if args.fail_on == "none":
+    fail_on = args.fail_on or result.fail_on
+    if fail_on == "none":
         return 0
-    min_sev = "info" if args.fail_on == "findings" else args.fail_on
+    min_sev = "info" if fail_on == "findings" else fail_on
     return 1 if result.count(min_sev) > 0 else 0
 
 
@@ -121,7 +122,7 @@ def build_parser() -> argparse.ArgumentParser:
                        help="auto: colored text on a terminal, Markdown otherwise")
     p_rev.add_argument("--output", help="Write result to FILE (utf-8)")
     p_rev.add_argument("--fail-on", choices=["none", "low", "medium", "high", "critical", "findings"],
-                       default="none", help="Exit 1 when findings at/above this severity exist")
+                       help="Exit 1 when findings at/above this severity exist (default: `fail_on` setting, else none)")
     p_rev.set_defaults(func=cmd_review)
 
     p_prof = sub.add_parser("profile", help="Detect or scaffold the .pro-codewave.yml profile")
@@ -141,6 +142,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_cs = cfg_sub.add_parser("show")
     p_cs.add_argument("--repo-path")
     p_cs.set_defaults(func=cmd_config)
+    for cn, chelp in (("set", "Set a value"), ("get", "Print the effective value"), ("unset", "Remove a value")):
+        cp = cfg_sub.add_parser(cn, help=chelp)
+        cp.add_argument("key", help="see `config keys`")
+        if cn == "set":
+            cp.add_argument("value", help="lists are comma separated")
+        cp.add_argument("--repo-path")
+        cp.add_argument("--global", dest="is_global", action="store_true",
+                        help="user config (~/.pro-codewave/config.json) instead of the repository file")
+        cp.set_defaults(func=cmd_config)
+    cfg_sub.add_parser("keys", help="List configurable keys").set_defaults(func=cmd_config)
 
     p_hook = sub.add_parser("hook", help="Install/uninstall pre-push hook running `pro-codewave review`")
     hook_sub = p_hook.add_subparsers(dest="hook_cmd", required=True)

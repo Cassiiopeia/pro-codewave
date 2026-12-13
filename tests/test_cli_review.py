@@ -30,6 +30,7 @@ class FakeResult:
         self.changed_files = ["a.py"]
         self.report_md = "# report"
         self.llm = None
+        self.fail_on = "none"
 
     def count(self, min_severity="info"):
         order = ["info", "low", "medium", "high", "critical"]
