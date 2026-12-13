@@ -22,6 +22,17 @@ class PackagingTest(unittest.TestCase):
             for image in re.findall(r'pro-codewave/main/(assets/[\w.-]+)', text):
                 self.assertTrue((ROOT / image).is_file(), image)
 
+    def test_readmes_document_format_choices_and_no_color(self):
+        from procodewave.cli import build_parser
+
+        review = build_parser()._subparsers._group_actions[0].choices['review']
+        fmt = next(a for a in review._actions if '--format' in a.option_strings)
+        usage = '--format ' + '|'.join(fmt.choices)
+        for name in ('README.md', 'README.ko.md'):
+            text = (ROOT / name).read_text(encoding='utf-8')
+            self.assertIn(usage, text, name)
+            self.assertIn('NO_COLOR', text, name)
+
     def test_npm_package_excludes_bytecode(self):
         files = json.loads((ROOT / 'package.json').read_text(encoding='utf-8'))['files']
         self.assertIn('!**/__pycache__', files)

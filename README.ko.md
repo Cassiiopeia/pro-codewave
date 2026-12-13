@@ -32,6 +32,17 @@ npx github:Cassiiopeia/pro-codewave review --working
 
 ![터미널: review 명령이 MyBatis 매퍼의 SQL 주입 위험을 알려 줌](https://raw.githubusercontent.com/Cassiiopeia/pro-codewave/main/assets/demo.ko.gif)
 
+`review` 의 출력 형식은 `--format auto|text|md|json|sarif` 로 고릅니다 (기본값 `auto`).
+
+| `--format` | 출력 |
+|---|---|
+| `auto` | 터미널에서 실행하면 색이 들어간 텍스트 화면. 파이프·리다이렉트로 넘기거나 `--output` 으로 파일에 쓰거나 `--llm` 을 켜면 Markdown |
+| `text` | 파이프나 파일로 내보낼 때도 텍스트 화면. 표준 출력이 터미널이면 색이 들어가며, 터미널에서 `--output` 으로 파일에 쓸 때도 마찬가지 |
+| `md` | Markdown 리포트 |
+| `json` / `sarif` | 스크립트·코드 스캐닝용 JSON 또는 SARIF (색 없음) |
+
+색을 끄려면 `NO_COLOR` 환경 변수를 아무 값으로나 설정하세요. 예: `NO_COLOR=1 pro-codewave review --working`
+
 ## 주요 기능
 
 | 기능 | 하는 일 |
