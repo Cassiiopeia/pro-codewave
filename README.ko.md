@@ -1,0 +1,213 @@
+<div align="center">
+
+<img src="https://raw.githubusercontent.com/Cassiiopeia/pro-codewave/main/assets/hero.ko.png" alt="ProCodeWave: 고친 한 줄이 어디까지 번지는지 커밋 전에 알려 줍니다" width="100%">
+
+**git diff 를 읽어 위험 패턴, 빠뜨린 형제 코드, SQL → Java → 화면 영향 경로를 커밋하기 전에 찾습니다.**
+
+CLI · GitHub Action · 에이전트 스킬. 서버도 API 키도 필요 없습니다 (LLM 리뷰는 선택). Java / Spring / MyBatis / JSP 를 가장 깊게 봅니다.
+
+**한국어** | [English](README.md) | [웹사이트](https://cassiiopeia.github.io/pro-codewave/ko.html)
+
+[![CI](https://github.com/Cassiiopeia/pro-codewave/actions/workflows/ci.yml/badge.svg)](https://github.com/Cassiiopeia/pro-codewave/actions/workflows/ci.yml) [![Release](https://img.shields.io/github/v/release/Cassiiopeia/pro-codewave?label=release)](https://github.com/Cassiiopeia/pro-codewave/releases) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE) [![Docs](https://img.shields.io/badge/docs-site-4f46e5)](https://cassiiopeia.github.io/pro-codewave/)
+
+</div>
+
+## 30초 시작
+
+```sh
+npx github:Cassiiopeia/pro-codewave review --working
+```
+
+검사할 git 저장소에서 실행합니다. 먼저 설치할 것은 없습니다 (Node.js 18+, Python 3.9+).
+
+| 하고 싶은 일 | 명령 |
+|---|---|
+| 커밋 전 내 변경 검사 | `pro-codewave review --working` |
+| PR 올리기 전 브랜치 검사 | `pro-codewave review` |
+| 호출 그래프까지 자세히 (Java 웹, Joern) | `pro-codewave init` 후 `pro-codewave check` |
+| push 할 때 자동 검사 | `pro-codewave hook install --fail-on high` |
+| LLM 에게도 검토 맡기기 | `pro-codewave review --llm --llm-engine claude-cli` |
+| 에이전트에게 시키기 | `npx skills add Cassiiopeia/pro-codewave` 후 "커밋 전 검사해줘" |
+| 팀 PR 에 자동 코멘트 | [GitHub Action](#github-action) |
+
+![터미널: review 명령이 MyBatis 매퍼의 SQL 주입 위험을 알려 줌](https://raw.githubusercontent.com/Cassiiopeia/pro-codewave/main/assets/demo.gif)
+
+## 주요 기능
+
+| 기능 | 하는 일 |
+|---|---|
+| 위험 패턴 | SQL 주입, XSS, 비밀키 노출, 셸 실행, TLS 검증 해제, null 가드 누락 |
+| 형제 검사 | 형제 핸들러·파일에 함께 들어갔어야 할 변경이 빠졌는지 확인 (낮음으로 표시) |
+| 영향 경로 | 바뀐 SQL·메서드를 DAO, Controller, 화면까지 추적 |
+| 외부 분석기 | ruff · bandit · eslint · gosec · clippy · semgrep, 직접 지정한 명령을 설치돼 있으면 실행 |
+| 출력 | 터미널, Markdown, JSON, SARIF, PR 코멘트, 인라인 리뷰, Issue |
+| 명령으로 설정 | `pro-codewave config set <키> <값>`, 파일 편집 불필요 |
+
+![바꾼 SQL 한 줄이 DAO 와 Controller 를 거쳐 화면까지 추적됨](https://raw.githubusercontent.com/Cassiiopeia/pro-codewave/main/assets/impact.ko.png)
+
+## 언어 지원
+
+| 대상 | 수준 |
+|---|---|
+| Java · Spring · MyBatis · JSP | SQL 주입, XSS, null 가드, 형제 파일 호출 비대칭, SQL ↔ DAO ↔ Controller ↔ 화면 추적 |
+| Python · JS/TS · Go · Rust | 비밀키 노출, 위험 API, TLS 검증 해제 + 설치된 린터 |
+| Kotlin · C# · Dart · PHP · Ruby · Swift · 그 외 | 비밀키 노출, 공통 위험 패턴 (전용 분석은 없음) |
+
+여러 언어가 섞인 변경은 언어별 분석기를 모두 돌립니다. Java 웹 분석은 저장소에 `pom.xml` 이나 Gradle 빌드 파일이 있을 때 선택됩니다.
+
+## 맞지 않는 경우
+
+- 휴리스틱 검사라 오탐과 누락이 있습니다. 사람의 리뷰를 대신하지 않습니다.
+- 영향 경로 추적은 Java 웹 프로젝트만 됩니다.
+- 리포트는 현재 한국어만 지원합니다.
+
+### 정확도
+
+공개 프로젝트 4개의 **전체 코드**를 검사해 지적을 코드와 대조했습니다 (2026-12, 표본 판정, 누락률은 미측정).
+
+| 프로젝트 | 지적 수 (개선 전 → 후) | 남은 지적의 판정 |
+|:--|--:|:--|
+| flask | 9 → 3 | 설정 파일 실행 2건(의도된 기능), 테스트 키 1건(낮음) |
+| express | 2 → 2 | 테스트의 XSS 예시 문자열(낮음) |
+| gin | 5 → 5 | 테스트 인증서 1건, 테스트 코드 4건(낮음) |
+| macrozheng/mall | 794 → 88 | `order by ${…}` 84건: 확인 대상 형태지만 이 저장소는 값이 모두 상수. 호출 누락 4건: 3건 오탐, 1건은 확인할 만함 |
+
+**형제 호출 누락 검사는 오탐이 많아 "낮음"으로 표시합니다.** 평소에는 바꾼 줄만 검사하므로 지적은 훨씬 적습니다. 의도된 줄은 `pro-codewave:ignore` 주석으로 제외합니다.
+
+### 속도
+
+합성 Java/MyBatis 프로젝트 실측 (Apple Silicon Mac, Joern 미사용):
+
+| 파일 수 | 첫 인덱싱 | 다시 인덱싱 | 리뷰 | 최대 메모리 |
+|--:|--:|--:|--:|--:|
+| 1,000 | 0.3 초 | 0.1 초 | 1.0 초 | 31 MB |
+| 10,000 | 1.8 초 | 0.6 초 | 2.9 초 | 44 MB |
+
+공개 프로젝트 [macrozheng/mall](https://github.com/macrozheng/mall) (Java 524개, 매퍼 76개): 인덱싱 1.7초(38 MB), 최근 1커밋 리뷰 0.4초, 파일 386개를 바꾼 10커밋 리뷰 약 20초(43 MB).
+
+## 설치
+
+`npx` 는 설치가 필요 없습니다. 명령을 PC 에 두려면:
+
+```sh
+git clone https://github.com/Cassiiopeia/pro-codewave.git && cd pro-codewave
+sh setup.sh --skip-joern          # Windows: .\setup.ps1 -SkipJoern
+export PATH="$HOME/.pro-codewave/bin:$PATH"
+pro-codewave doctor
+```
+
+옵션: `--install-hooks` · `--install-repo-hooks <repo>` · `--offline`(동봉한 `wheels/` 만 사용) · `--home <dir>`. Joern 은 선택이며 `--skip-joern` 을 빼면 JDK 21 과 함께 내려받습니다.
+
+에이전트 스킬로 쓰기 (Claude Code, Codex, Cursor 등):
+
+```sh
+npx skills add Cassiiopeia/pro-codewave   # 설치 후 "커밋 전 검사해줘"
+```
+
+## 설정
+
+기본값 → `~/.pro-codewave/config.json` → 저장소의 `.pro-codewave.yml` 순서로 덮어씁니다. 명령으로 바꿉니다:
+
+```sh
+pro-codewave config keys                    # 키·선택지·기본값 목록
+pro-codewave config set fail_on high        # 이 저장소: high 이상이면 exit 1
+pro-codewave config set llm.engine claude-cli --global   # 이 PC 의 모든 저장소
+pro-codewave config get fail_on             # 적용되는 값
+pro-codewave config unset fail_on           # 기본값으로
+```
+
+![config set 으로 fail_on 과 exclude 를 설정하는 터미널 화면](https://raw.githubusercontent.com/Cassiiopeia/pro-codewave/main/assets/config.png)
+
+YAML 파일의 주석은 보존합니다. `pyyaml` 이 없으면 새 파일은 `.pro-codewave.json` 으로 만듭니다. 옵션 설명은 [config.example.yml](config.example.yml), 합쳐진 결과는 `config show`.
+
+### LLM 리뷰
+
+| 엔진 | 인증 | 권한 |
+|---|---|---|
+| `api` (기본) | `ANTHROPIC_API_KEY` · `OPENAI_API_KEY` · `PROCODEWAVE_LLM_API_KEY` | diff 만 전송 |
+| `claude-cli` | 로그인된 Claude Code | Read · Grep · Glob 만 허용 |
+| `codex-cli` | 로그인된 Codex | read-only sandbox (명령 실행은 가능) |
+
+## GitHub Action
+
+PR 코멘트:
+
+```yaml
+name: pro-codewave
+on: pull_request
+permissions:
+  contents: read
+  pull-requests: write
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: Cassiiopeia/pro-codewave@v1
+        with:
+          mode: comment
+```
+
+배포·릴리스 때 코드 리뷰 Issue:
+
+```yaml
+name: pro-codewave-deploy
+on:
+  release: { types: [published] }
+  deployment:
+permissions:
+  contents: read
+  issues: write
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: Cassiiopeia/pro-codewave@v1
+        with:
+          mode: issue
+          label: procodewave
+```
+
+| input | 설명 |
+|---|---|
+| `github-token` | 코멘트·Issue 작성 토큰 (기본 `github.token`) |
+| `mode` | `auto` · `comment` · `issue` |
+| `issue-when` | `findings` · `always` |
+| `label` | 생성 Issue 라벨 |
+| `base` / `head` | 비교 범위 (미지정 시 이벤트에서 추론) |
+| `fail-on` | 이 심각도 이상이면 job 실패 |
+| `install-joern` | 콜그래프 정확도 향상, 느림 |
+
+전체 입력은 [action.yml](action.yml). Joern 이 없으면 `git grep` 폴백으로 동작합니다. LLM 리뷰는 secret 을 `llm-api-key` 로 전달하세요.
+
+## 환경 변수
+
+| 변수 | 기본값 | 설명 |
+|---|---|---|
+| `PROCODEWAVE_HOME` | `~/.pro-codewave` | venv/tools/cache 위치 |
+| `PROCODEWAVE_JAVA_HOME` | 자동 탐색 | Joern용 JDK 경로 |
+| `PROCODEWAVE_JOERN_BIN` | 자동 탐색 | joern 실행 파일 경로 |
+
+## 기여 · 라이선스
+
+[CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) · [Issues](https://github.com/Cassiiopeia/pro-codewave/issues)
+
+```sh
+python -m unittest discover -s tests
+```
+
+<!-- version-section -->
+## 최신 버전 : v1.3.0 (2026-12-11)
+
+[버전 기록](CHANGELOG.md)
+
+---
+
+<div align="center">
+
+**MIT License** · README 이미지는 실제 출력으로 [`assets/render.py`](assets/render.py) 가 만듭니다
+
+</div>
