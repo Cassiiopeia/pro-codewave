@@ -32,41 +32,46 @@ jobs:
       - run: python -m pip install build && python -m build
       - name: Create GitHub Release
         run: |
+          awk -v head="## [${TAG#v}]" 'index($0, head) == 1 {on=1; next} /^## \[/ {on=0} on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || echo "See CHANGELOG.md." > notes.md
           gh release view "$TAG" >/dev/null 2>&1 \
             && gh release upload "$TAG" dist/* --clobber \
-            || gh release create "$TAG" dist/* --generate-notes --title "$TAG"
-      - name: Move floating major tag
+            || gh release create "$TAG" dist/* --notes-file notes.md --title "$TAG"
+      - name: Update floating major tag
+        env:
+          MOVE_MAJOR_TAG: ${{ vars.MOVE_MAJOR_TAG }}
         run: |
-          MAJOR="${TAG%%.*}"
-          if [ "$MAJOR" != "$TAG" ]; then
-            git config user.name "github-actions[bot]"
-            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-            git tag -f "$MAJOR" "$TAG"
-            git push -f origin "refs/tags/$MAJOR"
-          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          sh .github/scripts/major_tag.sh "$TAG"
       - uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/
 
+  # npm Trusted Publishing(OIDC). 토큰 없이 게시하며, 패키지의 Trusted Publisher 에 이 파일 이름이 등록돼 있어야 한다
   npm:
     needs: release
     runs-on: ubuntu-latest
-    env:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 20
+          node-version: 24
           registry-url: https://registry.npmjs.org
-      - name: Publish to npm (only if NPM_TOKEN set)
+      - name: Publish to npm
         run: |
-          if [ -z "$NPM_TOKEN" ]; then echo "NPM_TOKEN not set; skipping"; exit 0; fi
-          npm publish --access public
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          VERSION=$(node -p "require('./package.json').version")
+          if ! npm view pro-codewave name >/dev/null 2>&1; then
+            echo "::warning::pro-codewave 가 npm 에 없습니다. 첫 게시는 계정 소유자가 한 번 해야 합니다"; exit 0
+          fi
+          if npm view "pro-codewave@$VERSION" version >/dev/null 2>&1; then
+            echo "pro-codewave@$VERSION 은 이미 게시됨"; exit 0
+          fi
+          npm publish --provenance --access public --tag latest
 
   pypi:
     needs: release

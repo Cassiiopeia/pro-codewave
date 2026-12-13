@@ -2,6 +2,19 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
+## [1.4.0] - 2026-12-14
+### 추가
+- `pro-codewave config set|get|unset|keys`: 설정 파일을 편집하지 않고 옵션 변경
+- README 영문·한국어 개편, 랜딩 사이트, SECURITY.md
+### 수정
+- pip 설치 없이 실행(`npx` 등)하면 Java 분석이 실패하는데도 "지적 사항 없음"으로 표시되던 문제
+- 동봉 `sqlparse`·`soupsieve` 가 Python 3.9 를 지원하지 않던 문제
+- 설정의 `fail_on` 이 `review` 종료 코드에 반영되지 않던 문제
+- npm 패키지에 `__pycache__` 가 포함되던 문제
+### 변경
+- `fail_on` 을 설정해 둔 저장소는 `review` 가 그 등급 이상에서 exit 1 로 끝납니다 (`--fail-on none` 으로 해제)
+- 릴리스 워크플로는 메이저 태그(`v1`)를 저장소 변수 `MOVE_MAJOR_TAG=true` 일 때만 옮깁니다
+
 ## [1.3.0] - 2026-12-11
 ### 수정
 - 오탐: MyBatis Generator `${criterion.condition}`, 조회 조건 조립을 핵심 호출로 본 호출 누락, 문서의 설정 예시
