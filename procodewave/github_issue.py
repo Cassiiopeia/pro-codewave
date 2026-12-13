@@ -48,29 +48,34 @@ def build_review_issue(meta: Dict[str, Any], review: Dict[str, Any],
     return title, "\n".join(lines)
 
 
-def _run_review_issue(a, api, check, payload, repo, root, token, core: bool = False) -> int:
+def _issue_range(a, payload, root) -> Tuple[str, str]:
+    """(base, head) commit of the push; the first commit compares with the empty tree"""
     sha = a.head or (payload.get("head_commit") or {}).get("id") or payload.get("after") or "HEAD"
     if ZERO_SHA.match(sha):
         sha = "HEAD"
     sha = _git(root, "rev-parse", sha) or sha
     base = a.base or _git(root, "rev-parse", f"{sha}^1") or "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
-    if api is None and token and repo and not a.dry_run:
-        api = make_api(token, os.environ.get("GITHUB_API_URL", "https://api.github.com"))
-    meta = _commit_meta(root, repo, sha, payload, api)
-    name = repo.split("/")[-1]
-    prefix = f"[{name}][{sha[:11]}]"
-    if api is not None:
-        try:
-            for it in _paginate(api, f"/repos/{repo}/issues?state=all&labels=code-review"):
-                if (it.get("title") or "").startswith(prefix) and "pull_request" not in it:
-                    print(t("[procodewave] Already exists: {url}; skipped", url=it.get("html_url", "")))
-                    return 0
-        except RuntimeError as e:
-            print(t("[procodewave] Duplicate lookup failed (ignored): {error}", error=e), file=sys.stderr)
+    return base, sha
+
+
+def _has_review_issue(api, repo: str, sha: str) -> bool:
+    prefix = f"[{repo.split('/')[-1]}][{sha[:11]}]"
+    try:
+        for it in _paginate(api, f"/repos/{repo}/issues?state=all&labels=code-review"):
+            if (it.get("title") or "").startswith(prefix) and "pull_request" not in it:
+                print(t("[procodewave] Already exists: {url}; skipped", url=it.get("html_url", "")))
+                return True
+    except RuntimeError as e:
+        print(t("[procodewave] Duplicate lookup failed (ignored): {error}", error=e), file=sys.stderr)
+    return False
+
+
+def _review_commit(a, api, check, repo, root, base: str, sha: str, meta, core: bool):
+    """Review the commit and write the step outputs: (review dict, finding total)"""
+    res = None
     if core:
         res = _core_run(a, root, base, sha, meta)
-        md = res.report_md
-        _append_file("GITHUB_STEP_SUMMARY", md)
+        _append_file("GITHUB_STEP_SUMMARY", res.report_md)
         review = _core_review_dict(res)
         _publish_extras(a, api, repo, res, sha, None, root, base)
     else:
@@ -82,29 +87,31 @@ def _run_review_issue(a, api, check, payload, repo, root, token, core: bool = Fa
         review = run_review(root, base, sha, md, meta, a.llm_provider, a.llm_model, a.llm_base_url, count)
     n = int(review.get("defect_count", 0)) + int(review.get("security_count", 0))
     _append_file("GITHUB_OUTPUT", f"finding_count={n}")
-    if core:
-        _append_file("GITHUB_OUTPUT", f"fail_count={res.count(a.fail_on) if a.fail_on not in ('none', 'findings') else (n if a.fail_on == 'findings' else 0)}")
-    if n == 0 and a.issue_when == "findings":
-        print(t("[procodewave] No defects: no issue created"))
-        return 0
-    linked = None
+    if res is not None:
+        if a.fail_on == "findings":
+            fail_count = n
+        else:
+            fail_count = 0 if a.fail_on == "none" else res.count(a.fail_on)
+        _append_file("GITHUB_OUTPUT", f"fail_count={fail_count}")
+    return review, n
+
+
+def _linked_issue(api, repo: str, meta) -> Optional[Dict[str, Any]]:
+    """Issue named by the branch or commit subject; the title is optional"""
     num = parse_issue_number(meta["branch"], meta["subject"])
-    if num and api is not None:
-        try:
-            linked = {"number": num, "title": (api("GET", f"/repos/{repo}/issues/{num}") or {}).get("title", "")}
-        except Exception:
-            linked = {"number": num, "title": ""}
-    elif num:
-        linked = {"number": num, "title": ""}
-    title, body = build_review_issue(meta, review, linked)
-    body = truncate_body(body, a.max_body_chars)
-    if a.dry_run:
-        print(f"[dry-run] Issue '{title}':\n{body}")
-        return 0
+    if not num:
+        return None
     if api is None:
-        print(t("[procodewave] No GITHUB_TOKEN/GITHUB_REPOSITORY: not posted (step summary only)"))
-        return 0
-    labels = ["code-review"] + (["defects"] if n else [])
+        return {"number": num, "title": ""}
+    try:
+        return {"number": num, "title": (api("GET", f"/repos/{repo}/issues/{num}") or {}).get("title", "")}
+    except Exception:
+        return {"number": num, "title": ""}
+
+
+def _create_issue(api, repo: str, title: str, body: str, login: str, has_findings: bool) -> int:
+    """Labels > issue (retried without assignee when GitHub rejects it)"""
+    labels = ["code-review"] + (["defects"] if has_findings else [])
     try:
         for lb in labels:
             try:
@@ -113,8 +120,8 @@ def _run_review_issue(a, api, check, payload, repo, root, token, core: bool = Fa
                 if getattr(e, "code", None) != 422:
                     raise
         data = {"title": title, "body": body, "labels": labels}
-        if meta["login"]:
-            data["assignees"] = [meta["login"]]
+        if login:
+            data["assignees"] = [login]
         try:
             r = api("POST", f"/repos/{repo}/issues", data)
         except RuntimeError as e:
@@ -132,3 +139,26 @@ def _run_review_issue(a, api, check, payload, repo, root, token, core: bool = Fa
     print(t("[procodewave] Posted: {url}", url=url))
     _append_file("GITHUB_OUTPUT", f"issue_url={url}")
     return 0
+
+
+def _run_review_issue(a, api, check, payload, repo, root, token, core: bool = False) -> int:
+    """Pushed commit > duplicate check > review > code review issue"""
+    base, sha = _issue_range(a, payload, root)
+    if api is None and token and repo and not a.dry_run:
+        api = make_api(token, os.environ.get("GITHUB_API_URL", "https://api.github.com"))
+    meta = _commit_meta(root, repo, sha, payload, api)
+    if api is not None and _has_review_issue(api, repo, sha):
+        return 0
+    review, n = _review_commit(a, api, check, repo, root, base, sha, meta, core)
+    if n == 0 and a.issue_when == "findings":
+        print(t("[procodewave] No defects: no issue created"))
+        return 0
+    title, body = build_review_issue(meta, review, _linked_issue(api, repo, meta))
+    body = truncate_body(body, a.max_body_chars)
+    if a.dry_run:
+        print(f"[dry-run] Issue '{title}':\n{body}")
+        return 0
+    if api is None:
+        print(t("[procodewave] No GITHUB_TOKEN/GITHUB_REPOSITORY: not posted (step summary only)"))
+        return 0
+    return _create_issue(api, repo, title, body, meta["login"], bool(n))

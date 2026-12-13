@@ -6,7 +6,7 @@ from procodewave.i18n import t
 from procodewave.joern_indexer import load_joern_callers
 from .lints import lint_runtime_and_security
 from procodewave.git_ops import read_repo_lines
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from .source import _git_grep_working_and_tracked, find_enclosing_method, parse_diff_changes
 from .audit import build_changed_outlines, run_sibling_and_constant_audit
 from .consistency import check_companion_call_inconsistencies, check_unused_dto_getters
@@ -29,25 +29,8 @@ def load_json_cache(cache_dir: Path) -> Tuple[dict, dict]:
     return sql_map, ep_map
 
 
-def analyze_changes(
-    repo_root: Path,
-    cache_dir: Path,
-    diff_text: str,
-    target_label: str,
-    commit_hash: Optional[str] = None,
-) -> Dict[str, Any]:
-    sql_map, ep_map = load_json_cache(cache_dir)
-    joern_callers = load_joern_callers(cache_dir)
-
-    changed_files = sorted(set(re.findall(r"(?m)^diff --git a/\S+ b/(\S+)", diff_text or "")))
-    runtime_warnings, security_warnings = lint_runtime_and_security(diff_text, repo_root, commit_hash)
-    call_inconsistencies = check_companion_call_inconsistencies(diff_text, repo_root, commit_hash)
-    dto_readers: List[dict] = []
-    unread_dto_getters = check_unused_dto_getters(diff_text, repo_root, commit_hash, dto_readers)
-    diff_changes = parse_diff_changes(repo_root, diff_text, commit_hash)
-    sibling_audit = run_sibling_and_constant_audit(repo_root, diff_text, changed_files, commit_hash)
-    outlines = build_changed_outlines(repo_root, changed_files, commit_hash)
-
+def _collect_targets(diff_changes: List[dict]) -> List[Tuple[str, str, str]]:
+    """Changed items > (kind, name, file) starting points of impact tracing"""
     targets: List[Tuple[str, str, str]] = []
     seen_filter_files = set()
     for ch in diff_changes:
@@ -65,13 +48,124 @@ def analyze_changes(
         elif f.endswith((".js", ".jsp")):
             targets.append(("frontend", f, f))
 
+    # keep at most 40 starting points, shared config and SQL first
     if len(targets) > 40:
         prio = {"filter_config": 0, "sql": 1, "method": 2, "frontend": 3}
-        targets = sorted(targets, key=lambda t: prio.get(t[0], 9))[:40]
+        targets = sorted(targets, key=lambda target: prio.get(target[0], 9))[:40]
+    return targets
 
-    visited_methods = set()
+
+def _append_unique(items: list, value) -> None:
+    if value not in items:
+        items.append(value)
+
+
+def _find_sql_data(sql_map: dict, sql_id: str) -> Optional[dict]:
+    sql_data = sql_map.get(sql_id)
+    if sql_data:
+        return sql_data
+    for key, value in sql_map.items():
+        if key.endswith(f".{sql_id}") or value.get("id") == sql_id:
+            return value
+    return sql_data
+
+
+def _trace_sql(item: dict, sql_id: str, sql_map: dict, repo_root: Path, commit_hash: Optional[str],
+               enqueue_method: Callable[[str, str], None]) -> None:
+    """SQL id > tables, then DAO methods queued for caller tracing"""
+    sql_data = _find_sql_data(sql_map, sql_id)
+    if sql_data:
+        item["sql_info"] = {
+            "query_key": sql_data.get("query_key"),
+            "query_type": sql_data.get("query_type"),
+            "tables": sql_data.get("tables", []),
+            "xml_file": sql_data.get("xml_file"),
+        }
+        for caller in sql_data.get("dao_callers", []):
+            if caller.get("method"):
+                enqueue_method(caller.get("method"), caller.get("java_file", ""))
+        return
+    # no index entry: search Java sources for the id
+    for jf_rel, _content in _git_grep_working_and_tracked(repo_root, re.escape(sql_id), ["*.java"], commit_hash):
+        flines = read_repo_lines(repo_root, jf_rel, commit_hash)
+        for idx, ln in enumerate(flines, 1):
+            if sql_id in ln:
+                dao_method = find_enclosing_method(flines, idx, jf_rel)
+                if dao_method:
+                    enqueue_method(dao_method, jf_rel)
+                break
+
+
+def _add_controller_views(item: dict, controller: str, ep_map: dict) -> None:
+    for link in find_controller_endpoints(controller, ep_map):
+        for fc in link.get("frontend_callers", []):
+            _append_unique(item["impacted_views"], {
+                "endpoint": link["endpoint"],
+                "file": fc["file"],
+                "line": fc["line"],
+                "snippet": fc.get("code_snippet", ""),
+            })
+
+
+def _trace_method(item: dict, method: str, rel_file: str, joern_callers: dict, ep_map: dict, repo_root: Path,
+                  commit_hash: Optional[str]) -> None:
+    """Method > callers (Joern + text search) > controllers, views, background entry points"""
+    callers = list(joern_callers.get(method, []))
+    item["joern_caller_count"] = len(callers)
+    for caller in find_dynamic_callers(method, rel_file, repo_root, commit_hash=commit_hash, max_hops=2):
+        _append_unique(callers, caller)
+    item["backend_callers"] = callers
+
+    for caller in callers:
+        if "Controller" in caller:
+            _append_unique(item["impacted_controllers"], caller)
+            _add_controller_views(item, caller, ep_map)
+        elif any(kw in caller for kw in ("Thread", "Daemon", "Scheduler", "Schedule", "Main", "Runner", "Job")):
+            _append_unique(item["impacted_controllers"], caller)
+
+
+def _trace_frontend(item: dict, rel_file: str, ep_map: dict, repo_root: Path, commit_hash: Optional[str]) -> None:
+    """JSP/JS file > parent view guards, called endpoints and their controllers"""
+    item["origin_type"] = "FRONTEND_UI"
+    norm_tf = rel_file.replace("\\", "/")
+    item["parent_guards"] = find_parent_jsp_guard_conditions(repo_root, norm_tf, commit_hash)
+    for ep, data in ep_map.items():
+        for fc in data.get("frontend_callers", []):
+            if norm_tf in fc.get("file", "") or fc.get("file", "") in norm_tf:
+                for ctrl in data.get("controllers", []):
+                    _append_unique(item["impacted_controllers"], f"{ctrl.get('class_name')}::{ctrl.get('method')}")
+                item["impacted_views"].append(
+                    {"endpoint": ep, "file": rel_file, "line": fc.get("line", 1), "snippet": fc.get("code_snippet", "")}
+                )
+                break
+
+
+def _trace_filter_config(item: dict, rel_file: str, diff_text: str) -> None:
+    """Shared filter/interceptor: list the URLs mentioned in the diff"""
+    url_hits = sorted(set(re.findall(r'([a-zA-Z0-9_\.-]+\.(?:do|action|json|jsp|html|api))', diff_text, re.I)))
+    item["impacted_views"].append(
+        {
+            "endpoint": "/* (Global Filter / Interceptor)",
+            "file": rel_file,
+            "line": 1,
+            "snippet": t("Shared filter/interceptor changed (related URLs found: {count}: {urls})",
+                         count=len(url_hits), urls=", ".join(url_hits[:5])),
+        }
+    )
+
+
+def _trace_impact_paths(diff_changes: List[dict], diff_text: str, repo_root: Path, commit_hash: Optional[str],
+                        sql_map: dict, ep_map: dict, joern_callers: dict) -> List[dict]:
+    """Starting points > impact paths (queue grows while SQL ids resolve to DAO methods)"""
+    targets = _collect_targets(diff_changes)
+    visited_methods: set = set()
+
+    def enqueue_method(method: str, rel_file: str) -> None:
+        if method not in visited_methods:
+            visited_methods.add(method)
+            targets.append(("method", method, rel_file))
+
     impact_paths: List[dict] = []
-
     for t_type, t_val, t_file in targets:
         item: Dict[str, Any] = {
             "origin_type": t_type,
@@ -84,94 +178,40 @@ def analyze_changes(
             "impacted_views": [],
             "parent_guards": [],
         }
-
         if t_type == "sql":
-            sql_data = sql_map.get(t_val)
-            if not sql_data:
-                for k, v in sql_map.items():
-                    if k.endswith(f".{t_val}") or v.get("id") == t_val:
-                        sql_data = v
-                        break
-            if sql_data:
-                item["sql_info"] = {
-                    "query_key": sql_data.get("query_key"),
-                    "query_type": sql_data.get("query_type"),
-                    "tables": sql_data.get("tables", []),
-                    "xml_file": sql_data.get("xml_file"),
-                }
-                for caller in sql_data.get("dao_callers", []):
-                    m_name = caller.get("method")
-                    if m_name and m_name not in visited_methods:
-                        visited_methods.add(m_name)
-                        targets.append(("method", m_name, caller.get("java_file", "")))
-            else:
-                for jf_rel, content in _git_grep_working_and_tracked(repo_root, re.escape(t_val), ["*.java"], commit_hash):
-                    flines = read_repo_lines(repo_root, jf_rel, commit_hash)
-                    for idx, ln in enumerate(flines, 1):
-                        if t_val in ln:
-                            dao_m = find_enclosing_method(flines, idx, jf_rel)
-                            if dao_m and dao_m not in visited_methods:
-                                visited_methods.add(dao_m)
-                                targets.append(("method", dao_m, jf_rel))
-                            break
-
+            _trace_sql(item, t_val, sql_map, repo_root, commit_hash, enqueue_method)
         elif t_type == "method":
-            j_callers = list(joern_callers.get(t_val, []))
-            item["joern_caller_count"] = len(j_callers)
-            d_callers = find_dynamic_callers(t_val, t_file, repo_root, commit_hash=commit_hash, max_hops=2)
-            merged_callers = list(j_callers)
-            for dc in d_callers:
-                if dc not in merged_callers:
-                    merged_callers.append(dc)
-            item["backend_callers"] = merged_callers
-
-            for c in merged_callers:
-                if "Controller" in c:
-                    if c not in item["impacted_controllers"]:
-                        item["impacted_controllers"].append(c)
-                    for link in find_controller_endpoints(c, ep_map):
-                        for fc in link.get("frontend_callers", []):
-                            v_entry = {
-                                "endpoint": link["endpoint"],
-                                "file": fc["file"],
-                                "line": fc["line"],
-                                "snippet": fc.get("code_snippet", ""),
-                            }
-                            if v_entry not in item["impacted_views"]:
-                                item["impacted_views"].append(v_entry)
-                elif any(kw in c for kw in ("Thread", "Daemon", "Scheduler", "Schedule", "Main", "Runner", "Job")):
-                    if c not in item["impacted_controllers"]:
-                        item["impacted_controllers"].append(c)
-
+            _trace_method(item, t_val, t_file, joern_callers, ep_map, repo_root, commit_hash)
         elif t_type == "frontend":
-            item["origin_type"] = "FRONTEND_UI"
-            norm_tf = t_file.replace("\\", "/")
-            item["parent_guards"] = find_parent_jsp_guard_conditions(repo_root, norm_tf, commit_hash)
-            for ep, data in ep_map.items():
-                for fc in data.get("frontend_callers", []):
-                    if norm_tf in fc.get("file", "") or fc.get("file", "") in norm_tf:
-                        for ctrl in data.get("controllers", []):
-                            cs = f"{ctrl.get('class_name')}::{ctrl.get('method')}"
-                            if cs not in item["impacted_controllers"]:
-                                item["impacted_controllers"].append(cs)
-                        item["impacted_views"].append(
-                            {"endpoint": ep, "file": t_file, "line": fc.get("line", 1), "snippet": fc.get("code_snippet", "")}
-                        )
-                        break
-
+            _trace_frontend(item, t_file, ep_map, repo_root, commit_hash)
         elif t_type == "filter_config":
-            url_hits = sorted(set(re.findall(r'([a-zA-Z0-9_\.-]+\.(?:do|action|json|jsp|html|api))', diff_text, re.I)))
-            item["impacted_views"].append(
-                {
-                    "endpoint": "/* (Global Filter / Interceptor)",
-                    "file": t_file,
-                    "line": 1,
-                    "snippet": t("Shared filter/interceptor changed (related URLs found: {count}: {urls})",
-                                 count=len(url_hits), urls=", ".join(url_hits[:5])),
-                }
-            )
-
+            _trace_filter_config(item, t_file, diff_text)
         impact_paths.append(item)
+    return impact_paths
+
+
+def analyze_changes(
+    repo_root: Path,
+    cache_dir: Path,
+    diff_text: str,
+    target_label: str,
+    commit_hash: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Load indexes > static checks > impact paths > report data"""
+    sql_map, ep_map = load_json_cache(cache_dir)
+    joern_callers = load_joern_callers(cache_dir)
+
+    # static checks on the diff
+    changed_files = sorted(set(re.findall(r"(?m)^diff --git a/\S+ b/(\S+)", diff_text or "")))
+    runtime_warnings, security_warnings = lint_runtime_and_security(diff_text, repo_root, commit_hash)
+    call_inconsistencies = check_companion_call_inconsistencies(diff_text, repo_root, commit_hash)
+    dto_readers: List[dict] = []
+    unread_dto_getters = check_unused_dto_getters(diff_text, repo_root, commit_hash, dto_readers)
+    diff_changes = parse_diff_changes(repo_root, diff_text, commit_hash)
+    sibling_audit = run_sibling_and_constant_audit(repo_root, diff_text, changed_files, commit_hash)
+    outlines = build_changed_outlines(repo_root, changed_files, commit_hash)
+
+    impact_paths = _trace_impact_paths(diff_changes, diff_text, repo_root, commit_hash, sql_map, ep_map, joern_callers)
 
     return {
         "target": target_label,

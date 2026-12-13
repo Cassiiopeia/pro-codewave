@@ -21,27 +21,80 @@ def _is_query_builder(receiver: str, name: str) -> bool:
     return name == "createCriteria" or receiver.lower().endswith(("example", "criteria"))
 
 
-def check_companion_call_inconsistencies(diff_text: str, repo_root: Path, commit_hash: Optional[str]) -> List[dict]:
-    inconsistencies: List[dict] = []
-    companion_rules = []
+_METHOD_CALL_RE = re.compile(r"\b([a-zA-Z0-9_]+\s*\.\s*[a-zA-Z0-9_]+)\s*\(")
+_IGNORED_RECEIVERS = {
+    "logger", "log", "system", "e", "ex", "err", "throwable", "commonutil", "string",
+    "integer", "long", "boolean", "math", "arrays", "collections", "objects", "sb",
+    "stringbuffer", "stringbuilder", "pstmt", "stmt", "rs", "conn", "dbconn", "this",
+    "super", "driver", "loadeddriver", "drivermanager", "props", "p", "properties",
+    "json", "jsonobj", "jsonobject", "jsonarray", "arguments", "argumentsjson", "thread",
+}
+_IGNORED_CORE_METHODS = {
+    "setretrycount", "setretry", "setretryinterval", "setconnectfailmessage",
+    "setconnectfaildetailmessage", "setprocessresult", "setupdatedcolumn",
+    "seterrormsg", "setresult", "setvalue", "setproperty", "setstring", "setint",
+    "setlong", "setboolean", "setautocommit", "setname", "setdatabasename",
+}
+
+
+def _companion_call_in(code_line: str) -> Optional[str]:
+    """Added line > `receiver.method` when it looks like a follow-up call (log, notify, sync), else None"""
+    found = _METHOD_CALL_RE.search(code_line)
+    if not found:
+        return None
+    expr = re.sub(r"\s+", "", found.group(1))
+    receiver, name = expr.split(".", 1)
+    is_companion = (
+        not _is_query_builder(receiver, name)
+        and receiver.lower() not in _IGNORED_RECEIVERS
+        and not name.startswith(("set", "get", "is", "to", "valueOf", "format", "replace", "contains", "equals", "append", "add", "put"))
+        and (
+            _camel_words(receiver) & {"dao", "service", "manager", "log", "audit", "history"}
+            or _camel_words(name) & {"log", "audit", "history", "notify", "send", "insert", "update", "delete", "save", "sync", "publish"}
+        )
+    )
+    return expr if is_companion else None
+
+
+def _is_core_call(code: str, receiver: str, name: str) -> bool:
+    """Data changing call: update/insert/... or a setter whose result is used"""
+    if name.startswith("set") and re.search(
+        r"(?:\bif\s*\(|=|\breturn)\s*!?\s*" + re.escape(receiver) + r"\s*\.\s*" + re.escape(name) + r"\s*\(", code
+    ):
+        return True
+    return any(name.startswith(p) for p in ("update", "insert", "delete", "create", "exec", "change"))
+
+
+def _core_calls_above(flines: List[str], target_idx: int, companion_name: str) -> List[Tuple[str, str]]:
+    """(method, `receiver.method`) of core calls within 19 lines above, up to a catch"""
+    calls = []
+    for offset in range(1, 20):
+        p_idx = target_idx - offset
+        if not 0 <= p_idx < len(flines):
+            continue
+        p_code = flines[p_idx].strip()
+        if re.search(r"\bcatch\s*\(", p_code):
+            break
+        for found in _METHOD_CALL_RE.finditer(p_code):
+            expr = re.sub(r"\s+", "", found.group(1))
+            receiver, name = expr.split(".", 1)
+            if (
+                _is_core_call(p_code, receiver, name)
+                and name.lower() not in _IGNORED_CORE_METHODS
+                and receiver.lower() not in _IGNORED_RECEIVERS
+                and name != companion_name
+                and not _is_query_builder(receiver, name)
+            ):
+                calls.append((name, expr))
+    return calls
+
+
+def _find_companion_rules(diff_text: str, repo_root: Path, commit_hash: Optional[str]) -> Tuple[list, Dict[str, List[str]]]:
+    """Added Java lines > (file, core method, companion call, core call) pairs and the files read"""
+    rules: list = []
+    file_cache: Dict[str, List[str]] = {}
     current_file = None
     current_line_no = 1
-    method_call_re = re.compile(r"\b([a-zA-Z0-9_]+\s*\.\s*[a-zA-Z0-9_]+)\s*\(")
-    ignored_b_receivers = {
-        "logger", "log", "system", "e", "ex", "err", "throwable", "commonutil", "string",
-        "integer", "long", "boolean", "math", "arrays", "collections", "objects", "sb",
-        "stringbuffer", "stringbuilder", "pstmt", "stmt", "rs", "conn", "dbconn", "this",
-        "super", "driver", "loadeddriver", "drivermanager", "props", "p", "properties",
-        "json", "jsonobj", "jsonobject", "jsonarray", "arguments", "argumentsjson", "thread",
-    }
-    ignored_a_methods = {
-        "setretrycount", "setretry", "setretryinterval", "setconnectfailmessage",
-        "setconnectfaildetailmessage", "setprocessresult", "setupdatedcolumn",
-        "seterrormsg", "setresult", "setvalue", "setproperty", "setstring", "setint",
-        "setlong", "setboolean", "setautocommit", "setname", "setdatabasename",
-    }
-    file_cache: Dict[str, List[str]] = {}
-
     for line in diff_text.splitlines():
         if line.startswith("diff --git"):
             current_file = line.split()[-1].lstrip("b/")
@@ -53,99 +106,85 @@ def check_companion_call_inconsistencies(diff_text: str, repo_root: Path, commit
         elif line.startswith("+") and not line.startswith("+++"):
             code_line = line[1:].strip()
             if code_line and not code_line.startswith(("//", "*")) and current_file and current_file.endswith(".java"):
-                m_b = method_call_re.search(code_line)
-                if m_b:
-                    b_expr = re.sub(r"\s+", "", m_b.group(1))
-                    b_recv, b_name = b_expr.split(".", 1)
-                    is_valid_b = (
-                        not _is_query_builder(b_recv, b_name)
-                        and b_recv.lower() not in ignored_b_receivers
-                        and not b_name.startswith(("set", "get", "is", "to", "valueOf", "format", "replace", "contains", "equals", "append", "add", "put"))
-                        and (
-                            _camel_words(b_recv) & {"dao", "service", "manager", "log", "audit", "history"}
-                            or _camel_words(b_name) & {"log", "audit", "history", "notify", "send", "insert", "update", "delete", "save", "sync", "publish"}
-                        )
-                    )
-                    if is_valid_b:
-                        if current_file not in file_cache:
-                            file_cache[current_file] = read_repo_lines(repo_root, current_file, commit_hash)
-                        flines = file_cache[current_file]
-                        target_idx = current_line_no - 1
-                        for offset in range(1, 20):
-                            p_idx = target_idx - offset
-                            if 0 <= p_idx < len(flines):
-                                p_code = flines[p_idx].strip()
-                                if re.search(r"\bcatch\s*\(", p_code):
-                                    break
-                                for m_a in method_call_re.finditer(p_code):
-                                    a_expr = re.sub(r"\s+", "", m_a.group(1))
-                                    a_recv, a_name = a_expr.split(".", 1)
-                                    is_core_setter = a_name.startswith("set") and re.search(
-                                        r"(?:\bif\s*\(|=|\breturn)\s*!?\s*" + re.escape(a_recv) + r"\s*\.\s*" + re.escape(a_name) + r"\s*\(",
-                                        p_code,
-                                    )
-                                    if (
-                                        (is_core_setter or any(a_name.startswith(p) for p in ("update", "insert", "delete", "create", "exec", "change")))
-                                        and a_name.lower() not in ignored_a_methods
-                                        and a_recv.lower() not in ignored_b_receivers
-                                        and a_name != b_name
-                                        and not _is_query_builder(a_recv, a_name)
-                                    ):
-                                        companion_rules.append((current_file, a_name, b_expr, a_expr))
+                companion = _companion_call_in(code_line)
+                if companion:
+                    if current_file not in file_cache:
+                        file_cache[current_file] = read_repo_lines(repo_root, current_file, commit_hash)
+                    for core_name, core_call in _core_calls_above(
+                            file_cache[current_file], current_line_no - 1, companion.split(".", 1)[1]):
+                        rules.append((current_file, core_name, companion, core_call))
             current_line_no += 1
         elif not line.startswith("-"):
             current_line_no += 1
+    return rules, file_cache
 
-    for rel_file, core_m, comp_call, full_core in set(companion_rules):
-        flines = file_cache.get(rel_file, [])
-        if not flines:
+
+def _has_call_after(flines: List[str], idx: int, name: str) -> bool:
+    """Whether `name` follows within 17 lines of the same block"""
+    brace_depth = 0
+    for offset in range(1, 18):
+        if idx + offset < len(flines):
+            next_line = flines[idx + offset]
+            if name in next_line:
+                return True
+            brace_depth += next_line.count("{") - next_line.count("}")
+            if brace_depth < 0 and "else" not in next_line and "catch" not in next_line:
+                break
+    return False
+
+
+def _enclosing_branch(flines: List[str], idx: int) -> str:
+    for offset in range(1, 35):
+        if idx - offset >= 0:
+            prev_line = flines[idx - offset].strip()
+            if any(kw in prev_line for kw in ("else if", "if", "case ", "switch")):
+                return prev_line
+    return t("another branch in the same file")
+
+
+def _places_missing_companion(flines: List[str], rel_file: str, core_method: str, companion: str,
+                              core_call: str) -> List[dict]:
+    """Core call sites without the companion; empty unless the pair is the majority"""
+    companion_name = companion.split(".")[-1]
+    declarations = ("boolean ", "void ", "public ", "protected ", "private ", "class ", "interface ")
+    matched_count = 0
+    missing = []
+    for idx, ln in enumerate(flines):
+        if f"{core_method}(" not in ln or any(kw in ln for kw in declarations):
             continue
-        comp_short = comp_call.split(".")[-1]
-        matched_count = 0
-        candidates = []
-        for idx, ln in enumerate(flines):
-            if f"{core_m}(" in ln and not any(kw in ln for kw in ("boolean ", "void ", "public ", "protected ", "private ", "class ", "interface ")):
-                has_comp = False
-                brace_depth = 0
-                for offset in range(1, 18):
-                    if idx + offset < len(flines):
-                        next_l = flines[idx + offset]
-                        if comp_short in next_l:
-                            has_comp = True
-                            break
-                        brace_depth += next_l.count("{") - next_l.count("}")
-                        if brace_depth < 0 and "else" not in next_l and "catch" not in next_l:
-                            break
-                if has_comp:
-                    matched_count += 1
-                else:
-                    branch = t("another branch in the same file")
-                    for b_off in range(1, 35):
-                        if idx - b_off >= 0:
-                            prev_l = flines[idx - b_off].strip()
-                            if any(kw in prev_l for kw in ("else if", "if", "case ", "switch")):
-                                branch = prev_l
-                                break
-                    candidates.append(
-                        {
-                            "file": rel_file,
-                            "line": idx + 1,
-                            "core_call": full_core,
-                            "missing_call": comp_call,
-                            "branch": branch,
-                            "snippet": ln.strip(),
-                        }
-                    )
-        # not a convention when fewer places have the pair than lack it
-        if matched_count >= 1 and matched_count >= len(candidates):
-            inconsistencies.extend(candidates)
+        if _has_call_after(flines, idx, companion_name):
+            matched_count += 1
+        else:
+            missing.append(
+                {
+                    "file": rel_file,
+                    "line": idx + 1,
+                    "core_call": core_call,
+                    "missing_call": companion,
+                    "branch": _enclosing_branch(flines, idx),
+                    "snippet": ln.strip(),
+                }
+            )
+    # not a convention when fewer places have the pair than lack it
+    return missing if matched_count >= 1 and matched_count >= len(missing) else []
 
+
+def check_companion_call_inconsistencies(diff_text: str, repo_root: Path, commit_hash: Optional[str]) -> List[dict]:
+    """Core + companion pairs added by the diff > other places doing only the core call"""
+    rules, file_cache = _find_companion_rules(diff_text, repo_root, commit_hash)
+    inconsistencies: List[dict] = []
+    for rel_file, core_method, companion, core_call in set(rules):
+        flines = file_cache.get(rel_file, [])
+        if flines:
+            inconsistencies.extend(_places_missing_companion(flines, rel_file, core_method, companion, core_call))
+
+    # one report per (file, line, missing call)
     seen = set()
     unique = []
     for inc in inconsistencies:
-        k = f"{inc['file']}:{inc['line']}:{inc['missing_call']}"
-        if k not in seen:
-            seen.add(k)
+        key = f"{inc['file']}:{inc['line']}:{inc['missing_call']}"
+        if key not in seen:
+            seen.add(key)
             unique.append(inc)
     return unique
 

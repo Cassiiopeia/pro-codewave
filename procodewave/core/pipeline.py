@@ -4,11 +4,12 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from procodewave import __version__
 from procodewave.i18n import t
-from procodewave.core.diffutil import DiffFile, filter_diff, make_excluder, parse_diff
+from procodewave.core.diffutil import DiffFile, make_excluder, parse_diff
+from procodewave.core.analyzer_runner import run_analyzers
 from procodewave.core.finding import SEVERITY_ORDER, Finding, severity_rank, lower_test_findings
 from procodewave.core.report_view import build_report_md, render_terminal
 from procodewave.core.profile import Profile, resolve_profile
@@ -132,27 +133,46 @@ def dedup(findings: List[Finding]) -> List[Finding]:
 
 # ---------------------------------------------------------------- run
 
+def _collect_diff(repo_root: Path, base: Optional[str], head: str, staged: bool, working: bool,
+                  data: Dict[str, Any]) -> Tuple[str, str, Optional[str], Optional[str]]:
+    """Review target > (diff, label, base, commit)"""
+    from procodewave.git_ops import get_diff_text, get_range_diff_text
+
+    if staged:
+        return get_diff_text(repo_root, 'staged'), 'staged', base, None
+    if working:
+        return get_diff_text(repo_root, 'pre-commit'), 'working tree', base, None
+    base = base or (str(data['base']) if data.get('base') else '') or default_base(repo_root, head)
+    return get_range_diff_text(repo_root, base, head), f'{base}...{head}', base, head
+
+
+def _group_by_profile(profile: Profile, changed: List[str]) -> List[Tuple[Profile, List[str]]]:
+    """Longest matching `paths:` prefix wins, the rest belongs to the root profile"""
+    groups: List[Tuple[Profile, List[str]]] = []
+    assigned: set = set()
+    for prefix, sub in profile.paths:
+        mine = [f for f in changed if f not in assigned and (f == prefix or f.startswith(prefix + '/'))]
+        if mine:
+            groups.append((sub, mine))
+            assigned.update(mine)
+    rest = [f for f in changed if f not in assigned]
+    if rest or not groups:
+        groups.append((profile, rest))
+    return groups
+
+
 def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, staged: bool = False,
                working: bool = False, profile_path: Optional[str] = None, use_llm: bool = False,
                llm_opts: Optional[dict] = None, meta: Optional[dict] = None, link_base: str = '',
                trust_repo_config: bool = False) -> ReviewResult:
     """Review a git range (base...head), the staged changes, or the working tree (uncommitted vs HEAD)."""
-    from procodewave.analyzers import get_analyzer
-    from procodewave.analyzers.base import AnalyzerContext, AnalyzerSkipped
-    from procodewave.git_ops import get_diff_text, get_range_diff_text, get_repo_cache_dir
+    from procodewave.git_ops import get_repo_cache_dir
 
+    # settings, diff, changed files
     repo_root = Path(repo_root)
     data, sources, notes = load_effective_settings(repo_root, profile_path, trust_repo_config)
     source = sources[-1] if sources else ''
-
-    commit_hash: Optional[str] = None
-    if staged:
-        diff, label = get_diff_text(repo_root, 'staged'), 'staged'
-    elif working:
-        diff, label = get_diff_text(repo_root, 'pre-commit'), 'working tree'
-    else:
-        base = base or (str(data['base']) if data.get('base') else '') or default_base(repo_root, head)
-        diff, label, commit_hash = get_range_diff_text(repo_root, base, head), f'{base}...{head}', head
+    diff, label, base, commit_hash = _collect_diff(repo_root, base, head, staged, working, data)
 
     all_files = parse_diff(diff)
     excluded = make_excluder(data.get('exclude') or ([data['exclude']] if isinstance(data.get('exclude'), str) else []))
@@ -168,57 +188,14 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
     except Exception:  # noqa: BLE001 - cache location is optional
         cache_dir = None
 
-    # partition files: longest matching `paths:` prefix wins, rest belongs to the root profile
-    groups: List[Tuple[Profile, List[str]]] = []
-    assigned: set = set()
-    for prefix, sub in profile.paths:
-        mine = [f for f in changed if f not in assigned and (f == prefix or f.startswith(prefix + '/'))]
-        if mine:
-            groups.append((sub, mine))
-            assigned.update(mine)
-    rest = [f for f in changed if f not in assigned]
-    if rest or not groups:
-        groups.append((profile, rest))
-
-    findings: List[Finding] = []
+    # static analyzers
     extras: Dict[str, str] = {}
-    used_names: List[str] = []
-    failed: List[str] = []
-    for prof, files in groups:
-        if not files:
-            continue
-        if prof.name not in used_names:
-            used_names.append(prof.name)
-        gdiff = diff if len(groups) == 1 else filter_diff(all_files, set(files))
-        for name, opts in prof.analyzers:
-            try:
-                an = get_analyzer(name)
-            except Exception as e:  # noqa: BLE001 - broken plugin must not kill the review
-                failed.append(name)
-                notes.append(t('Analyzer `{name}` failed to load: {error}', name=name,
-                               error=f'{type(e).__name__}: {e}'))
-                continue
-            if an is None:
-                notes.append(t('Unknown analyzer `{name}`; skipped', name=name))
-                continue
-            try:
-                if not an.applies(prof, files):
-                    continue
-                ctx = AnalyzerContext(repo_root=repo_root, base=None if (staged or working) else base,
-                                      head=None if (staged or working) else head, diff_text=gdiff,
-                                      changed_files=files, options=dict(opts), cache_dir=cache_dir,
-                                      is_trusted=trust_repo_config,
-                                      commit_hash=commit_hash, target_label=label, extras=extras)
-                for f in an.run(ctx) or []:
-                    if not f.analyzer:
-                        f.analyzer = name
-                    findings.append(f)
-            except AnalyzerSkipped as e:
-                notes.append(str(e))
-            except Exception as e:  # noqa: BLE001 - one analyzer failing must not hide the others
-                failed.append(name)
-                notes.append(t('Analyzer `{name}` failed: {error}', name=name, error=f'{type(e).__name__}: {e}'))
-    findings = lower_test_findings(dedup(findings))
+    is_range = not (staged or working)
+    context = dict(repo_root=repo_root, base=base if is_range else None, head=head if is_range else None,
+                   cache_dir=cache_dir, is_trusted=trust_repo_config, commit_hash=commit_hash,
+                   target_label=label, extras=extras)
+    found, used_names, failed = run_analyzers(_group_by_profile(profile, changed), diff, all_files, context, notes)
+    findings = lower_test_findings(dedup(found))
     profile_name = '+'.join(used_names) if used_names else profile.name
 
     def render() -> str:
@@ -229,28 +206,34 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
     llm: Optional[dict] = None
     if use_llm:
         opts = {**profile.llm, **(llm_opts or {})}
-        provider = str(opts.get('provider') or 'anthropic')
-        engine = str(opts.get('engine') or 'api')
-        # CLI engines use the logged-in tool, so no API key is needed
-        key = _llm_key(provider, opts) if engine == 'api' and provider != 'none' else ''
-        if engine == 'api' and not key:
-            notes.append(t('LLM review skipped: provider is none or there is no API key (static results only)'))
-            report_md = render()
-        else:
-            from procodewave.llm_review import review_commit
-            m = dict(_default_meta(repo_root, head or 'HEAD', changed))
-            m.update(meta or {})
-            m.setdefault('changed_files', changed)
-            static_md = render()
-            llm = review_commit(diff, static_md, m, provider=provider, model=str(opts.get('model') or ''),
-                                api_key=key, base_url=str(opts.get('base_url') or ''),
-                                max_diff_chars=int(opts.get('max_diff_chars') or 120000),
-                                engine=engine, repo_root=str(repo_root))
-            if llm.get('llm_used'):
-                report_md = str(llm.get('markdown') or report_md)
-            else:
-                notes.append(t('LLM call failed; static results only'))
-                report_md = render()
+        llm, report_md = _add_llm_review(repo_root, head, diff, changed, meta, opts, notes, render)
 
     return ReviewResult(findings=findings, notes=notes, profile_name=profile_name, changed_files=changed,
                         report_md=report_md, llm=llm, fail_on=profile.fail_on, label=label, failed_analyzers=failed)
+
+
+def _add_llm_review(repo_root: Path, head: str, diff: str, changed: List[str], meta: Optional[dict],
+                    opts: Dict[str, Any], notes: List[str],
+                    render: Callable[[], str]) -> Tuple[Optional[dict], str]:
+    """Static report > LLM review; falls back to the static report with a note"""
+    provider = str(opts.get('provider') or 'anthropic')
+    engine = str(opts.get('engine') or 'api')
+    # CLI engines use the logged-in tool, so no API key is needed
+    key = _llm_key(provider, opts) if engine == 'api' and provider != 'none' else ''
+    if engine == 'api' and not key:
+        notes.append(t('LLM review skipped: provider is none or there is no API key (static results only)'))
+        return None, render()
+
+    from procodewave.llm_review import review_commit
+    m = dict(_default_meta(repo_root, head or 'HEAD', changed))
+    m.update(meta or {})
+    m.setdefault('changed_files', changed)
+    static_md = render()
+    llm = review_commit(diff, static_md, m, provider=provider, model=str(opts.get('model') or ''),
+                        api_key=key, base_url=str(opts.get('base_url') or ''),
+                        max_diff_chars=int(opts.get('max_diff_chars') or 120000),
+                        engine=engine, repo_root=str(repo_root))
+    if llm.get('llm_used'):
+        return llm, str(llm.get('markdown') or static_md)
+    notes.append(t('LLM call failed; static results only'))
+    return llm, render()

@@ -5,7 +5,7 @@ import os
 import re
 import sys
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from procodewave import i18n
 from procodewave.i18n import t
 from procodewave.core.settings import resolve_language
@@ -118,14 +118,19 @@ def main(argv: Optional[List[str]] = None, api=None, check: Callable = run_check
         return _report(a, api, check, root)
 
 
-def _report(a, api, check: Callable, root: str) -> int:
-    event = os.environ.get("GITHUB_EVENT_NAME", "")
-    repo = os.environ.get("GITHUB_REPOSITORY", "")
-    payload: Dict[str, Any] = {}
+def _event_payload() -> Dict[str, Any]:
     ep = os.environ.get("GITHUB_EVENT_PATH")
     if ep and os.path.isfile(ep):
         with open(ep, encoding="utf-8") as f:
-            payload = json.load(f)
+            return json.load(f)
+    return {}
+
+
+def _report(a, api, check: Callable, root: str) -> int:
+    """Event > review issue, PR comment, or legacy check report"""
+    event = os.environ.get("GITHUB_EVENT_NAME", "")
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    payload = _event_payload()
 
     mode = a.mode
     if mode == "auto":
@@ -143,7 +148,21 @@ def _report(a, api, check: Callable, root: str) -> int:
         return 0
     if core and mode == "comment":
         return _run_core_pr(a, api, payload, repo, root, token, base, head)
+    return _post_check_report(a, api, check, mode, payload, repo, root, token, base, head)
 
+
+def _llm_comment(a, payload, repo, root, base: str, head: str, md: str, count: int) -> Tuple[str, str, int]:
+    """Check report > LLM review: (markdown, heading, defect total)"""
+    meta = {"repo": repo, "branch": os.environ.get("GITHUB_HEAD_REF", ""), "sha": head,
+            "subject": (payload.get("pull_request") or {}).get("title", ""), "author": "",
+            "changed_files": [x for x in _git(root, "diff", "--name-only", f"{base}..{head}").splitlines() if x]}
+    rv = run_review(root, base, head, md, meta, a.llm_provider, a.llm_model, a.llm_base_url, count)
+    total = int(rv.get("defect_count", 0)) + int(rv.get("security_count", 0))
+    return rv.get("markdown") or md, t("## ProCodeWave review (defects: {count})", count=total), total
+
+
+def _post_check_report(a, api, check: Callable, mode: str, payload, repo, root, token, base: str, head: str) -> int:
+    """Legacy check: step summary > PR comment or issue"""
     report = check(root, base, head)
     count = int(report.get("finding_count", 0))
     from procodewave.analyzers.java_web.report import format_markdown_report
@@ -155,13 +174,7 @@ def _report(a, api, check: Callable, root: str) -> int:
     heading = t("## ProCodeWave review (findings: {count})", count=count)
     total = count
     if mode == "comment" and _llm_key(a.llm_provider):
-        meta = {"repo": repo, "branch": os.environ.get("GITHUB_HEAD_REF", ""), "sha": head,
-                "subject": (payload.get("pull_request") or {}).get("title", ""), "author": "",
-                "changed_files": [x for x in _git(root, "diff", "--name-only", f"{base}..{head}").splitlines() if x]}
-        rv = run_review(root, base, head, md, meta, a.llm_provider, a.llm_model, a.llm_base_url, count)
-        md = rv.get("markdown") or md
-        total = int(rv.get("defect_count", 0)) + int(rv.get("security_count", 0))
-        heading = t("## ProCodeWave review (defects: {count})", count=total)
+        md, heading, total = _llm_comment(a, payload, repo, root, base, head, md, count)
 
     if mode == "comment":
         number = (payload.get("pull_request") or payload.get("issue") or {}).get("number")
@@ -173,28 +186,29 @@ def _report(a, api, check: Callable, root: str) -> int:
         if a.dry_run:
             print(t("[dry-run] PR #{number} comment:\n{body}", number=number, body=body))
             return 0
-        target = lambda ap_: post_comment(ap_, repo, int(number), body)
-        out_key = "comment_url"
-    else:
-        if count == 0 and a.issue_when == "findings":
-            print(t("[procodewave] No findings: no issue created"))
-            return 0
-        title = t("[ProCodeWave] Code review: {repo} {range}", repo=repo, range=f"{base[:7]}..{head[:7]}")
-        heading = t("## ProCodeWave review (findings: {count})", count=count)
-        body = truncate_body(f"{heading}\n\n{md}{footer}", a.max_body_chars)
-        if a.dry_run:
-            print(f"[dry-run] Issue '{title}':\n{body}")
-            return 0
-        target = lambda ap_: post_issue(ap_, repo, title, body, a.label)
-        out_key = "issue_url"
+        return _publish(api, repo, token, lambda client: post_comment(client, repo, int(number), body), "comment_url")
 
+    if count == 0 and a.issue_when == "findings":
+        print(t("[procodewave] No findings: no issue created"))
+        return 0
+    title = t("[ProCodeWave] Code review: {repo} {range}", repo=repo, range=f"{base[:7]}..{head[:7]}")
+    heading = t("## ProCodeWave review (findings: {count})", count=count)
+    body = truncate_body(f"{heading}\n\n{md}{footer}", a.max_body_chars)
+    if a.dry_run:
+        print(f"[dry-run] Issue '{title}':\n{body}")
+        return 0
+    return _publish(api, repo, token, lambda client: post_issue(client, repo, title, body, a.label), "issue_url")
+
+
+def _publish(api, repo, token, post: Callable, output_key: str) -> int:
+    """Post to GitHub; missing token or no write permission is not a failure"""
     if api is None:
         if not token or not repo:
             print(t("[procodewave] No GITHUB_TOKEN/GITHUB_REPOSITORY: not posted (step summary only)"))
             return 0
         api = make_api(token, os.environ.get("GITHUB_API_URL", "https://api.github.com"))
     try:
-        url = target(api)
+        url = post(api)
     except RuntimeError as e:
         if getattr(e, "code", None) == 403:
             print(t("::notice::ProCodeWave: no write permission (fork PR etc.). Using the step summary instead. {error}",
@@ -203,7 +217,7 @@ def _report(a, api, check: Callable, root: str) -> int:
         print(t("[procodewave] Error: {error}", error=e), file=sys.stderr)
         return 2
     print(t("[procodewave] Posted: {url}", url=url))
-    _append_file("GITHUB_OUTPUT", f"{out_key}={url}")
+    _append_file("GITHUB_OUTPUT", f"{output_key}={url}")
     return 0
 
 
