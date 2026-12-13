@@ -1,20 +1,20 @@
-name: 규칙·언어 제안 / Rule or language request
-description: 새 검사 규칙이나 언어 지원 제안
+name: Rule or language request
+description: Suggest a new check or support for a language
 labels: [enhancement]
 body:
   - type: input
     id: language
     attributes:
-      label: 언어·프레임워크 / Language
+      label: Language or framework
     validations: {required: true}
   - type: textarea
     id: bad
     attributes:
-      label: 잡아야 할 코드 / Code that should be reported
+      label: Code that should be reported
       render: text
     validations: {required: true}
   - type: textarea
     id: good
     attributes:
-      label: 잡지 말아야 할 코드 / Code that must not be reported
+      label: Code that must not be reported
       render: text

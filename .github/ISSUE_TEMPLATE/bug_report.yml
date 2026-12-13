@@ -1,0 +1,22 @@
+name: Bug report
+description: The tool crashed, failed to install or did something unexpected
+labels: [bug]
+body:
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: Include the command you ran and what you expected instead
+    validations: {required: true}
+  - type: textarea
+    id: output
+    attributes:
+      label: Output
+      description: Remove secrets and company information before pasting
+      render: text
+  - type: input
+    id: environment
+    attributes:
+      label: Version, OS and install method
+      placeholder: 1.4.1, Windows 11, npx
+    validations: {required: true}
