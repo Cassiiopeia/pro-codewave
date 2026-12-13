@@ -124,9 +124,9 @@ Comments in the YAML file are kept. Without `pyyaml` a new file is written as `.
 
 ### Untrusted repositories
 
-The repository being reviewed cannot choose what runs or where your code goes. These keys in its `.pro-codewave.yml` are **ignored with a warning**: analyzer `cmd`, `llm.engine`, `llm.provider` (except `none`), `llm.base_url`, `llm.api_key_env`, `llm.api_key`. Put them in your user config (`config set … --global`), or pass `--trust-repo-config` (Action input `trust-repo-config`) for a repository you trust. Do not turn it on where fork pull requests are reviewed.
+The repository being reviewed cannot choose what runs or where your code goes. These keys in its `.pro-codewave.yml` are **ignored with a warning**: analyzer `cmd` and other analyzer options outside `exts`, `severity`, `category`, `timeout`, `append_files` and a local `config`; every `llm` key except `model`, `max_diff_chars` and `provider: none`. Put them in your user config (`config set … --global`), or pass `--trust-repo-config` (Action input `trust-repo-config`) for a repository you trust. Do not turn it on where fork pull requests are reviewed.
 
-External tools you have installed (eslint, cargo clippy and so on) may execute code from the project they analyze.
+ESLint and Cargo Clippy execute code from the project they analyze (`eslint.config.js`, `build.rs`), so they are **skipped** unless you pass `--trust-repo-config` or set their `cmd` in your user config. Without the flag, files that link outside the repository are not read and tools from the repository's `node_modules/.bin` are not run.
 
 ### LLM review
 

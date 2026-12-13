@@ -49,15 +49,23 @@ def find_executable(name: str, repo_root: Path, is_trusted: bool = False) -> Opt
     if found:
         return found
     local = os.path.join(str(repo_root), 'node_modules', '.bin')
-    if os.path.isdir(local):
+    # 저장소 안 도구는 신뢰할 때만
+    if is_trusted and os.path.isdir(local):
         return safe_which(name, guard, path=local)
     return None
 
 
-def run_process(args: Sequence[str], cwd: Path, timeout: int = 300) -> subprocess.CompletedProcess:
+def as_path_argument(path: str) -> str:
+    """`-` 로 시작하는 파일 이름이 도구의 옵션으로 해석되지 않게 함."""
+    return './' + path if path.startswith('-') else path
+
+
+def run_process(args: Sequence[str], cwd: Path, timeout: int = 300,
+                env: Optional[Dict[str, str]] = None) -> subprocess.CompletedProcess:
     try:
         return subprocess.run(list(args), cwd=str(cwd), capture_output=True, text=True,
-                              encoding='utf-8', errors='replace', timeout=timeout)
+                              encoding='utf-8', errors='replace', timeout=timeout,
+                              env={**os.environ, **env} if env else None)
     except subprocess.TimeoutExpired:
         raise RuntimeError(f'`{os.path.basename(args[0])}` {timeout}초 초과')
     except OSError as e:
