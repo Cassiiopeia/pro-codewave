@@ -102,6 +102,8 @@ pro-codewave hook install                   # pre-push 훅 (기본 차단 안 �
 4. 초안을 사용자에게 보여 주고 확인을 받는다.
 5. 승인 후에만 `.pro-codewave.yml` 로 저장한다.
 
+키 하나만 바꿀 때는 파일을 편집하지 말고 `pro-codewave config set <키> <값>` 을 씁니다(`config keys` 로 목록, `--global` 은 사용자 설정, `config unset` 으로 되돌림).
+
 주의:
 - API 키 등 비밀값은 어떤 파일에도 쓰지 않는다. `llm.api_key_env` 에는 환경변수 **이름**만 적는다.
 - 개인 설정(LLM 제공자, 프로젝트별 로컬 경로)은 커밋하지 않는 사용자 계층 `~/.pro-codewave/config.json` 에 둔다. 병합 결과는 `pro-codewave config show` 로 확인한다.

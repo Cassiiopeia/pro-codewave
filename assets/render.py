@@ -171,6 +171,9 @@ def main():
         for count in (4, len(lines)):
             frames.append(shoot(chrome, work, 'frame', terminal_html('\n'.join(lines[:count])), 900, 460))
             durations.append(700 if count < len(lines) else 4000)
+        # 정지 화면으로 보여도 결과가 보이도록 완성 장면을 맨 앞에 둠
+        frames.insert(0, frames[-1])
+        durations.insert(0, 1500)
         frames[0].save(OUT / 'demo.gif', save_all=True, append_images=frames[1:], duration=durations,
                        loop=0, optimize=True)
 
