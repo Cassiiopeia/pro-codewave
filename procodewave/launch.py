@@ -1,7 +1,7 @@
-"""검사 대상 저장소(현재 폴더)의 파일을 import 하지 않고 실행한다.
+"""Run without importing any file of the scanned repository (the current directory).
 
     python <path>/procodewave/launch.py [--module=NAME] args...
-`python -m` 은 현재 폴더를 import 경로 맨 앞에 두므로 검사 대상 저장소의 코드가 실행될 수 있다.
+`python -m` puts the current directory first on the import path, so code of the scanned repository could run.
 """
 import os
 import sys
@@ -10,7 +10,7 @@ import sys
 def main() -> None:
     package_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     current = os.path.normcase(os.getcwd())
-    # 빈 PYTHONPATH 항목 등으로 들어온 현재 폴더 제거
+    # drop the current directory brought in by an empty PYTHONPATH entry and the like
     kept = [p for p in sys.path[1:] if os.path.normcase(os.path.abspath(p or os.curdir)) != current]
     sys.path[:] = [package_root] + kept
     module = 'procodewave'

@@ -1,7 +1,8 @@
-"""분석 실행: 인덱스 로드 > 검사 > 영향 경로"""
+"""Run the analysis: load indexes > checks > impact paths"""
 import json
 import re
 from pathlib import Path
+from procodewave.i18n import t
 from procodewave.joern_indexer import load_joern_callers
 from .lints import lint_runtime_and_security
 from procodewave.git_ops import read_repo_lines
@@ -165,7 +166,8 @@ def analyze_changes(
                     "endpoint": "/* (Global Filter / Interceptor)",
                     "file": t_file,
                     "line": 1,
-                    "snippet": f"공통 필터/인터셉터 변경 (연관 URL {len(url_hits)}개 탐지: {', '.join(url_hits[:5])})",
+                    "snippet": t("Shared filter/interceptor changed (related URLs found: {count}: {urls})",
+                                 count=len(url_hits), urls=", ".join(url_hits[:5])),
                 }
             )
 

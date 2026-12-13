@@ -1,4 +1,4 @@
-"""java-web 분석기: analyze_changes 결과 > Finding"""
+"""java-web analyzer: analyze_changes result > Finding"""
 from __future__ import annotations
 
 import contextlib
@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 from procodewave.core.diffutil import locate_added, parse_diff
 from procodewave.core.finding import Finding
 from procodewave.endpoint_indexer import build_endpoint_mapping
+from procodewave.i18n import t
 from procodewave.sql_indexer import build_sql_mapping
 
 from ..base import Analyzer, AnalyzerContext
@@ -66,7 +67,7 @@ def convert_report(report: Dict[str, Any], diff_files: Sequence[Any], analyzer: 
     for c in report.get('call_inconsistencies') or []:
         out.append(Finding(
             'java-web.call-inconsistency', 'low', 'sideeffect', c.get('file', ''), int(c.get('line') or 0),
-            f"`{c.get('core_call')}` 호출 뒤 `{c.get('missing_call')}` 누락 의심",
+            t('`{missing}` may be missing after the `{call}` call', missing=c.get('missing_call'), call=c.get('core_call')),
             evidence=str(c.get('snippet', ''))[:200], analyzer=analyzer))
 
     for u in report.get('unread_dto_getters') or []:
@@ -77,9 +78,9 @@ def convert_report(report: Dict[str, Any], diff_files: Sequence[Any], analyzer: 
 
 
 def _refresh_index(repo_root: Path, cache_dir: Path) -> None:
-    """SQL·엔드포인트 색인 갱신 (init 생략 시에도 영향 분석 유지, 바뀐 파일만 재파싱)"""
+    """Refresh SQL/endpoint indexes (impact analysis works without init; only changed files are re-parsed)"""
     cache_dir.mkdir(parents=True, exist_ok=True)
-    # stdout 은 리뷰 결과 전용
+    # stdout is reserved for the review result
     with contextlib.redirect_stdout(sys.stderr):
         build_sql_mapping(repo_root, cache_dir / 'sql_mapping.json')
         build_endpoint_mapping(repo_root, cache_dir / 'endpoint_mapping.json')

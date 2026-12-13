@@ -1,4 +1,4 @@
-"""규칙 팩(rules.json) 기반 줄 단위 런타임·보안 검사"""
+"""Line-level runtime and security checks from the rule pack (rules.json)"""
 import json
 import re
 from pathlib import Path
@@ -6,6 +6,7 @@ from typing import List, Optional, Tuple
 
 from procodewave.core.diffutil import parse_diff
 from procodewave.git_ops import read_repo_lines
+from procodewave.i18n import t
 
 RULE_PACK_PATH = Path(__file__).with_name('rules.json')
 _COMMENT_PREFIXES = ('//', '/*', '*', '<%--', '<!--')
@@ -26,7 +27,7 @@ def _applies_to_file(rule: dict, file_path: str) -> bool:
 
 def _has_required_content(rule: dict, file_lines: Optional[List[str]]) -> bool:
     required = rule.get('file_must_contain')
-    # 파일을 읽을 수 없으면 검사 유지 (미탐 방지)
+    # keep the check when the file cannot be read (avoid misses)
     return not required or not file_lines or any(re.search(required, line) for line in file_lines)
 
 
@@ -55,7 +56,7 @@ def lint_runtime_and_security(diff_text: str, repo_root: Optional[Path] = None,
                 matched = _match(rule, line, diff_text)
                 if not matched:
                     continue
-                message = rule['message'].format(*matched.groups())
+                message = t(rule['message']).format(*matched.groups())
                 location = f'{diff_file.path}:{number}'
                 if rule['category'] == 'security':
                     security_warnings.append({'type': rule['type'], 'location': location, 'snippet': line[:140], 'message': message})

@@ -1,4 +1,4 @@
-"""init, check, cache-dir, doctor 명령"""
+"""init, check, cache-dir and doctor commands"""
 import argparse
 import json
 import shutil
@@ -6,6 +6,7 @@ import sys
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
+from procodewave.i18n import t
 from procodewave.endpoint_indexer import build_endpoint_mapping
 from procodewave.git_ops import get_diff_text, get_head_hash, get_range_diff_text, get_repo_cache_dir, resolve_repo_root, run_git
 from procodewave.joern_indexer import build_joern_callgraph, resolve_java_home, resolve_joern_bin
@@ -32,7 +33,8 @@ def _write_meta(cache_dir: Path, repo_root: Path, joern_res: dict, sql_count: in
 def _check_index_staleness(repo_root: Path, cache_dir: Path) -> str:
     meta_file = cache_dir / "meta.json"
     if not meta_file.exists():
-        return "로컬 인덱스가 아직 생성되지 않았습니다. `pro-codewave init` 실행 시 SQL/Endpoint/Joern 정밀 추적이 활성화됩니다."
+        return t("The local index has not been built yet. Run `pro-codewave init` to enable precise "
+                 "SQL/Endpoint/Joern tracing.")
     try:
         meta = json.loads(meta_file.read_text(encoding="utf-8"))
         idx_head = meta.get("head_commit") or ""
@@ -40,7 +42,8 @@ def _check_index_staleness(repo_root: Path, cache_dir: Path) -> str:
         if idx_head and cur_head and idx_head != cur_head:
             cnt = run_git(repo_root, ["rev-list", "--count", f"{idx_head}..{cur_head}"])
             behind = cnt.stdout.strip() if cnt.returncode == 0 else "?"
-            return f"로컬 인덱스가 현재 HEAD보다 {behind}커밋 이전({idx_head[:8]}) 기준입니다. 필요시 `pro-codewave update-index`로 갱신하세요."
+            return t("The local index is {behind} commit(s) behind HEAD (built at {head}). "
+                     "Refresh it with `pro-codewave update-index` if needed.", behind=behind, head=idx_head[:8])
     except Exception:
         pass
     return ""
@@ -51,25 +54,27 @@ def cmd_init(args: argparse.Namespace) -> int:
     cache_dir = get_repo_cache_dir(repo_root, args.index_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
 
-    print(f"[*] 저장소 인덱싱 시작: {repo_root}")
-    print(f"[*] 캐시 경로: {cache_dir}")
+    print(t("[*] Indexing repository: {path}", path=repo_root))
+    print(t("[*] Cache directory: {path}", path=cache_dir))
 
     sql_map = build_sql_mapping(repo_root, cache_dir / "sql_mapping.json")
-    print(f"[+] SQL 매핑 완료: {len(sql_map)}건")
+    print(t("[+] SQL mapping done: {count}", count=len(sql_map)))
 
     ep_map = build_endpoint_mapping(repo_root, cache_dir / "endpoint_mapping.json")
-    print(f"[+] 엔드포인트 매핑 완료: {len(ep_map)}건")
+    print(t("[+] Endpoint mapping done: {count}", count=len(ep_map)))
 
     if args.skip_joern or args.sql_ep_only:
-        joern_res = {"ok": False, "skipped": True, "reason": "사용자 옵션(--skip-joern / --sql-ep-only)으로 생략"}
-        print("[*] Joern CPG 인덱싱 생략됨")
+        joern_res = {"ok": False, "skipped": True, "reason": t("Skipped by option (--skip-joern / --sql-ep-only)")}
+        print(t("[*] Joern CPG indexing skipped"))
     else:
-        print(f"[*] Joern CPG 호출 그래프 추출 중 (JAVA_OPTS={args.java_opts}, 수 분 소요될 수 있음)...")
+        print(t("[*] Extracting the Joern CPG call graph (JAVA_OPTS={opts}, may take several minutes)...",
+                opts=args.java_opts))
         joern_res = build_joern_callgraph(repo_root, cache_dir, java_opts=args.java_opts)
         if joern_res.get("ok"):
-            print(f"[+] Joern 호출 그래프 완료: {joern_res.get('exported_methods', 0)}개 메서드")
+            print(t("[+] Joern call graph done: {count} methods", count=joern_res.get("exported_methods", 0)))
         else:
-            print(f"[!] Joern 인덱싱 경고: {joern_res.get('reason')} (실시간 git grep 폴백으로 동작 가능)")
+            print(t("[!] Joern indexing warning: {reason} (analysis can fall back to live git grep)",
+                    reason=joern_res.get("reason")))
 
     _write_meta(cache_dir, repo_root, joern_res, len(sql_map), len(ep_map))
     return 0
@@ -102,12 +107,12 @@ def cmd_check(args: argparse.Namespace) -> int:
         )
     if not diff_text.strip():
         if args.json:
-            print(json.dumps({"target": mode, "repo": repo_root.name, "changed_files": [], "message": "변경된 내역이 없습니다."}, ensure_ascii=False))
+            print(json.dumps({"target": mode, "repo": repo_root.name, "changed_files": [], "message": t("No changes.")}, ensure_ascii=False))
         else:
-            print(f"[ProCodeWave] `{repo_root.name}` ({mode})에 검사할 변경 사항이 없습니다.")
+            print(t("[ProCodeWave] Nothing to check in `{repo}` ({mode}).", repo=repo_root.name, mode=mode))
         return 0
 
-    label = f"{args.base}...{commit_hash}" if mode == "range" else commit_hash or f"{mode} (로컬 커밋 전 변경분)"
+    label = f"{args.base}...{commit_hash}" if mode == "range" else commit_hash or t("{mode} (local changes before commit)", mode=mode)
     report = analyze_changes(repo_root, cache_dir, diff_text, target_label=label, commit_hash=commit_hash)
     findings = count_findings(report)
     if args.json:
@@ -154,10 +159,13 @@ def cmd_doctor(args: argparse.Namespace) -> int:
             meta_file = cache_dir / "meta.json"
             if meta_file.exists():
                 meta = json.loads(meta_file.read_text(encoding="utf-8"))
-                print(f"- Index    : {meta.get('indexed_at')} · SQL {meta.get('sql_count')}건 · "
-                      f"엔드포인트 {meta.get('endpoint_count')}건 · Joern {'사용' if (meta.get('joern') or {}).get('ok') else '없음'}")
+                joern = t("in use") if (meta.get("joern") or {}).get("ok") else t("none")
+                print("- Index    : " + t("{when} · SQL {sql} · endpoints {endpoints} · Joern {joern}",
+                                          when=meta.get("indexed_at"), sql=meta.get("sql_count"),
+                                          endpoints=meta.get("endpoint_count"), joern=joern))
             else:
-                print("- Index    : init 기록 없음 (review 는 Java 색인을 자동 생성, Joern 호출 그래프만 init 필요)")
+                print("- Index    : " + t("no init record (review builds the Java index itself; "
+                                          "only the Joern call graph needs init)"))
         except Exception as exc:
             print(f"- Repo     : {exc}")
     return 0

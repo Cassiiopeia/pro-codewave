@@ -1,4 +1,4 @@
-"""검사 대상 저장소는 신뢰하지 않는다: 저장소가 정할 수 없는 설정과 실행할 수 없는 파일."""
+"""The scanned repository is not trusted: settings it cannot set and files it cannot have executed."""
 import copy
 import os
 import shutil
@@ -7,12 +7,12 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 TRUST_FLAG = '--trust-repo-config'
-# 코드·diff·API 키가 어디로 가는지 정하는 키
+# keys that decide where code, diffs and API keys are sent
 USER_ONLY_LLM_KEYS = ('api_key', 'api_key_env', 'base_url', 'engine', 'provider')
 
 
 def is_user_only(key: str, value: Any) -> bool:
-    """`llm.base_url` 처럼 저장소 설정에서 받지 않는 값. LLM 을 끄는 provider: none 은 허용."""
+    """Values not accepted from repository config, such as `llm.base_url`. `provider: none` (LLM off) is allowed."""
     name = key.split('.', 1)[1] if key.startswith('llm.') else ''
     if name == 'provider' and str(value).lower() == 'none':
         return False
@@ -30,7 +30,7 @@ def _drop_commands(node: Any, found: List[str]) -> Any:
 
 
 def restrict(data: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
-    """저장소 설정에서 명령·LLM 접속 정보를 뺀 사본과, 뺀 키 이름."""
+    """A copy of the repository config without commands and LLM connection settings, plus the removed key names."""
     clean = copy.deepcopy(data)
     found: List[str] = []
     if 'analyzers' in clean:
@@ -58,7 +58,7 @@ def _is_inside(path: str, root: Path) -> bool:
 
 
 def is_from_repo(executable: str, repo_root: Path) -> bool:
-    """저장소에 커밋돼 있거나 저장소 루트에 놓인 실행 파일 (검사 대상이 심을 수 있음)."""
+    """An executable committed to the repository or placed at its root (the scanned code could plant it)."""
     if not _is_inside(executable, repo_root):
         return False
     path = Path(executable).resolve()
@@ -77,5 +77,5 @@ def safe_which(name: str, repo_root: Optional[Path], path: Optional[str] = None)
 
 
 def harden_process_environment() -> None:
-    """Windows 가 현재 폴더(검사 대상 저장소)의 git.exe 등을 먼저 실행하지 않게 함."""
+    """Stop Windows from running git.exe and the like from the current directory (the scanned repository) first."""
     os.environ.setdefault('NoDefaultCurrentDirectoryInExePath', '1')

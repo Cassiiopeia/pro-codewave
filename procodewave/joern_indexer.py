@@ -10,6 +10,7 @@ import subprocess
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from procodewave.i18n import t
 from procodewave.git_ops import SKIP_DIRS, get_procodewave_home
 
 _KIT_ROOT = Path(__file__).resolve().parent.parent
@@ -148,19 +149,19 @@ def build_joern_callgraph(
         return {
             "ok": False,
             "skipped": True,
-            "reason": "Joern CLI를 찾지 못했습니다. (선택 기능, 설치했다면 PROCODEWAVE_JOERN_BIN 지정)",
+            "reason": t("Joern CLI not found. (optional; if installed, set PROCODEWAVE_JOERN_BIN)"),
             "out_file": str(out_file),
         }
 
     script_file = resolve_joern_script()
     if not script_file.exists():
-        return {"ok": False, "skipped": True, "reason": f"Joern 스크립트 없음: {script_file}", "out_file": str(out_file)}
+        return {"ok": False, "skipped": True, "reason": t("Joern script not found: {path}", path=script_file), "out_file": str(out_file)}
 
     stage_dir = cache_dir / "joern_stage"
     input_dir, lang, linked = stage_source_roots(repo_root, stage_dir)
     if lang == "none" or linked == 0:
         _remove_stage_dir(stage_dir)
-        return {"ok": False, "skipped": True, "reason": "Java 또는 C/C++ 소스 루트가 없어 Joern 인덱싱을 건너뜁니다.", "out_file": str(out_file)}
+        return {"ok": False, "skipped": True, "reason": t("No Java or C/C++ source root; skipping Joern indexing."), "out_file": str(out_file)}
 
     env = os.environ.copy()
     java_home = resolve_java_home()
@@ -194,7 +195,7 @@ def build_joern_callgraph(
         return {
             "ok": False,
             "skipped": False,
-            "reason": f"Joern 실행 실패 (exit={res.returncode}): {err_tail}",
+            "reason": t("Joern failed (exit={code}): {detail}", code=res.returncode, detail=err_tail),
             "out_file": str(out_file),
         }
 
@@ -208,7 +209,7 @@ def build_joern_callgraph(
             "out_file": str(out_file),
         }
     except Exception as exc:
-        return {"ok": False, "skipped": False, "reason": f"Joern 결과 파싱 오류: {exc}", "out_file": str(out_file)}
+        return {"ok": False, "skipped": False, "reason": t("Could not parse the Joern result: {error}", error=exc), "out_file": str(out_file)}
 
 
 def load_joern_callers(cache_dir: Path) -> Dict[str, List[str]]:

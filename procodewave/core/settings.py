@@ -1,9 +1,11 @@
-"""설정 3계층: 기본값 > 사용자(~/.pro-codewave/config.json) > 프로젝트(.pro-codewave.yml)"""
+"""Three setting layers: defaults > user (~/.pro-codewave/config.json) > project (.pro-codewave.yml)"""
 import json
 import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from .. import i18n
+from ..i18n import t
 from . import trust
 from .profile import ProfileError, load_profile_data
 
@@ -28,9 +30,9 @@ def load_user_config() -> Tuple[Dict[str, Any], str]:
     try:
         data = json.loads(path.read_text(encoding='utf-8-sig'))
     except ValueError as error:
-        raise ProfileError(f'{path}: JSON 구문 오류: {error}')
+        raise ProfileError(t('{label}: JSON syntax error: {error}', label=path, error=error))
     if not isinstance(data, dict):
-        raise ProfileError(f'{path}: 최상위는 매핑이어야 합니다')
+        raise ProfileError(t('{label}: the top level must be a mapping', label=path))
     return data, str(path)
 
 
@@ -38,7 +40,7 @@ def _apply_trust(project: Dict[str, Any], source: str, repo_root: Path, profile_
                  is_trusted: bool, notes: List[str]) -> Dict[str, Any]:
     if not source:
         return project
-    # 저장소 밖 파일을 --profile 로 지정했으면 사용자 본인의 설정
+    # a file outside the repository passed with --profile is the user's own config
     if profile_path and Path(repo_root).resolve() not in Path(source).resolve().parents:
         return project
     clean, restricted = trust.restrict(project)
@@ -46,17 +48,38 @@ def _apply_trust(project: Dict[str, Any], source: str, repo_root: Path, profile_
         return project
     keys = ', '.join(restricted)
     if is_trusted:
-        notes.append(f'경고: 저장소 설정의 {keys} 을(를) 신뢰해 적용했습니다 ({trust.TRUST_FLAG})')
+        notes.append(t('Warning: trusted and applied {keys} from the repository config ({flag})',
+                       keys=keys, flag=trust.TRUST_FLAG))
         return project
-    notes.append(f'경고: 저장소 설정의 {keys} 은(는) 무시했습니다. 믿을 수 있는 저장소라면 {trust.TRUST_FLAG}, '
-                 '또는 사용자 설정(`config set ... --global`)을 쓰세요')
+    notes.append(t('Warning: ignored {keys} from the repository config. If you trust this repository use {flag}, '
+                   'or put them in your user config (`config set ... --global`)', keys=keys, flag=trust.TRUST_FLAG))
     return clean
 
 
 def load_effective_settings(repo_root: Path, profile_path: Optional[str] = None,
                             trust_repo_config: bool = False) -> Tuple[Dict[str, Any], List[str], List[str]]:
-    """(합친 설정, 읽은 파일 목록, 안내)"""
+    """(merged settings, files read, notes)"""
     user, user_source = load_user_config()
     project, project_source, notes = load_profile_data(repo_root, profile_path)
     project = _apply_trust(project, project_source, repo_root, profile_path, trust_repo_config, notes)
     return _merge(user, project), [s for s in (user_source, project_source) if s], notes
+
+
+def resolve_language(flag: Optional[str] = None, repo_root: Optional[Path] = None,
+                     profile_path: Optional[str] = None) -> str:
+    """--lang > PROCODEWAVE_LANG > repository file > user config > en.
+
+    `lang` only picks the wording, so it is safe to take from the scanned repository.
+    Broken files are skipped here; the command that loads them reports the error."""
+    project: Dict[str, Any] = {}
+    user: Dict[str, Any] = {}
+    if repo_root:
+        try:
+            project = load_profile_data(repo_root, profile_path)[0]
+        except (ProfileError, OSError, UnicodeError):
+            pass
+    try:
+        user = load_user_config()[0]
+    except (ProfileError, OSError, UnicodeError):
+        pass
+    return i18n.choose(flag, os.environ.get(i18n.ENV_VAR), project.get('lang'), user.get('lang'))

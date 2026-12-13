@@ -1,81 +1,77 @@
-# procodewave 프로젝트 설정 예시 (.pro-codewave.yml 로 복사해 사용).
-# 이 파일은 사람뿐 아니라 AI 에이전트에게 주는 힌트다. 각 키마다
-# [의미] [선택지] [에이전트 판단법] 을 적었다.
-# 규칙: 비밀값(API 키 등)은 절대 쓰지 않는다. 환경변수 "이름"만 적는다.
-# 보안: 저장소 파일의 analyzers `cmd`, llm.engine/provider(none 제외)/base_url/api_key_env/api_key 는
-#   무시된다. 사용자 설정에 두거나 `--trust-repo-config` 로만 적용된다.
-# 사용자 계층(~/.pro-codewave/config.json)이 기본값을, 이 파일이 그 위를 덮는다.
+# Example procodewave project config (copy to .pro-codewave.yml).
+# The file is a hint for AI agents as well as people. Each key is annotated with
+# [Meaning] [Choices] [How an agent should decide].
+# Rule: never write secrets (API keys etc.). Write only the NAME of the environment variable.
+# Security: analyzers `cmd` and llm.engine/provider (except none)/base_url/api_key_env/api_key in a
+#   repository file are ignored. Put them in the user config or apply them with `--trust-repo-config`.
+# The user layer (~/.pro-codewave/config.json) gives the defaults and this file overrides them.
 
-# [의미] 스키마 버전. [선택지] 1. [판단] 항상 1.
+# [Meaning] Schema version. [Choices] 1. [Decide] always 1.
 version: 1
 
-# [의미] 분석 프로파일(분석기 묶음).
-# [선택지] auto | java-web | python | node | go | generic | <사용자 정의>
-# [판단] `pro-codewave profile detect --json` 결과의 확장자 비율/골격(pom.xml,
-#   package.json, go.mod, pyproject.toml)을 보고 고른다. 확신이 없으면 auto.
+# [Meaning] Language of the output. [Choices] en | ko
+# [Decide] uncomment only when the whole team reads one language; it overrides each user's own setting.
+#   `--lang` and PROCODEWAVE_LANG take precedence.
+# lang: en
+
+# [Meaning] Analysis profile (set of analyzers).
+# [Choices] auto | java-web | python | node | go | generic | <your own>
+# [Decide] look at the extension ratio and skeleton (pom.xml, package.json, go.mod,
+#   pyproject.toml) from `pro-codewave profile detect`. Use auto when unsure.
 profile: auto
 
-# [의미] 로컬 review 의 기본 비교 대상 브랜치.
-# [판단] `git symbolic-ref refs/remotes/origin/HEAD` 로 기본 브랜치를 확인.
-#   모르면 이 키를 지워 자동 감지에 맡긴다.
+# [Meaning] Default base branch of a local review.
+# [Decide] check the default branch with `git symbolic-ref refs/remotes/origin/HEAD`.
+#   If unknown, delete this key and let it be auto-detected.
 base: origin/main
 
-# [의미] 실행할 분석기 목록. profile 이 auto 이면 생략 가능(확장자로 추정).
-# [선택지] java-web | generic | semgrep | ruff | bandit | eslint | gosec |
-#   spotbugs | command | 서드파티(entry_points "procodewave.analyzers")
-# [판단] 언어에 맞는 것만 넣는다. 외부 도구는 설치돼 있을 때만 실행된다
-#   (`which semgrep` 등으로 확인). generic 은 모든 언어에서 안전하게 켜 둬도 된다.
+# [Meaning] Analyzers to run. May be omitted when profile is auto (guessed from extensions).
+# [Choices] java-web | generic | semgrep | ruff | bandit | eslint | gosec |
+#   spotbugs | command | third party (entry_points "procodewave.analyzers")
+# [Decide] include only those matching the language. External tools run only when installed
+#   (check with `which semgrep` etc.). generic is safe to keep on for every language.
 analyzers:
-  # java-web: Java/Spring/MyBatis/JSP/JS 휴리스틱 (SQL/엔드포인트/Joern 영향도).
-  #   joern: Joern 콜그래프 사용 여부. 기본 false. Joern 이 설치돼 있고
-  #   대규모 Java 레포일 때만 true.
+  # java-web: Java/Spring/MyBatis/JSP/JS heuristics (SQL/endpoint/Joern impact).
+  #   joern: use the Joern call graph. Default false. Set true only when Joern is
+  #   installed and the Java repository is large.
   - java-web: {joern: false}
-  # semgrep: 다국어 외부 도구.
-  #   config: 룰셋(p/owasp-top-ten, p/security-audit, 로컬 룰 경로 등).
+  # semgrep: multi-language external tool.
+  #   config: rule set (p/owasp-top-ten, p/security-audit, local rule path etc.).
   - semgrep: {config: p/owasp-top-ten}
-  # command: 어댑터 없이 임의 도구 연결.
-  #   cmd: 실행할 명령(변경 파일 목록은 {files} 로 치환), format: sarif | json-lines.
-  #   예) - command: {cmd: "mytool --json {files}", format: json-lines}
-  # generic: 비밀키/토큰 노출, 위험 API, 대용량 변경, 형제 파일 비대칭 검사.
+  # command: connect any tool without an adapter.
+  #   cmd: command to run ({files} expands to the changed files), format: sarif | json-lines.
+  #   e.g. - command: {cmd: "mytool --json {files}", format: json-lines}
+  # generic: exposed secrets/tokens, risky APIs, large changes, sibling file asymmetry.
   - generic
 
-# [의미] 분석에서 제외할 glob. [판단] vendor/생성 코드/빌드 산출물/최소화 파일을
-#   레포를 훑어 찾아 넣는다(예: node_modules, dist, target, *.min.js, *_pb2.py).
+# [Meaning] Globs excluded from analysis. [Decide] browse the repository for vendored code,
+#   generated code, build output and minified files (node_modules, dist, target, *.min.js, *_pb2.py).
 exclude:
   - "**/vendor/**"
   - "**/*.min.js"
 
-# [의미] LLM 리뷰 단계(선택, 비용 발생). 키가 없으면 정적 결과만 낸다.
+# [Meaning] LLM review step (optional, costs money). Without a key only static results are produced.
 llm:
-  # [의미] 실행 방식. [선택지] api | claude-cli | codex-cli
-  # [판단] 로컬에 로그인된 CLI 가 있으면 CLI(키 불필요), CI 는 api.
+  # [Meaning] How to run it. [Choices] api | claude-cli | codex-cli
+  # [Decide] a locally logged-in CLI if there is one (no key needed), api for CI.
   engine: api
-  # [선택지] anthropic | openai(호환 엔드포인트) | none
-  # [판단] 사용자가 LLM 사용을 원하지 않거나 키가 없으면 none.
+  # [Choices] anthropic | openai (compatible endpoints) | none
+  # [Decide] none when the user does not want an LLM or has no key.
   provider: none
-  # [의미] 모델 이름. 빈 값이면 제공자 기본 모델.
+  # [Meaning] Model name. Empty means the provider default.
   model: ""
-  # [의미] API 키를 담은 환경변수의 "이름"(값 아님!). 예: ANTHROPIC_API_KEY
+  # [Meaning] NAME of the environment variable holding the API key (not the value!). e.g. ANTHROPIC_API_KEY
   api_key_env: ANTHROPIC_API_KEY
-  # [의미] LLM 에 보낼 diff 최대 글자 수. 초과분은 잘린다.
+  # [Meaning] Maximum diff characters sent to the LLM. The rest is cut.
   max_diff_chars: 120000
 
-# [의미] 이벤트별 결과 출력처.
-# [선택지] markdown | sarif | json | pr-comment | pr-review(인라인) | issue
-# [판단] GitHub 레포면 pull_request 에 pr-comment, 기본 브랜치 push 에 issue.
-#   sarif 는 Code Scanning 가능(public 또는 GHAS) 일 때만. 로컬 전용이면 markdown.
-sinks:
-  pull_request: [pr-comment, sarif]
-  push_default_branch: [issue]
-  local: [markdown]
-
-# [의미] 이 심각도 이상이면 비정상 종료(CI 실패/push 차단).
-# [선택지] none | low | medium | high | critical | findings(하나라도 있으면)
-# [판단] 도입 초기에는 high 이상 또는 none 으로 시작해 점차 조인다.
+# [Meaning] Exit non-zero at or above this severity (fails CI / blocks push).
+# [Choices] none | low | medium | high | critical | findings (any finding)
+# [Decide] when adopting, start with high or none and tighten gradually.
 fail_on: high
 
-# [의미] 모노레포: 디렉터리별 프로파일/분석기 덮어쓰기. 단일 프로젝트면 삭제.
-# [판단] 최상위 폴더별로 detect 를 돌려 언어가 다르면 나눈다.
+# [Meaning] Monorepo: override profile/analyzers per directory. Delete for a single project.
+# [Decide] run detect per top-level folder and split when languages differ.
 paths:
   # services/api:
   #   profile: java-web

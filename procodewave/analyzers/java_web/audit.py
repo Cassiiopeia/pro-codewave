@@ -1,4 +1,4 @@
-"""형제 파일 호출 비대칭, 상수 참조처, 심볼 목차"""
+"""Call asymmetry between sibling files, constant references, symbol outlines"""
 import re
 from pathlib import Path
 from procodewave.git_ops import read_repo_lines

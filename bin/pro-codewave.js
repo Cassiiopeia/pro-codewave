@@ -35,6 +35,6 @@ for (const [name, pre] of candidates) {
   if (r.error) { console.error('[procodewave] ' + r.error.message); process.exit(1); }
   process.exit(r.status === null ? 1 : r.status);
 }
-console.error('[procodewave] Python 3.9+ 를 찾을 수 없습니다. python3 / python / py -3 중 하나를 설치하세요.');
-console.error('  내부망: 패키지 미러에서 Python 설치 후 다시 실행하세요. 외부망: https://www.python.org/downloads/');
+console.error('[procodewave] Python 3.9+ not found. Install one of python3 / python / py -3.');
+console.error('  Offline network: install Python from your package mirror and run again. Online: https://www.python.org/downloads/');
 process.exit(127);

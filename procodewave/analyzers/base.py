@@ -10,6 +10,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from procodewave.core.finding import Finding
 from procodewave.core.trust import safe_which
+from procodewave.i18n import t
 
 
 class AnalyzerSkipped(Exception):
@@ -43,7 +44,7 @@ class Analyzer:
 
 
 def find_executable(name: str, repo_root: Path, is_trusted: bool = False) -> Optional[str]:
-    """shutil.which, also checking <repo>/node_modules/.bin. 저장소가 심은 실행 파일은 신뢰할 때만."""
+    """shutil.which, also checking <repo>/node_modules/.bin. Executables planted by the repo only when trusted."""
     guard = None if is_trusted else repo_root
     found = safe_which(name, guard)
     if found:
@@ -59,9 +60,9 @@ def run_process(args: Sequence[str], cwd: Path, timeout: int = 300) -> subproces
         return subprocess.run(list(args), cwd=str(cwd), capture_output=True, text=True,
                               encoding='utf-8', errors='replace', timeout=timeout)
     except subprocess.TimeoutExpired:
-        raise RuntimeError(f'`{os.path.basename(args[0])}` {timeout}초 초과')
+        raise RuntimeError(t('`{name}` exceeded {seconds} seconds', name=os.path.basename(args[0]), seconds=timeout))
     except OSError as e:
-        raise AnalyzerSkipped(f'`{args[0]}` 실행 불가: {e}')
+        raise AnalyzerSkipped(t('Cannot run `{name}`: {error}', name=args[0], error=e))
 
 
 def normalize_path(repo_root: Path, uri: str) -> str:

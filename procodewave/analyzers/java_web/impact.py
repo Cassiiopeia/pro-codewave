@@ -1,4 +1,4 @@
-"""영향 경로 추적: 호출자, 엔드포인트, 부모 화면 가드"""
+"""Impact path tracing: callers, endpoints, parent view guards"""
 import re
 from pathlib import Path
 from procodewave.git_ops import git_grep, find_webapp_dirs, read_repo_lines, run_git

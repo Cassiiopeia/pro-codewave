@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Callable, Dict, Optional
 
 from procodewave.core.pipeline import ReviewResult
+from procodewave.i18n import t
 
 
 def _write(text: str, path: Optional[str]) -> str:
@@ -48,5 +49,5 @@ def emit(name: str, result: ReviewResult, path: Optional[str] = None) -> str:
     try:
         sink = SINKS[name]
     except KeyError:
-        raise ValueError(f'알 수 없는 싱크: {name} (가능: {", ".join(sorted(SINKS))})')
+        raise ValueError(t('Unknown sink: {name} (available: {known})', name=name, known=', '.join(sorted(SINKS))))
     return sink(result, path)

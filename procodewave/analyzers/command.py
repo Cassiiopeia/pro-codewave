@@ -8,6 +8,7 @@ import shlex
 from typing import Any, Dict, List, Optional, Sequence
 
 from procodewave.core.finding import SEVERITY_ORDER, Finding
+from procodewave.i18n import t
 
 from .base import (Analyzer, AnalyzerContext, AnalyzerSkipped, find_executable,
                    normalize_path, run_process)
@@ -145,14 +146,14 @@ class CommandAnalyzer(Analyzer):
         opts = self._opts(ctx.options)
         cmd = opts.get('cmd')
         if not cmd:
-            raise AnalyzerSkipped(f'{self.name}: `cmd` 가 지정되지 않음')
+            raise AnalyzerSkipped(t('{name}: `cmd` is not set', name=self.name))
         files = self._files(opts, ctx.changed_files)
         if not files:
             return []
         args = _split_cmd(cmd)
         exe = find_executable(args[0], ctx.repo_root, ctx.is_trusted)
         if not exe:
-            raise AnalyzerSkipped(f'{self.name}: 실행 파일 `{args[0]}` 없음 — 건너뜀')
+            raise AnalyzerSkipped(t('{name}: executable `{command}` not found; skipped', name=self.name, command=args[0]))
         args[0] = exe
         if '{files}' in args:
             i = args.index('{files}')
@@ -170,15 +171,16 @@ class CommandAnalyzer(Analyzer):
                 found = parse_sarif(json.loads(out), ctx.repo_root, self.name, **kw)
             except ValueError:
                 if proc.returncode not in (0, 1) or out.strip():
-                    raise RuntimeError(f'{self.name}: SARIF 출력을 해석할 수 없음 (rc={proc.returncode}) {(proc.stderr or out)[-200:].strip()}')
+                    raise RuntimeError(t('{name}: cannot parse the SARIF output (rc={code}) {detail}', name=self.name,
+                                       code=proc.returncode, detail=(proc.stderr or out)[-200:].strip()))
                 found = []
         elif fmt == 'json-lines':
             found = parse_json_lines(out, ctx.repo_root, self.name, **kw)
         elif fmt == 'text-regex':
             if not opts.get('regex'):
-                raise AnalyzerSkipped(f'{self.name}: text-regex 형식에는 `regex` 가 필요함')
+                raise AnalyzerSkipped(t('{name}: the text-regex format needs `regex`', name=self.name))
             found = parse_text_regex(out, str(opts['regex']), ctx.repo_root, self.name, **kw)
         else:
-            raise AnalyzerSkipped(f'{self.name}: 알 수 없는 format `{fmt}`')
+            raise AnalyzerSkipped(t('{name}: unknown format `{format}`', name=self.name, format=fmt))
         keep = set(ctx.changed_files)
         return [f for f in found if not f.file or f.file in keep]

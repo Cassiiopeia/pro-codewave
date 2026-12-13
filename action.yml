@@ -1,8 +1,8 @@
 name: ProCodeWave Review
-description: git diff 정적 분석 리뷰를 PR 코멘트 또는 Issue 로 게시합니다 (checkout 은 fetch-depth 0 필요).
-# 필요한 권한(호출 워크플로의 permissions):
-#   contents: read, pull-requests: write (코멘트/인라인 리뷰), issues: write (Issue),
-#   security-events: write (SARIF), checks: write (Check Run). 없으면 해당 싱크만 건너뜁니다.
+description: Post a static review of the git diff as a PR comment or issue (checkout needs fetch-depth 0).
+# Required permissions (in the calling workflow):
+#   contents: read, pull-requests: write (comment/inline review), issues: write (issue),
+#   security-events: write (SARIF), checks: write (Check Run). Without one, only that output is skipped.
 branding:
   icon: activity
   color: blue
@@ -26,25 +26,25 @@ inputs:
     description: Head ref override
     default: ''
   fail-on-findings:
-    description: (호환) true 면 지적 1건 이상일 때 실패. fail-on 사용 권장
+    description: (compatibility) true fails the run when there is at least one finding. Prefer fail-on
     default: 'false'
   fail-on:
-    description: none | findings | info | low | medium | high | critical (해당 심각도 이상이면 실패)
+    description: none | findings | info | low | medium | high | critical (fail at or above this severity)
     default: none
   trust-repo-config:
-    description: "true 면 저장소 설정의 실행 명령·LLM 주소를 적용. 포크 PR 을 받는 저장소에서는 켜지 마세요"
+    description: "true applies commands and the LLM endpoint from the repository config. Do not enable it on repositories that accept fork PRs"
     default: 'false'
   profile:
-    description: .pro-codewave.yml/.json 경로 (비우면 저장소 루트 파일 또는 자동 감지)
+    description: Path to .pro-codewave.yml/.json (empty = file at the repository root, or auto-detection)
     default: ''
   sarif:
-    description: Code Scanning 에 SARIF 업로드 (사용 불가하면 건너뜀)
+    description: Upload SARIF to Code Scanning (skipped when unavailable)
     default: 'true'
   inline:
-    description: PR 인라인 리뷰 코멘트 게시
+    description: Post inline review comments on the PR
     default: 'true'
   install-tools:
-    description: semgrep 등 외부 분석기를 pip 로 설치 (외부망 필요)
+    description: Install external analyzers such as semgrep with pip (needs internet access)
     default: 'false'
   python-version:
     default: '3.12'
@@ -62,6 +62,9 @@ inputs:
     default: ''
   llm-api-key:
     description: LLM API key (empty = static findings only)
+    default: ''
+  lang:
+    description: Output language, en | ko (empty = `lang` setting of the repository, else en)
     default: ''
 outputs:
   finding_count:
@@ -84,9 +87,9 @@ runs:
       shell: bash
       working-directory: ${{ runner.temp }}
       run: |
-        python -m pip install pyyaml || echo "pyyaml 설치 실패: .pro-codewave.json 사용"
+        python -m pip install pyyaml || echo "pyyaml install failed: use .pro-codewave.json"
         if [ "${{ inputs.install-tools }}" = "true" ]; then
-          python -m pip install semgrep || echo "semgrep 설치 실패: 해당 분석기는 건너뜁니다"
+          python -m pip install semgrep || echo "semgrep install failed: that analyzer is skipped"
         fi
     - name: Environment
       shell: bash
@@ -121,11 +124,10 @@ runs:
     - name: Build index
       shell: bash
       run: |
-        if [ "${{ inputs.install-joern }}" = "true" ]; then
-          python "${{ github.action_path }}/procodewave/launch.py" init --repo-path "$GITHUB_WORKSPACE"
-        else
-          python "${{ github.action_path }}/procodewave/launch.py" init --repo-path "$GITHUB_WORKSPACE" --sql-ep-only
-        fi
+        args=(init --repo-path "$GITHUB_WORKSPACE")
+        [ -n "${{ inputs.lang }}" ] && args+=(--lang "${{ inputs.lang }}")
+        [ "${{ inputs.install-joern }}" = "true" ] || args+=(--sql-ep-only)
+        python "${{ github.action_path }}/procodewave/launch.py" "${args[@]}"
     - name: Report
       id: report
       shell: bash
@@ -134,6 +136,7 @@ runs:
         PROCODEWAVE_LLM_API_KEY: ${{ inputs.llm-api-key }}
       run: |
         args=(--mode "${{ inputs.mode }}" --issue-when "${{ inputs.issue-when }}" --label "${{ inputs.label }}" --llm-provider "${{ inputs.llm-provider }}" --sarif "${{ inputs.sarif }}" --trust-repo-config "${{ inputs.trust-repo-config }}" --inline "${{ inputs.inline }}" --fail-on "${{ inputs.fail-on }}")
+        [ -n "${{ inputs.lang }}" ] && args+=(--lang "${{ inputs.lang }}")
         [ -n "${{ inputs.profile }}" ] && args+=(--profile "${{ inputs.profile }}")
         [ -n "${{ inputs.llm-model }}" ] && args+=(--llm-model "${{ inputs.llm-model }}")
         [ -n "${{ inputs.llm-base-url }}" ] && args+=(--llm-base-url "${{ inputs.llm-base-url }}")

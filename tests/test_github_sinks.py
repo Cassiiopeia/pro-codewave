@@ -68,7 +68,7 @@ class Sinks(unittest.TestCase):
 
     def test_sarif_403_skips(self):
         note = s.upload_sarif(FakeApi(fail=403), "o/r", "sha", "refs/heads/m", {"runs": []})
-        self.assertIn("생략", note)
+        self.assertIn("skipped", note)
 
     def test_sarif_payload_gzip(self):
         api = FakeApi()

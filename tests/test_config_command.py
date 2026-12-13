@@ -31,6 +31,7 @@ CASES = {
     'llm.base_url': ([('http://localhost:8000/v1', 'http://localhost:8000/v1')], ['localhost', 'file:///x', 'http://a b']),
     'llm.api_key_env': ([('MY_KEY_2', 'MY_KEY_2')], ['sk-abc123', 'lower_case', '']),
     'llm.max_diff_chars': ([('1', 1), ('50000', 50000)], ['0', '-1', '1.5', 'many']),
+    'lang': ([('en', 'en'), ('KO', 'ko')], ['fr', '', 'ko_KR']),
 }
 
 

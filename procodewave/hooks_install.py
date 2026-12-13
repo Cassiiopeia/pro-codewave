@@ -24,7 +24,7 @@ if [ -f "$DG_HOOK_DIR/{backup}" ]; then
   printf '%s\\n' "$DG_STDIN" | sh "$DG_HOOK_DIR/{backup}" "$@" || exit $?
 fi
 
-# 인터프리터를 먼저 고르고 한 번만 실행 (지적 있음 exit 1 을 실행 실패로 보지 않음)
+# pick the interpreter first and run once (exit 1 for findings is not a failed run)
 DG_PYTHON="{python}"
 [ -x "$DG_PYTHON" ] || DG_PYTHON="$(command -v python3 || command -v python)"
 dg_run() {{

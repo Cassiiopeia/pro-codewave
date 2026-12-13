@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Dict, List
 
 
+from procodewave.i18n import t
 from procodewave.core.file_cache import parse_with_cache
 from procodewave.git_ops import iter_repo_files
 
@@ -24,7 +25,7 @@ _METHOD_DECL_RE = re.compile(
 
 
 def extract_tables_from_sql(sql_text: str) -> List[str]:
-    # 선택 의존성: 없어도 다른 명령은 동작 (npx 실행)
+    # optional dependency: other commands work without it (npx run)
     try:
         import sqlparse
         from sqlparse.sql import Identifier, IdentifierList
@@ -96,7 +97,7 @@ def _parse_sql_xml(content: str, rel: str) -> Dict[str, dict]:
     try:
         from bs4 import BeautifulSoup, XMLParsedAsHTMLWarning
     except ImportError:
-        raise RuntimeError("SQL 인덱싱에는 beautifulsoup4 필요: pip install -r requirements.txt")
+        raise RuntimeError(t("SQL indexing needs beautifulsoup4: pip install -r requirements.txt"))
     warnings.filterwarnings("ignore", category=XMLParsedAsHTMLWarning)
     ns_match = re.search(r'<(?:sqlMap|mapper)[^>]+namespace=["\']([^"\']+)["\']', content, re.IGNORECASE)
     namespace = ns_match.group(1) if ns_match else ""

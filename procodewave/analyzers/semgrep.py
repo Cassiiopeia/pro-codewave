@@ -5,6 +5,7 @@ import json
 from typing import List
 
 from procodewave.core.finding import Finding
+from procodewave.i18n import t
 
 from .base import (Analyzer, AnalyzerContext, AnalyzerSkipped, chunks, find_executable,
                    normalize_path, run_process)
@@ -18,7 +19,7 @@ class SemgrepAnalyzer(Analyzer):
     def run(self, ctx: AnalyzerContext) -> List[Finding]:
         exe = find_executable('semgrep', ctx.repo_root, ctx.is_trusted)
         if not exe:
-            raise AnalyzerSkipped('semgrep: 실행 파일 없음 — 건너뜀 (pip install semgrep)')
+            raise AnalyzerSkipped(t('semgrep: executable not found; skipped (pip install semgrep)'))
         config = str(ctx.options.get('config') or 'auto')
         timeout = int(ctx.options.get('timeout') or 600)
         out: List[Finding] = []
@@ -27,7 +28,8 @@ class SemgrepAnalyzer(Analyzer):
             try:
                 data = json.loads(proc.stdout or '')
             except ValueError:
-                raise RuntimeError(f'semgrep 실패 (rc={proc.returncode}): {(proc.stderr or proc.stdout or "")[-300:].strip()}')
+                raise RuntimeError(t('semgrep failed (rc={code}): {detail}', code=proc.returncode,
+                                     detail=(proc.stderr or proc.stdout or '')[-300:].strip()))
             for r in data.get('results') or []:
                 extra = r.get('extra') or {}
                 meta = extra.get('metadata') or {}
