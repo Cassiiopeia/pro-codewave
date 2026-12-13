@@ -12,6 +12,8 @@
     "extensions/",
     "skills/",
     "joern/",
+    "wheels/",
+    "THIRD_PARTY_NOTICES.md",
     "config.example.yml",
     "README.md",
     "README.ko.md",
