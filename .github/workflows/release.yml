@@ -71,7 +71,10 @@ jobs:
           if npm view "pro-codewave@$VERSION" version >/dev/null 2>&1; then
             echo "pro-codewave@$VERSION 은 이미 게시됨"; exit 0
           fi
-          npm publish --provenance --access public --tag latest
+          if ! npm publish --provenance --access public --tag latest; then
+            echo "::error::npm publish failed for pro-codewave@$VERSION. The GitHub release is already created. Check npmjs.com > pro-codewave > Settings > Trusted Publisher: GitHub Actions, owner $GITHUB_REPOSITORY_OWNER, repository ${GITHUB_REPOSITORY#*/}, workflow release.yml, environment empty. Then re-run this job only."
+            exit 1
+          fi
 
   pypi:
     needs: release
