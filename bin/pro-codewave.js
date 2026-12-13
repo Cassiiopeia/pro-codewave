@@ -23,7 +23,8 @@ const candidates = process.platform === 'win32'
   : [['python3', []], ['python', []]];
 
 const env = Object.assign({}, process.env);
-env.PYTHONPATH = env.PYTHONPATH ? root + path.delimiter + env.PYTHONPATH : root;
+// 빈 항목·상대 경로는 검사 대상 폴더를 가리키므로 제외
+env.PYTHONPATH = [root, ...(env.PYTHONPATH || '').split(path.delimiter).filter(path.isAbsolute)].join(path.delimiter);
 env.PYTHONUTF8 = env.PYTHONUTF8 || '1';
 
 for (const [name, pre] of candidates) {

@@ -110,6 +110,12 @@ def require_user_scope(key: str, value: Any, is_global: bool) -> None:
         raise ProfileError(f'`{key}` 는 저장소 설정에서 받지 않습니다. --global 을 붙이세요')
 
 
+def require_regular_file(path: Path) -> None:
+    """저장소 설정이 링크면 저장소 밖 파일(셸 설정 등)을 덮어쓸 수 있음."""
+    if path.is_symlink():
+        raise ProfileError(f'{path.name} 이 심볼릭 링크라 쓰지 않습니다')
+
+
 def target_path(repo_root: Optional[Path], is_global: bool) -> Path:
     if is_global:
         return user_config_path()

@@ -39,7 +39,8 @@ def _apply_trust(project: Dict[str, Any], source: str, repo_root: Path, profile_
     if not source:
         return project
     # 저장소 밖 파일을 --profile 로 지정했으면 사용자 본인의 설정
-    if profile_path and Path(repo_root).resolve() not in Path(source).resolve().parents:
+    if profile_path and trust.is_outside_repo(Path(source), repo_root) \
+            and Path(repo_root).resolve() not in Path(os.path.abspath(source)).parents:
         return project
     clean, restricted = trust.restrict(project)
     if not restricted:
