@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import Dict, List, Optional
 from urllib.parse import urlparse
 
+from procodewave.core.trust import is_outside_repo
+
 DIFF_EXCLUDE_ARGS = [
     "--",
     ".",
@@ -37,8 +39,11 @@ _file_lines_cache: Dict[tuple, List[str]] = {}
 
 
 def run_git(repo_root: Path, args: List[str]) -> subprocess.CompletedProcess:
+    # 압축 파일로 받은 저장소의 .git/config 가 정한 프로그램은 실행하지 않음
+    if args[:1] in (["diff"], ["show"]):
+        args = [args[0], "--no-ext-diff", "--no-textconv", *args[1:]]
     return subprocess.run(
-        ["git", "-C", str(repo_root), "-c", "core.quotepath=false", *args],
+        ["git", "-C", str(repo_root), "-c", "core.quotepath=false", "-c", "core.fsmonitor=false", *args],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -188,7 +193,7 @@ def read_repo_lines(repo_root: Path, rel_path: str, commit_hash: Optional[str] =
             return lines
 
     full_path = repo_root / norm_rel
-    if full_path.exists() and full_path.is_file():
+    if full_path.exists() and full_path.is_file() and not is_outside_repo(full_path, repo_root):
         try:
             lines = full_path.read_text(encoding="utf-8", errors="ignore").splitlines()
             _file_lines_cache[cache_key] = lines
@@ -249,6 +254,9 @@ def _synthetic_untracked_diff(repo_root: Path) -> str:
 
 
 def get_range_diff_text(repo_root: Path, base: str, head: str) -> str:
+    # `-` 로 시작하는 ref 는 git 옵션으로 해석됨 (--output 으로 파일 쓰기 가능)
+    if base.startswith("-") or head.startswith("-"):
+        raise RuntimeError(f"ref 는 `-` 로 시작할 수 없습니다: {base} {head}")
     res = run_git(repo_root, ["diff", f"{base}...{head}", *DIFF_EXCLUDE_ARGS])
     if res.returncode != 0:
         res = run_git(repo_root, ["diff", base, head, *DIFF_EXCLUDE_ARGS])
@@ -327,6 +335,6 @@ def iter_repo_files(repo_root: Path, suffixes: tuple) -> List[Path]:
     for root, dirs, files in os.walk(repo_root):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         for fname in files:
-            if fname.endswith(suffixes):
+            if fname.endswith(suffixes) and not is_outside_repo(Path(root) / fname, repo_root):
                 matched.append(Path(root) / fname)
     return matched

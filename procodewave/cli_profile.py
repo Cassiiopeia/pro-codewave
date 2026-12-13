@@ -33,6 +33,7 @@ def _detect_profile(repo_root: Path):
 def _init_from_example(repo_root: Path, is_overwrite: bool) -> int:
     example = Path(__file__).resolve().parent.parent / "config.example.yml"
     target = repo_root / ".pro-codewave.yml"
+    config_store.require_regular_file(target)
     if not example.is_file():
         raise RuntimeError(f"예시 파일이 없습니다: {example}")
     if target.exists() and not is_overwrite:
@@ -56,6 +57,7 @@ def cmd_profile(args: argparse.Namespace) -> int:
     name = args.profile or detected
     analyzers = _scaffold_analyzers(name)
     target = repo_root / ".pro-codewave.yml"
+    config_store.require_regular_file(target)
     if target.exists() and not args.force:
         print(f"[procodewave] {target} 이미 존재합니다. 덮어쓰려면 --force", file=sys.stderr)
         return 1
@@ -91,6 +93,10 @@ def _cmd_config_key(args: argparse.Namespace) -> int:
     repo_root = None if args.is_global else resolve_repo_root(args.repo_path)
     path = config_store.target_path(repo_root, args.is_global)
     value = key.parse(args.value) if args.config_cmd == "set" else None
+    if args.config_cmd == "set":
+        config_store.require_user_scope(args.key, value, args.is_global)
+    if not args.is_global:
+        config_store.require_regular_file(path)
     is_changed = config_store.write_value(path, args.key, value)
     if args.config_cmd == "unset":
         print(f"[procodewave] {path}: {args.key} {'삭제' if is_changed else '설정돼 있지 않음'}")
@@ -140,7 +146,7 @@ def cmd_hook(args: argparse.Namespace) -> int:
     from procodewave import hooks_install
     repo_root = resolve_repo_root(args.repo_path)
     if args.hook_cmd == "install":
-        path, note = hooks_install.install_hook(repo_root, args.fail_on)
+        path, note = hooks_install.install_hook(repo_root, args.fail_on, args.trust_repo_config)
     else:
         path, note = hooks_install.uninstall_hook(repo_root)
     print(f"[procodewave] {path}: {note}")

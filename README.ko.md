@@ -120,6 +120,12 @@ pro-codewave config unset fail_on           # 기본값으로
 
 YAML 파일의 주석은 보존합니다. `pyyaml` 이 없으면 새 파일은 `.pro-codewave.json` 으로 만듭니다. 옵션 설명은 [config.example.yml](config.example.yml), 합쳐진 결과는 `config show`.
 
+### 신뢰할 수 없는 저장소
+
+검사 대상 저장소는 무엇을 실행할지, 코드가 어디로 갈지 정할 수 없습니다. 저장소 `.pro-codewave.yml` 의 분석기 `cmd` 와 `exts`, `severity`, `category`, `timeout`, `append_files`, 로컬 `config` 이외의 분석기 옵션, 그리고 `model`, `max_diff_chars`, `provider: none` 이외의 모든 `llm` 키는 **경고와 함께 무시**합니다. 사용자 설정(`config set … --global`)에 두거나, 믿을 수 있는 저장소에서만 `--trust-repo-config`(Action 입력 `trust-repo-config`)를 쓰세요. 포크 PR 을 검사하는 곳에서는 켜지 마세요.
+
+ESLint 와 Cargo Clippy 는 분석 대상 프로젝트의 코드(`eslint.config.js`, `build.rs`)를 실행하므로, `--trust-repo-config` 를 붙이거나 사용자 설정에 `cmd` 를 직접 두지 않으면 **건너뜁니다**. 플래그가 없으면 저장소 밖을 가리키는 링크 파일은 읽지 않고, 저장소 `node_modules/.bin` 의 도구도 실행하지 않습니다.
+
 ### LLM 리뷰
 
 | 엔진 | 인증 | 권한 |

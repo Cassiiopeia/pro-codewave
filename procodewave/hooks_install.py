@@ -31,7 +31,7 @@ dg_run() {{
   if command -v pro-codewave >/dev/null 2>&1; then
     pro-codewave "$@"
   else
-    PYTHONPATH="$DG_PKG_ROOT${{PYTHONPATH:+:$PYTHONPATH}}" "$DG_PYTHON" -m procodewave "$@"
+    "$DG_PYTHON" "$DG_PKG_ROOT/procodewave/launch.py" "$@"
   fi
 }}
 
@@ -40,7 +40,7 @@ ZERO="0000000000000000000000000000000000000000"
 printf '%s\\n' "$DG_STDIN" | while read -r local_ref local_sha remote_ref remote_sha; do
   [ -z "$local_sha" ] && continue
   [ "$local_sha" = "$ZERO" ] && continue
-  dg_run review --head "$local_sha" --fail-on "$DG_FAIL_ON" || exit $?
+  dg_run review --head "$local_sha" --fail-on "$DG_FAIL_ON"{trust} || exit $?
 done
 DG_RC=$?
 
@@ -77,7 +77,7 @@ def _is_ours(path: Path) -> bool:
         return False
 
 
-def install_hook(repo_root: Path, fail_on: str = "none") -> Tuple[Path, str]:
+def install_hook(repo_root: Path, fail_on: str = "none", is_trusted: bool = False) -> Tuple[Path, str]:
     if fail_on not in FAIL_LEVELS:
         raise ValueError("invalid fail-on: %s" % fail_on)
     hdir = hooks_dir(repo_root)
@@ -91,7 +91,7 @@ def install_hook(repo_root: Path, fail_on: str = "none") -> Tuple[Path, str]:
         hook.replace(backup)
         note = "installed (existing hook backed up as %s and chained)" % BACKUP_NAME
     pkg_root = Path(__file__).resolve().parent.parent.as_posix()
-    script = _TEMPLATE.format(marker=MARKER, fail_on=fail_on, pkg_root=pkg_root, backup=BACKUP_NAME,
+    script = _TEMPLATE.format(marker=MARKER, fail_on=fail_on, trust=" --trust-repo-config" if is_trusted else "", pkg_root=pkg_root, backup=BACKUP_NAME,
                               python=Path(sys.executable).as_posix())
     with open(hook, "w", encoding="utf-8", newline="\n") as f:
         f.write(script)

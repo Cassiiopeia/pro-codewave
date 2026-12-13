@@ -2,6 +2,9 @@
 # 이 파일은 사람뿐 아니라 AI 에이전트에게 주는 힌트다. 각 키마다
 # [의미] [선택지] [에이전트 판단법] 을 적었다.
 # 규칙: 비밀값(API 키 등)은 절대 쓰지 않는다. 환경변수 "이름"만 적는다.
+# 보안: 저장소 파일에서는 llm.model, llm.max_diff_chars, llm.provider: none 과 analyzers 의
+#   exts/severity/category/timeout/append_files/로컬 config 만 받는다. 나머지(`cmd` 등)는 무시되며
+#   사용자 설정에 두거나 `--trust-repo-config` 로만 적용된다.
 # 사용자 계층(~/.pro-codewave/config.json)이 기본값을, 이 파일이 그 위를 덮는다.
 
 # [의미] 스키마 버전. [선택지] 1. [판단] 항상 1.

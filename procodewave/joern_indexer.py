@@ -10,6 +10,7 @@ import subprocess
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from procodewave.core.trust import is_from_repo
 from procodewave.git_ops import SKIP_DIRS, get_procodewave_home
 
 _KIT_ROOT = Path(__file__).resolve().parent.parent
@@ -144,7 +145,8 @@ def build_joern_callgraph(
 ) -> Dict[str, object]:
     out_file = cache_dir / "joern_callgraph.json"
     joern_bin = resolve_joern_bin()
-    if not joern_bin:
+    # Windows 는 현재 폴더(검사 대상)의 joern.bat 을 먼저 찾을 수 있음
+    if not joern_bin or is_from_repo(str(joern_bin), repo_root):
         return {
             "ok": False,
             "skipped": True,

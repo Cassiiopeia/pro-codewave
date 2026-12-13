@@ -6,7 +6,7 @@ from typing import List
 
 from procodewave.core.finding import Finding
 
-from .base import (Analyzer, AnalyzerContext, AnalyzerSkipped, chunks, find_executable,
+from .base import (Analyzer, AnalyzerContext, AnalyzerSkipped, as_path_argument, chunks, find_executable,
                    normalize_path, run_process)
 
 _SEV = {'ERROR': 'high', 'WARNING': 'medium', 'INFO': 'low'}
@@ -16,14 +16,14 @@ class SemgrepAnalyzer(Analyzer):
     name = 'semgrep'
 
     def run(self, ctx: AnalyzerContext) -> List[Finding]:
-        exe = find_executable('semgrep', ctx.repo_root)
+        exe = find_executable('semgrep', ctx.repo_root, ctx.is_trusted)
         if not exe:
             raise AnalyzerSkipped('semgrep: 실행 파일 없음 — 건너뜀 (pip install semgrep)')
         config = str(ctx.options.get('config') or 'auto')
         timeout = int(ctx.options.get('timeout') or 600)
         out: List[Finding] = []
         for batch in chunks(ctx.changed_files):
-            proc = run_process([exe, '--config', config, '--json', '--quiet', *batch], ctx.repo_root, timeout)
+            proc = run_process([exe, '--config', config, '--json', '--quiet', *map(as_path_argument, batch)], ctx.repo_root, timeout)
             try:
                 data = json.loads(proc.stdout or '')
             except ValueError:

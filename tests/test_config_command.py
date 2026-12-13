@@ -10,6 +10,7 @@ from unittest import mock
 
 from procodewave import config_store
 from procodewave.cli import main
+from procodewave.core import trust
 from procodewave.core.profile import ProfileError
 
 try:
@@ -83,6 +84,8 @@ class SetGetUnsetTest(ConfigCommandBase):
     def round_trip(self, *scope):
         for name, (accepted, _rejected) in CASES.items():
             text, value = accepted[-1]
+            if not scope and trust.is_user_only(name, value):
+                continue
             default = config_store.KEYS[name].default
             with self.subTest(key=name, scope=scope):
                 self.assertEqual(self.config('set', name, text, *scope)[0], 0)
@@ -98,6 +101,17 @@ class SetGetUnsetTest(ConfigCommandBase):
     def test_global_scope(self):
         self.round_trip('--global')
         self.assertFalse(list(self.repo.glob('.pro-codewave.*')))
+
+    def test_user_only_keys_need_global(self):
+        for name, (accepted, _rejected) in CASES.items():
+            for text, value in accepted:
+                if not trust.is_user_only(name, value):
+                    continue
+                with self.subTest(key=name, value=text):
+                    code, _out, err = self.config('set', name, text)
+                    self.assertEqual(code, 2)
+                    self.assertIn('--global', err)
+                    self.assertFalse(list(self.repo.glob('.pro-codewave.*')))
 
     def test_project_overrides_global(self):
         self.config('set', 'fail_on', 'low', '--global')
@@ -124,10 +138,10 @@ class SetGetUnsetTest(ConfigCommandBase):
     def test_json_file_is_edited_as_json(self):
         path = self.repo / '.pro-codewave.json'
         path.write_text('{"fail_on": "low", "llm": {"model": "m"}}', encoding='utf-8')
-        self.config('set', 'llm.engine', 'codex-cli')
+        self.config('set', 'llm.max_diff_chars', '5')
         self.config('unset', 'llm.model')
         self.assertEqual(json.loads(path.read_text(encoding='utf-8')),
-                         {'fail_on': 'low', 'llm': {'engine': 'codex-cli'}})
+                         {'fail_on': 'low', 'llm': {'max_diff_chars': 5}})
 
     def test_without_pyyaml_new_file_is_json(self):
         with mock.patch.object(config_store, '_yaml', return_value=None):
@@ -159,14 +173,14 @@ class YamlEditTest(ConfigCommandBase):
         return yaml.safe_load(self.path.read_text(encoding='utf-8'))
 
     def test_comments_and_other_keys_survive(self):
-        for args in (('fail_on', 'high'), ('llm.provider', 'openai'), ('exclude', 'c/**'), ('base', 'origin/x')):
+        for args in (('fail_on', 'high'), ('llm.provider', 'none'), ('exclude', 'c/**'), ('base', 'origin/x')):
             self.assertEqual(self.config('set', *args)[0], 0)
         text = self.path.read_text(encoding='utf-8')
         for kept in ('# 머리말', '# 설명', '# 주석', '# 끝', '# 등급'):
             self.assertIn(kept, text)
         data = self.load()
         self.assertEqual(data['exclude'], ['c/**'])
-        self.assertEqual(data['llm'], {'model': '', 'provider': 'openai'})
+        self.assertEqual(data['llm'], {'model': '', 'provider': 'none'})
         self.assertEqual((data['fail_on'], data['base'], data['version']), ('high', 'origin/x', 1))
 
     def test_unset_block_and_last_child(self):
@@ -191,6 +205,8 @@ class YamlEditTest(ConfigCommandBase):
         self.path.write_bytes(example.read_bytes())
         for name, (accepted, _rejected) in CASES.items():
             with self.subTest(key=name):
+                if trust.is_user_only(name, accepted[-1][1]):
+                    continue
                 self.assertEqual(self.config('set', name, accepted[-1][0])[0], 0)
                 self.assertEqual(config_store.lookup(self.load(), name), accepted[-1][1])
 

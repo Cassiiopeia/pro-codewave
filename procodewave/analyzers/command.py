@@ -8,8 +8,9 @@ import shlex
 from typing import Any, Dict, List, Optional, Sequence
 
 from procodewave.core.finding import SEVERITY_ORDER, Finding
+from procodewave.core.trust import TRUST_FLAG
 
-from .base import (Analyzer, AnalyzerContext, AnalyzerSkipped, find_executable,
+from .base import (Analyzer, AnalyzerContext, AnalyzerSkipped, as_path_argument, find_executable,
                    normalize_path, run_process)
 
 _LEVEL_SEVERITY = {'error': 'high', 'warning': 'medium', 'note': 'low', 'none': 'info',
@@ -150,17 +151,24 @@ class CommandAnalyzer(Analyzer):
         if not files:
             return []
         args = _split_cmd(cmd)
-        exe = find_executable(args[0], ctx.repo_root)
+        # eslint.config.js, build.rs 처럼 저장소 코드를 실행하는 프리셋 (사용자가 cmd 를 직접 정하면 예외)
+        is_blocked = bool(self.preset.get('runs_repo_code')) and not ctx.is_trusted and 'cmd' not in ctx.options
+        exe = find_executable(args[0], ctx.repo_root, ctx.is_trusted)
         if not exe:
             raise AnalyzerSkipped(f'{self.name}: 실행 파일 `{args[0]}` 없음 — 건너뜀')
+        if is_blocked:
+            raise AnalyzerSkipped(f'{self.name}: 저장소의 코드를 실행하는 도구라 건너뜀 '
+                                  f'(믿을 수 있는 저장소라면 {TRUST_FLAG})')
         args[0] = exe
+        files = [as_path_argument(f) for f in files]
         if '{files}' in args:
             i = args.index('{files}')
             args[i:i + 1] = files
         elif opts.get('append_files', True):
             args += files
         fmt = str(opts.get('format') or 'sarif').lower()
-        proc = run_process(args, ctx.repo_root, int(opts.get('timeout') or 300))
+        proc = run_process(args, ctx.repo_root, int(opts.get('timeout') or 300),
+                           None if ctx.is_trusted else self.preset.get('untrusted_env'))
         out = proc.stdout or ''
         if fmt == 'text-regex':
             out = out + '\n' + (proc.stderr or '')
