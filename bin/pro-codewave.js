@@ -6,7 +6,7 @@ const fs = require('fs');
 
 const root = path.resolve(__dirname, '..');
 const args = process.argv.slice(2);
-// Windows 는 현재 폴더(검사 대상 저장소)의 python.exe 를 먼저 찾으므로 PATH 에서 직접 고른다
+// Windows finds python.exe of the current (scanned) folder first, so pick it from PATH here
 function resolve(name) {
   if (process.platform !== 'win32') return name;
   for (const dir of (process.env.PATH || '').split(path.delimiter)) {
@@ -23,7 +23,8 @@ const candidates = process.platform === 'win32'
   : [['python3', []], ['python', []]];
 
 const env = Object.assign({}, process.env);
-env.PYTHONPATH = env.PYTHONPATH ? root + path.delimiter + env.PYTHONPATH : root;
+// empty and relative entries point into the scanned folder
+env.PYTHONPATH = [root, ...(env.PYTHONPATH || '').split(path.delimiter).filter(path.isAbsolute)].join(path.delimiter);
 env.PYTHONUTF8 = env.PYTHONUTF8 || '1';
 
 for (const [name, pre] of candidates) {

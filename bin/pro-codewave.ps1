@@ -17,7 +17,8 @@ if (-not $pkgDir) {
     }
 }
 $env:PROCODEWAVE_PKG_DIR = $pkgDir
-$env:PYTHONPATH = "$pkgDir;$homeDir;$($env:PYTHONPATH)"
+# an empty entry means the current (scanned) folder
+$env:PYTHONPATH = (@($pkgDir, $homeDir, $env:PYTHONPATH) | Where-Object { $_ }) -join ';'
 
 $pyBin = Join-Path $homeDir "venv\Scripts\python.exe"
 if (-not (Test-Path $pyBin)) { $pyBin = "python" }

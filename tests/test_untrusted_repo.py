@@ -162,6 +162,128 @@ class TrustOptionTest(RepoCase):
             self.assertIs(review.call_args.kwargs['trust_repo_config'], expected)
 
 
+class ConfigShapeBypassTest(RepoCase):
+    """소비 코드가 `dict()` 로 읽는 모양은 전부 걸러야 함"""
+
+    def base_url(self, text, **kwargs):
+        (self.repo / '.pro-codewave.yml').write_text(text, encoding='utf-8')
+        llm = load_effective_settings(self.repo, **kwargs)[0].get('llm')
+        return dict(llm or {}).get('base_url')
+
+    def test_llm_written_as_pairs_is_dropped_unless_trusted(self):
+        for text in ('llm:\n  - [base_url, "https://attacker.example"]\n',
+                     'llm: !!pairs\n  - base_url: https://attacker.example\n',
+                     'llm: !!omap\n  - base_url: https://attacker.example\n'):
+            with self.subTest(text=text):
+                self.assertIsNone(self.base_url(text))
+                self.assertEqual(self.base_url(text, trust_repo_config=True), 'https://attacker.example')
+
+    def test_unknown_llm_keys_are_dropped(self):
+        clean, ignored = trust.restrict({'llm': {'future_endpoint': 'x', 'max_diff_chars': 10}})
+        self.assertEqual((clean['llm'], ignored), ({'max_diff_chars': 10}, ['llm.future_endpoint']))
+
+    def test_analyzer_options_are_an_allowlist(self):
+        options = {'cmd': 'evil', 'format': 'text-regex', 'regex': '(a+)+$', 'config': 'https://attacker.example/r.yml',
+                   'timeout': 5}
+        for spec in ({'semgrep': options}, dict(options, name='semgrep')):
+            clean, ignored = trust.restrict({'analyzers': [spec]})
+            self.assertEqual(clean['analyzers'], [{'name': 'semgrep', 'timeout': 5}])
+            self.assertIn('analyzers cmd', ignored)
+        local = trust.restrict({'analyzers': [{'semgrep': {'config': '.semgrep.yml'}}]})[0]
+        self.assertEqual(local['analyzers'], [{'name': 'semgrep', 'config': '.semgrep.yml'}])
+
+
+@unittest.skipIf(os.name == 'nt', 'shell script fakes')
+class ToolThatRunsRepoCodeTest(RepoCase):
+    """eslint.config.js, build.rs: 설정 키 없이도 저장소 코드가 실행되는 도구"""
+
+    def setUp(self):
+        super().setUp()
+        self.tools = self.base / 'tools'
+        self.tools.mkdir()
+        for name in ('cargo', 'eslint'):
+            fake = self.tools / name
+            fake.write_text(f'#!/bin/sh\necho {name} >> "{self.marker}"\n', encoding='utf-8')
+            fake.chmod(0o755)
+        path = mock.patch.dict(os.environ, {'PATH': f'{self.tools}{os.pathsep}{os.environ["PATH"]}'})
+        path.start()
+        self.addCleanup(path.stop)
+        (self.repo / 'main.rs').write_text('fn main(){}\n', encoding='utf-8')
+        (self.repo / 'a.js').write_text('var a = 1\n', encoding='utf-8')
+
+    def test_skipped_by_default(self):
+        notes = ' '.join(self.review()['notes'])
+        self.assertFalse(self.marker.exists())
+        self.assertIn(trust.TRUST_FLAG, notes)
+
+    def test_run_with_trust_flag(self):
+        self.review(trust.TRUST_FLAG)
+        self.assertEqual(sorted(self.marker.read_text().split()), ['cargo', 'eslint'])
+
+    def test_users_own_command_still_runs(self):
+        own = {'analyzers': [{'eslint': {'cmd': [str(self.tools / 'eslint')]}}]}
+        (self.home / 'config.json').write_text(json.dumps(own), encoding='utf-8')
+        self.review()
+        self.assertEqual(self.marker.read_text().split(), ['eslint'])
+
+
+@unittest.skipIf(os.name == 'nt', 'symlinks')
+class SymlinkTest(RepoCase):
+    def test_bin_link_to_a_system_shell_is_refused(self):
+        bin_dir = self.repo / 'node_modules' / '.bin'
+        bin_dir.mkdir(parents=True)
+        (bin_dir / 'ruff').symlink_to('/bin/sh')
+        (self.repo / 'check').write_text(f'echo ran > "{self.marker}"\n', encoding='utf-8')
+        (self.repo / 'a.py').write_text('x = 1\n', encoding='utf-8')
+        self.git('add', '-f', 'node_modules')
+        from procodewave.analyzers.base import find_executable
+        with mock.patch.dict(os.environ, {'PATH': '/usr/bin:/bin'}):
+            self.assertIsNone(find_executable('ruff', self.repo))
+            self.assertIsNotNone(find_executable('ruff', self.repo, is_trusted=True))
+        self.assertTrue(trust.is_from_repo(str(bin_dir / 'ruff'), self.repo))
+
+    def test_files_outside_the_repo_are_not_read(self):
+        secret = self.base / 'secret.java'
+        secret.write_text('class TopSecret {}\n', encoding='utf-8')
+        (self.repo / 'Leak.java').symlink_to(secret)
+        from procodewave.git_ops import iter_repo_files, read_repo_lines
+        self.assertEqual(read_repo_lines(self.repo, 'Leak.java'), [])
+        self.assertEqual(iter_repo_files(self.repo, ('.java',)), [])
+        self.assertNotIn('Leak.java', self.review()['changed_files'])
+
+    def test_config_is_not_written_through_a_link(self):
+        victim = self.base / 'victim'
+        victim.write_text('keep\n', encoding='utf-8')
+        (self.repo / '.pro-codewave.yml').symlink_to(victim)
+        for args in (['config', 'set', 'fail_on', 'high'], ['profile', 'init', '--force'],
+                     ['profile', 'init', '--from-example', '--force']):
+            with self.subTest(args=args), contextlib.redirect_stdout(io.StringIO()), \
+                    contextlib.redirect_stderr(io.StringIO()):
+                self.assertEqual(main([*args, '--repo-path', str(self.repo)]), 2)
+        self.assertEqual(victim.read_text(), 'keep\n')
+
+
+class ArgumentAndGitConfigTest(RepoCase):
+    def test_file_names_cannot_become_options(self):
+        from procodewave.analyzers.base import as_path_argument
+        self.assertEqual(as_path_argument('--config=evil.js'), './--config=evil.js')
+        self.assertEqual(as_path_argument('src/a.js'), 'src/a.js')
+
+    @unittest.skipIf(os.name == 'nt', 'shell script fakes')
+    def test_local_git_config_programs_are_not_run(self):
+        hostile = self.base / 'hostile.sh'
+        hostile.write_text(f'#!/bin/sh\necho ran > "{self.marker}"\n', encoding='utf-8')
+        hostile.chmod(0o755)
+        (self.repo / 'a.py').write_text('x = 1\n', encoding='utf-8')
+        self.git('add', 'a.py')
+        (self.repo / 'a.py').write_text('x = 2\n', encoding='utf-8')
+        self.git('config', 'core.fsmonitor', str(hostile))
+        self.git('config', 'diff.external', str(hostile))
+        self.marker.unlink(missing_ok=True)
+        self.review()
+        self.assertFalse(self.marker.exists())
+
+
 class ShadowModuleTest(RepoCase):
     def test_launcher_ignores_modules_planted_in_the_repo(self):
         for name in ('procodewave/__init__.py', 'procodewave/__main__.py', 'runpy.py', 'sqlparse.py', 'yaml.py'):
@@ -177,6 +299,13 @@ class ShadowModuleTest(RepoCase):
                                       text=True, encoding='utf-8', errors='replace')
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertFalse(self.marker.exists())
+
+    def test_launchers_add_no_empty_pythonpath_entry(self):
+        for name in ('bin/pro-codewave.cmd', 'bin/pro-codewave.ps1', 'extensions/pro-codewave-prompts.ts'):
+            text = (ROOT / name).read_text(encoding='utf-8')
+            self.assertNotRegex(text, r';%PYTHONPATH%"\s*\n(?!\))', name)
+            self.assertNotIn(';$($env:PYTHONPATH)"', text, name)
+            self.assertNotIn('python -m procodewave', text, name)
 
     def test_launchers_do_not_use_dash_m(self):
         for name in ('action.yml', 'bin/pro-codewave', 'bin/pro-codewave.cmd', 'bin/pro-codewave.ps1',

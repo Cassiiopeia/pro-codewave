@@ -15,8 +15,8 @@ function resolveHome(): string {
 function resolveCommand(): string {
   const home = resolveHome();
   return process.platform === "win32"
-    ? path.join(home, "bin", "procodewave.cmd")
-    : path.join(home, "bin", "procodewave");
+    ? path.join(home, "bin", "pro-codewave.cmd")
+    : path.join(home, "bin", "pro-codewave");
 }
 
 export default function assistDevExtension(pi: ExtensionAPI) {
@@ -60,13 +60,13 @@ export default function assistDevExtension(pi: ExtensionAPI) {
       return;
     }
     const command = resolveCommand();
-    const skillPath = path.join(PACKAGE_ROOT, "skills", "procodewave", "SKILL.md");
+    const skillPath = path.join(PACKAGE_ROOT, "skills", "pro-codewave", "SKILL.md");
     const guidance = [
       "## ProCodeWave Assistant",
-      `- **CLI Runner:** \`${command}\` (fallback: \`PYTHONPATH="${PACKAGE_ROOT}" python -m procodewave\`)`,
-      `- **사전 참조 (설계·신규 작성·리팩터링·라이브러리 선택 시):** \`pro-codewave cache-dir\`로 현재 저장소의 공용 캐시 경로를 확인한 뒤 \`endpoint_mapping.json\`, \`sql_mapping.json\`, \`joern_callgraph.json\`과 저장소 의존성을 먼저 확인해 기존 호출 경로·SQL·형제 핸들러·보유 라이브러리 재사용 가능 여부를 점검하세요.`,
-      `- **변경 검증 (코드 작성·추가·수정·리팩터링·리뷰 시):** \`pro-codewave check --pre-commit\`을 실행하고 \`${skillPath}\`의 4대 자가 반론 게이트 및 보안 평가 기준으로 사이드이펙트를 점검하세요. (인덱스 미생성 시 \`pro-codewave init\` 실행 안내 후 \`git grep\` 폴백 사용)`,
-      `- **결함 수정 시 추가 결함 방지:** 단일 지점만 수정하지 말고 메서드 전 구간(진입부~폴백) null·예외 가드와 병렬 모듈·형제 경로(\`Controller → Service → DAO\`)의 동일 누락 여부를 \`git grep\`으로 동반 점검하세요.`,
+      `- **CLI Runner:** \`${command}\` (fallback: \`python "${PACKAGE_ROOT}/procodewave/launch.py"\`)`,
+      `- **Before designing, writing new code, refactoring or choosing a library:** find the shared cache with \`pro-codewave cache-dir\`, then read \`endpoint_mapping.json\`, \`sql_mapping.json\`, \`joern_callgraph.json\` and the repository dependencies to reuse existing call paths, SQL, sibling handlers and libraries.`,
+      `- **After changing or reviewing code:** run \`pro-codewave check --pre-commit\` and check side effects with the self-rebuttal gates and security criteria in \`${skillPath}\`. Without an index, suggest \`pro-codewave init\` and continue with \`git grep\`.`,
+      `- **When fixing a defect:** do not patch one spot only. Check null and exception guards through the whole method, and use \`git grep\` to find the same omission in parallel modules and sibling paths (\`Controller → Service → DAO\`).`,
     ].join("\n");
 
     const base = event?.systemPrompt ? `${event.systemPrompt}\n\n` : "";

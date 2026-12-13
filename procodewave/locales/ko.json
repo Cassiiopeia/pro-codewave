@@ -229,5 +229,7 @@
   "## ProCodeWave review (findings: {count})": "## ProCodeWave 리뷰 ({count}건)",
   "## ProCodeWave review (defects: {count})": "## ProCodeWave 리뷰 (결함 {count}건)",
   "[procodewave] No findings: no issue created": "[procodewave] 지적 사항 없음: Issue 생성 생략",
-  "[ProCodeWave] Code review: {repo} {range}": "[ProCodeWave] 코드리뷰: {repo} {range}"
+  "[ProCodeWave] Code review: {repo} {range}": "[ProCodeWave] 코드리뷰: {repo} {range}",
+  "{name}: skipped because this tool runs code from the repository (use {flag} if you trust it)": "{name}: 저장소의 코드를 실행하는 도구라 건너뜀 (믿을 수 있는 저장소라면 {flag})",
+  "{name} is a symbolic link and is not written": "{name} 이 심볼릭 링크라 쓰지 않습니다"
 }

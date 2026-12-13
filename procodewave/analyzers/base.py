@@ -50,15 +50,23 @@ def find_executable(name: str, repo_root: Path, is_trusted: bool = False) -> Opt
     if found:
         return found
     local = os.path.join(str(repo_root), 'node_modules', '.bin')
-    if os.path.isdir(local):
+    # tools inside the repository only when trusted
+    if is_trusted and os.path.isdir(local):
         return safe_which(name, guard, path=local)
     return None
 
 
-def run_process(args: Sequence[str], cwd: Path, timeout: int = 300) -> subprocess.CompletedProcess:
+def as_path_argument(path: str) -> str:
+    """Keep a file name starting with `-` from being read as an option."""
+    return './' + path if path.startswith('-') else path
+
+
+def run_process(args: Sequence[str], cwd: Path, timeout: int = 300,
+                env: Optional[Dict[str, str]] = None) -> subprocess.CompletedProcess:
     try:
         return subprocess.run(list(args), cwd=str(cwd), capture_output=True, text=True,
-                              encoding='utf-8', errors='replace', timeout=timeout)
+                              encoding='utf-8', errors='replace', timeout=timeout,
+                              env={**os.environ, **env} if env else None)
     except subprocess.TimeoutExpired:
         raise RuntimeError(t('`{name}` exceeded {seconds} seconds', name=os.path.basename(args[0]), seconds=timeout))
     except OSError as e:

@@ -73,13 +73,13 @@ def run(args, cwd, env):
     return subprocess.run(args, cwd=cwd, env=env, check=True, capture_output=True, text=True, encoding='utf-8')
 
 
-def demo_outputs(work: Path):
-    repo = work / 'shop'
+def demo_outputs(work: Path, lang: str):
+    repo = work / lang / 'shop'
     for name, body in DEMO.items():
         path = repo / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(body, encoding='utf-8')
-    env = dict(os.environ, PYTHONPATH=str(ROOT), PYTHONUTF8='1', PROCODEWAVE_HOME=str(work / 'home'))
+    env = dict(os.environ, PYTHONPATH=str(ROOT), PYTHONUTF8='1', PROCODEWAVE_HOME=str(work / 'home'), PROCODEWAVE_LANG=lang)
     run(['git', 'init', '-q'], repo, env)
     run(['git', 'add', '-A'], repo, env)
     run(['git', '-c', 'user.name=demo', '-c', 'user.email=demo@example.com', 'commit', '-qm', 'init'], repo, env)
@@ -146,10 +146,11 @@ def main():
         or shutil.which('google-chrome') or r'C:\Program Files\Google\Chrome\Application\chrome.exe'
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as temp:
         work = Path(temp)
-        terminal, markdown, session = demo_outputs(work)
-        full = command_line(COMMAND) + ansi_html(terminal)
+        outputs = {lang: demo_outputs(work, lang) for lang in TEXT}
+        fulls = {lang: command_line(COMMAND) + ansi_html(outputs[lang][0]) for lang in TEXT}
 
         for lang, t in TEXT.items():
+            full = fulls[lang]
             chips = ''.join(f'<span style="border:1px solid #3a466b;border-radius:99px;padding:6px 14px">{c}</span>'
                             for c in t['chips'])
             hero = f'''<div style="display:flex;gap:40px;align-items:center;height:568px">
@@ -160,26 +161,29 @@ def main():
 <div style="flex:1">{terminal_html(full)}</div></div>'''
             shoot(chrome, work, f'hero-{lang}', hero, 1280, 640).save(OUT / f'hero.{lang}.png', optimize=True)
 
-        _save_impact(chrome, work, markdown)
+        _save_impact(chrome, work, outputs['en'][1])
 
-        lines = full.split('\n')
-        frames, durations = [], []
-        for length in range(0, len(COMMAND) + 1, 4):
-            body = terminal_html(command_line(COMMAND[:length]))
-            frames.append(shoot(chrome, work, 'frame', body, 900, 460))
-            durations.append(70)
-        for count in (4, len(lines)):
-            frames.append(shoot(chrome, work, 'frame', terminal_html('\n'.join(lines[:count])), 900, 460))
-            durations.append(700 if count < len(lines) else 4000)
-        # 정지 화면으로 보여도 결과가 보이도록 완성 장면을 맨 앞에 둠
-        frames.insert(0, frames[-1])
-        durations.insert(0, 1500)
-        frames[0].save(OUT / 'demo.gif', save_all=True, append_images=frames[1:], duration=durations,
-                       loop=0, optimize=True)
+        for lang in TEXT:
+            suffix = '' if lang == 'en' else f'.{lang}'
+            full, session = fulls[lang], outputs[lang][2]
+            lines = full.split('\n')
+            frames, durations = [], []
+            for length in range(0, len(COMMAND) + 1, 4):
+                body = terminal_html(command_line(COMMAND[:length]))
+                frames.append(shoot(chrome, work, 'frame', body, 900, 460))
+                durations.append(70)
+            for count in (4, len(lines)):
+                frames.append(shoot(chrome, work, 'frame', terminal_html('\n'.join(lines[:count])), 900, 460))
+                durations.append(700 if count < len(lines) else 4000)
+            # 정지 화면으로 보여도 결과가 보이도록 완성 장면을 맨 앞에 둠
+            frames.insert(0, frames[-1])
+            durations.insert(0, 1500)
+            frames[0].save(OUT / f'demo{suffix}.gif', save_all=True, append_images=frames[1:], duration=durations,
+                           loop=0, optimize=True)
 
-        config = '\n'.join(command_line(line[2:]).rstrip() if line.startswith('$ ') else html.escape(line)
-                           for line in session.split('\n'))
-        shoot(chrome, work, 'config', terminal_html(config), 900, 330).save(OUT / 'config.png', optimize=True)
+            config = '\n'.join(command_line(line[2:]).rstrip() if line.startswith('$ ') else html.escape(line)
+                               for line in session.split('\n'))
+            shoot(chrome, work, 'config', terminal_html(config), 900, 330).save(OUT / f'config{suffix}.png', optimize=True)
 
 
 def _save_impact(chrome: str, work: Path, markdown: str):

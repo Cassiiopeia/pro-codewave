@@ -3,16 +3,24 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [1.4.1] - 2026-12-14
-### 보안 (1.4.0 이하 사용자는 업데이트하세요)
-신뢰할 수 없는 저장소(포크 PR 포함)를 검사하면 그 저장소가 임의 코드를 실행하거나 diff·API 키를 다른 서버로 보낼 수 있었습니다.
-- 저장소 설정의 `command` 분석기 `cmd` 와 LLM 접속 설정을 기본으로 무시. 허용은 `--trust-repo-config` 또는 사용자 설정
-- 저장소에 `procodewave/`·`runpy.py` 같은 파일을 두면 실행되던 문제 (GitHub Action, `npx`, git 훅, 셸 실행기)
-- 저장소에 커밋되었거나 루트에 놓인 실행 파일은 실행하지 않음
-- `-` 로 시작하는 `base` 값이 git 옵션으로 해석되던 문제
-### 수정
-- `pom.xml`·Gradle 파일이 없는 저장소에서 매퍼 XML 만 바꾸면 SQL 주입을 놓치던 문제
-### 변경
-- 저장소 설정으로 `command` 분석기나 LLM 접속을 쓰던 팀은 `--trust-repo-config` 를 붙이거나 사용자 설정으로 옮겨야 합니다
+### Security (update if you use 1.4.0 or earlier)
+Reviewing an untrusted repository (including a fork pull request) could run arbitrary code or send the diff and your LLM API key to another server.
+
+### Changed: behavior change, read before upgrading
+- The `.pro-codewave.yml` / `.json` inside the reviewed repository can no longer set commands or the LLM endpoint. It may set only `llm.model`, `llm.max_diff_chars`, `llm.provider: none` and the analyzer options `exts`, `severity`, `category`, `timeout`, `append_files` and a local `config`. Everything else is ignored with a warning.
+- ESLint and Cargo Clippy run code from the project they analyze, so they are now skipped by default.
+- **Output is now English by default.** For Korean use `--lang ko`, `PROCODEWAVE_LANG=ko`, `pro-codewave config set lang ko [--global]` or the Action input `lang: ko`. Scripts that match Korean output text must be updated.
+- The unused `sinks` setting was removed. A config file that still has it keeps working.
+- To keep the old behavior for a repository you trust, pass `--trust-repo-config` (Action input `trust-repo-config: true`, or `hook install --trust-repo-config`). To keep it for yourself only, move the settings to your user config (`pro-codewave config set ... --global`). Do not turn the flag on where fork pull requests are reviewed.
+
+### Fixed
+- Files planted in the repository (`procodewave/`, `runpy.py`, `sitecustomize.py`) could run through the GitHub Action, `npx`, git hooks or shell launchers
+- LLM settings written as a YAML pair list bypassed the settings filter
+- Executables committed to the repository, placed in its root or linked from its `node_modules/.bin` are not run
+- Links pointing outside the repository are not read or written
+- A `base` value or file name starting with `-` could be read as a command option
+- `core.fsmonitor`, external diff and textconv programs from the repository's `.git/config` are not run
+- SQL injection in a mapper XML was missed in repositories without `pom.xml` or Gradle files
 
 ## [1.4.0] - 2026-12-14
 ### 추가

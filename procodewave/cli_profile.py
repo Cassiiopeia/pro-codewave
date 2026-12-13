@@ -34,6 +34,7 @@ def _detect_profile(repo_root: Path):
 def _init_from_example(repo_root: Path, is_overwrite: bool) -> int:
     example = Path(__file__).resolve().parent.parent / "config.example.yml"
     target = repo_root / ".pro-codewave.yml"
+    config_store.require_regular_file(target)
     if not example.is_file():
         raise RuntimeError(t("Example file not found: {path}", path=example))
     if target.exists() and not is_overwrite:
@@ -57,6 +58,7 @@ def cmd_profile(args: argparse.Namespace) -> int:
     name = args.profile or detected
     analyzers = _scaffold_analyzers(name)
     target = repo_root / ".pro-codewave.yml"
+    config_store.require_regular_file(target)
     if target.exists() and not args.force:
         print("[procodewave] " + t("{path} already exists. Use --force to overwrite", path=target), file=sys.stderr)
         return 1
@@ -91,6 +93,8 @@ def _cmd_config_key(args: argparse.Namespace) -> int:
     value = key.parse(args.value) if args.config_cmd == "set" else None
     if args.config_cmd == "set":
         config_store.require_user_scope(args.key, value, args.is_global)
+    if not args.is_global:
+        config_store.require_regular_file(path)
     is_changed = config_store.write_value(path, args.key, value)
     if args.config_cmd == "unset":
         state = t("removed") if is_changed else t("is not set")

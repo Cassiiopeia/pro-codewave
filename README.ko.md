@@ -30,7 +30,7 @@ npx github:Cassiiopeia/pro-codewave review --working
 | 에이전트에게 시키기 | `npx skills add Cassiiopeia/pro-codewave` 후 "커밋 전 검사해줘" |
 | 팀 PR 에 자동 코멘트 | [GitHub Action](#github-action) |
 
-![터미널: review 명령이 MyBatis 매퍼의 SQL 주입 위험을 알려 줌](https://raw.githubusercontent.com/Cassiiopeia/pro-codewave/main/assets/demo.gif)
+![터미널: review 명령이 MyBatis 매퍼의 SQL 주입 위험을 알려 줌](https://raw.githubusercontent.com/Cassiiopeia/pro-codewave/main/assets/demo.ko.gif)
 
 ## 주요 기능
 
@@ -59,7 +59,6 @@ npx github:Cassiiopeia/pro-codewave review --working
 
 - 휴리스틱 검사라 오탐과 누락이 있습니다. 사람의 리뷰를 대신하지 않습니다.
 - 영향 경로 추적은 Java 웹 프로젝트만 됩니다.
-- 리포트는 현재 한국어만 지원합니다.
 
 ### 정확도
 
@@ -116,15 +115,29 @@ pro-codewave config get fail_on             # 적용되는 값
 pro-codewave config unset fail_on           # 기본값으로
 ```
 
-![config set 으로 fail_on 과 exclude 를 설정하는 터미널 화면](https://raw.githubusercontent.com/Cassiiopeia/pro-codewave/main/assets/config.png)
+![config set 으로 fail_on 과 exclude 를 설정하는 터미널 화면](https://raw.githubusercontent.com/Cassiiopeia/pro-codewave/main/assets/config.ko.png)
 
 YAML 파일의 주석은 보존합니다. `pyyaml` 이 없으면 새 파일은 `.pro-codewave.json` 으로 만듭니다. 옵션 설명은 [config.example.yml](config.example.yml), 합쳐진 결과는 `config show`.
 
+### 언어
+
+기본은 영어이며 한국어를 내장합니다.
+
+| 방법 | 적용 범위 |
+|---|---|
+| `--lang ko` | 명령 한 번 |
+| `PROCODEWAVE_LANG=ko` | 셸 또는 CI 작업 |
+| `pro-codewave config set lang ko --global` | 내 모든 저장소 |
+| `pro-codewave config set lang ko` | 이 저장소를 검사하는 모두 |
+| Action 입력 `lang: ko` | 워크플로 하나 |
+
+`--lang`, `PROCODEWAVE_LANG`, 저장소 설정, 사용자 설정 순으로 먼저 지정한 값이 적용됩니다. 언어 추가는 `procodewave/locales/` 에 파일 하나를 넣으면 됩니다.
+
 ### 신뢰할 수 없는 저장소
 
-검사 대상 저장소는 무엇을 실행할지, 코드가 어디로 갈지 정할 수 없습니다. 저장소 `.pro-codewave.yml` 의 분석기 `cmd`, `llm.engine`, `llm.provider`(`none` 제외), `llm.base_url`, `llm.api_key_env`, `llm.api_key` 는 **경고와 함께 무시**합니다. 사용자 설정(`config set … --global`)에 두거나, 믿을 수 있는 저장소에서만 `--trust-repo-config`(Action 입력 `trust-repo-config`)를 쓰세요. 포크 PR 을 검사하는 곳에서는 켜지 마세요.
+검사 대상 저장소는 무엇을 실행할지, 코드가 어디로 갈지 정할 수 없습니다. 저장소 `.pro-codewave.yml` 의 분석기 `cmd` 와 `exts`, `severity`, `category`, `timeout`, `append_files`, 로컬 `config` 이외의 분석기 옵션, 그리고 `model`, `max_diff_chars`, `provider: none` 이외의 모든 `llm` 키는 **경고와 함께 무시**합니다. 사용자 설정(`config set … --global`)에 두거나, 믿을 수 있는 저장소에서만 `--trust-repo-config`(Action 입력 `trust-repo-config`)를 쓰세요. 포크 PR 을 검사하는 곳에서는 켜지 마세요.
 
-설치돼 있는 외부 도구(eslint, cargo clippy 등)는 분석하면서 그 프로젝트의 코드를 실행할 수 있습니다.
+ESLint 와 Cargo Clippy 는 분석 대상 프로젝트의 코드(`eslint.config.js`, `build.rs`)를 실행하므로, `--trust-repo-config` 를 붙이거나 사용자 설정에 `cmd` 를 직접 두지 않으면 **건너뜁니다**. 플래그가 없으면 저장소 밖을 가리키는 링크 파일은 읽지 않고, 저장소 `node_modules/.bin` 의 도구도 실행하지 않습니다.
 
 ### LLM 리뷰
 
@@ -206,7 +219,7 @@ python -m unittest discover -s tests
 ```
 
 <!-- version-section -->
-## 최신 버전 : v1.4.0 (2026-12-14)
+## 최신 버전 : v1.4.1 (2026-12-14)
 
 [버전 기록](CHANGELOG.md)
 

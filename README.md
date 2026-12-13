@@ -32,7 +32,7 @@ Run it in the git repository you want to check. Nothing to install first (Node.j
 
 ![Terminal: the review command reports a SQL injection risk in a MyBatis mapper](https://raw.githubusercontent.com/Cassiiopeia/pro-codewave/main/assets/demo.gif)
 
-> CLI output and reports are currently in Korean.
+Output is English. For Korean run `pro-codewave config set lang ko --global` ([Language](#language)).
 
 ## What you get
 
@@ -61,7 +61,6 @@ A change that mixes languages runs every matching analyzer. Java web analysis is
 
 - These are heuristics: expect false positives and misses. It does not replace a human review.
 - Impact tracing is for Java web projects only.
-- Reports are Korean only for now.
 
 ### Accuracy
 
@@ -122,11 +121,25 @@ pro-codewave config unset fail_on           # back to the default
 
 Comments in the YAML file are kept. Without `pyyaml` a new file is written as `.pro-codewave.json`. Every option is described in [config.example.yml](config.example.yml); `config show` prints the merged result.
 
+### Language
+
+English is the default; Korean is built in.
+
+| How | Scope |
+|---|---|
+| `--lang ko` | one command |
+| `PROCODEWAVE_LANG=ko` | shell or CI job |
+| `pro-codewave config set lang ko --global` | all your repositories |
+| `pro-codewave config set lang ko` | this repository, for everyone who reviews it |
+| Action input `lang: ko` | one workflow |
+
+The first one set in this order wins: `--lang`, `PROCODEWAVE_LANG`, the repository file, the user config. Adding a language means adding one file in `procodewave/locales/`.
+
 ### Untrusted repositories
 
-The repository being reviewed cannot choose what runs or where your code goes. These keys in its `.pro-codewave.yml` are **ignored with a warning**: analyzer `cmd`, `llm.engine`, `llm.provider` (except `none`), `llm.base_url`, `llm.api_key_env`, `llm.api_key`. Put them in your user config (`config set … --global`), or pass `--trust-repo-config` (Action input `trust-repo-config`) for a repository you trust. Do not turn it on where fork pull requests are reviewed.
+The repository being reviewed cannot choose what runs or where your code goes. These keys in its `.pro-codewave.yml` are **ignored with a warning**: analyzer `cmd` and other analyzer options outside `exts`, `severity`, `category`, `timeout`, `append_files` and a local `config`; every `llm` key except `model`, `max_diff_chars` and `provider: none`. Put them in your user config (`config set … --global`), or pass `--trust-repo-config` (Action input `trust-repo-config`) for a repository you trust. Do not turn it on where fork pull requests are reviewed.
 
-External tools you have installed (eslint, cargo clippy and so on) may execute code from the project they analyze.
+ESLint and Cargo Clippy execute code from the project they analyze (`eslint.config.js`, `build.rs`), so they are **skipped** unless you pass `--trust-repo-config` or set their `cmd` in your user config. Without the flag, files that link outside the repository are not read and tools from the repository's `node_modules/.bin` are not run.
 
 ### LLM review
 
@@ -208,7 +221,7 @@ python -m unittest discover -s tests
 ```
 
 <!-- version-section -->
-## Latest version : v1.4.0 (2026-12-14)
+## Latest version : v1.4.1 (2026-12-14)
 
 [Version history](CHANGELOG.md)
 

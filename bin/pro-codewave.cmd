@@ -14,7 +14,13 @@ if "%PROCODEWAVE_PKG_DIR%"=="" (
     )
 )
 
-set "PYTHONPATH=%PROCODEWAVE_PKG_DIR%;%PROCODEWAVE_HOME%;%PYTHONPATH%"
+rem an empty PYTHONPATH entry means the current (scanned) folder, so never create one
+set "NoDefaultCurrentDirectoryInExePath=1"
+if defined PYTHONPATH (
+    set "PYTHONPATH=%PROCODEWAVE_PKG_DIR%;%PROCODEWAVE_HOME%;%PYTHONPATH%"
+) else (
+    set "PYTHONPATH=%PROCODEWAVE_PKG_DIR%;%PROCODEWAVE_HOME%"
+)
 
 set "PY_BIN=%PROCODEWAVE_HOME%\venv\Scripts\python.exe"
 if not exist "%PY_BIN%" set "PY_BIN=python"

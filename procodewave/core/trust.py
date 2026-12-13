@@ -6,40 +6,57 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from .profile import normalize_analyzers
+
 TRUST_FLAG = '--trust-repo-config'
-# keys that decide where code, diffs and API keys are sent
-USER_ONLY_LLM_KEYS = ('api_key', 'api_key_env', 'base_url', 'engine', 'provider')
+# allowlist: what a repository config may set. Everything else (cmd, LLM connection etc.) is dropped
+REPO_LLM_KEYS = ('model', 'max_diff_chars')
+REPO_ANALYZER_OPTIONS = ('config', 'exts', 'severity', 'category', 'timeout', 'append_files')
 
 
 def is_user_only(key: str, value: Any) -> bool:
     """Values not accepted from repository config, such as `llm.base_url`. `provider: none` (LLM off) is allowed."""
-    name = key.split('.', 1)[1] if key.startswith('llm.') else ''
+    if not key.startswith('llm.'):
+        return False
+    name = key.split('.', 1)[1]
     if name == 'provider' and str(value).lower() == 'none':
         return False
-    return name in USER_ONLY_LLM_KEYS
+    return name not in REPO_LLM_KEYS
 
 
-def _drop_commands(node: Any, found: List[str]) -> Any:
-    if isinstance(node, dict):
-        if 'cmd' in node:
-            found.append('analyzers cmd')
-        return {k: _drop_commands(v, found) for k, v in node.items() if k != 'cmd'}
-    if isinstance(node, list):
-        return [_drop_commands(v, found) for v in node]
-    return node
+def _restrict_analyzers(specs: Any, found: List[str]) -> List[Dict[str, Any]]:
+    # same parser as the consumer, so no notation can slip past
+    unreadable: List[str] = []
+    kept: List[Dict[str, Any]] = []
+    for name, options in normalize_analyzers(specs, unreadable):
+        safe: Dict[str, Any] = {}
+        for key, value in options.items():
+            # semgrep config: a rule file in the repository is fine, a remote URL is not
+            if key in REPO_ANALYZER_OPTIONS and not (key == 'config' and '://' in str(value)):
+                safe[key] = value
+            else:
+                found.append(f'analyzers {key}')
+        kept.append({**safe, 'name': name})
+    if unreadable:
+        found.append('analyzers (unreadable entry)')
+    return kept
 
 
 def restrict(data: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
     """A copy of the repository config without commands and LLM connection settings, plus the removed key names."""
     clean = copy.deepcopy(data)
     found: List[str] = []
-    if 'analyzers' in clean:
-        clean['analyzers'] = _drop_commands(clean['analyzers'], found)
+    if clean.get('analyzers'):
+        clean['analyzers'] = _restrict_analyzers(clean['analyzers'], found)
     llm = clean.get('llm')
     if isinstance(llm, dict):
         for name in [n for n in llm if is_user_only(f'llm.{n}', llm[n])]:
             del llm[name]
             found.append(f'llm.{name}')
+    elif llm:
+        # dict() also reads pair lists, so anything but a mapping is dropped whole
+        del clean['llm']
+        found.append('llm')
     paths = clean.get('paths')
     if isinstance(paths, dict):
         for prefix, sub in list(paths.items()):
@@ -47,6 +64,11 @@ def restrict(data: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
                 paths[prefix], nested = restrict(sub)
                 found += nested
     return clean, sorted(set(found))
+
+
+def is_outside_repo(path: Path, repo_root: Path) -> bool:
+    """A file that leaves the repository through a link (could expose files of the runner)."""
+    return not _is_inside(str(path), repo_root)
 
 
 def _is_inside(path: str, root: Path) -> bool:
@@ -57,23 +79,30 @@ def _is_inside(path: str, root: Path) -> bool:
         return False
 
 
-def is_from_repo(executable: str, repo_root: Path) -> bool:
-    """An executable committed to the repository or placed at its root (the scanned code could plant it)."""
-    if not _is_inside(executable, repo_root):
-        return False
-    path = Path(executable).resolve()
-    if path.parent == Path(repo_root).resolve():
+def _is_planted(path: Path, repo_root: Path) -> bool:
+    if path.parent == repo_root:
         return True
     done = subprocess.run(['git', '-C', str(repo_root), 'ls-files', '--error-unmatch', '--', str(path)],
                           capture_output=True)
     return done.returncode == 0
 
 
+def is_from_repo(executable: str, repo_root: Path) -> bool:
+    """An executable committed to the repository or placed at its root (the scanned code could plant it)."""
+    root = Path(repo_root).resolve()
+    literal = Path(os.path.abspath(executable))
+    literal = literal.parent.resolve() / literal.name
+    # check the link and its target (a link inside the repository may point to /bin/sh)
+    return any(_is_inside(str(p.parent), root) and _is_planted(p, root)
+               for p in (literal, Path(executable).resolve()))
+
+
 def safe_which(name: str, repo_root: Optional[Path], path: Optional[str] = None) -> Optional[str]:
     found = shutil.which(name, path=path)
-    if found and repo_root and is_from_repo(found, Path(repo_root)):
+    if not found or (repo_root and is_from_repo(found, Path(repo_root))):
         return None
-    return found
+    # relative PATH entry: the tool runs with the repository as cwd, so pin the absolute path
+    return os.path.abspath(found)
 
 
 def harden_process_environment() -> None:

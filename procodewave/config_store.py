@@ -113,6 +113,12 @@ def require_user_scope(key: str, value: Any, is_global: bool) -> None:
         raise ProfileError(t('`{key}` is not accepted from the repository config. Add --global', key=key))
 
 
+def require_regular_file(path: Path) -> None:
+    """A linked repository config could overwrite a file outside it (shell profile etc.)."""
+    if path.is_symlink():
+        raise ProfileError(t('{name} is a symbolic link and is not written', name=path.name))
+
+
 def target_path(repo_root: Optional[Path], is_global: bool) -> Path:
     if is_global:
         return user_config_path()

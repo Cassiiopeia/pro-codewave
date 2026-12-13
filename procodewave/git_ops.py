@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Dict, List, Optional
 from urllib.parse import urlparse
 
+from procodewave.core.trust import is_outside_repo
 from procodewave.i18n import t
 
 DIFF_EXCLUDE_ARGS = [
@@ -39,8 +40,11 @@ _file_lines_cache: Dict[tuple, List[str]] = {}
 
 
 def run_git(repo_root: Path, args: List[str]) -> subprocess.CompletedProcess:
+    # never run programs set in .git/config of a repository received as an archive
+    if args[:1] in (["diff"], ["show"]):
+        args = [args[0], "--no-ext-diff", "--no-textconv", *args[1:]]
     return subprocess.run(
-        ["git", "-C", str(repo_root), "-c", "core.quotepath=false", *args],
+        ["git", "-C", str(repo_root), "-c", "core.quotepath=false", "-c", "core.fsmonitor=false", *args],
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -190,7 +194,7 @@ def read_repo_lines(repo_root: Path, rel_path: str, commit_hash: Optional[str] =
             return lines
 
     full_path = repo_root / norm_rel
-    if full_path.exists() and full_path.is_file():
+    if full_path.exists() and full_path.is_file() and not is_outside_repo(full_path, repo_root):
         try:
             lines = full_path.read_text(encoding="utf-8", errors="ignore").splitlines()
             _file_lines_cache[cache_key] = lines
@@ -333,6 +337,6 @@ def iter_repo_files(repo_root: Path, suffixes: tuple) -> List[Path]:
     for root, dirs, files in os.walk(repo_root):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         for fname in files:
-            if fname.endswith(suffixes):
+            if fname.endswith(suffixes) and not is_outside_repo(Path(root) / fname, repo_root):
                 matched.append(Path(root) / fname)
     return matched

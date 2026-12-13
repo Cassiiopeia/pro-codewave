@@ -2,8 +2,9 @@
 # The file is a hint for AI agents as well as people. Each key is annotated with
 # [Meaning] [Choices] [How an agent should decide].
 # Rule: never write secrets (API keys etc.). Write only the NAME of the environment variable.
-# Security: analyzers `cmd` and llm.engine/provider (except none)/base_url/api_key_env/api_key in a
-#   repository file are ignored. Put them in the user config or apply them with `--trust-repo-config`.
+# Security: from a repository file only llm.model, llm.max_diff_chars, llm.provider: none and the analyzer
+#   options exts/severity/category/timeout/append_files/local config are accepted. Everything else (`cmd`
+#   etc.) is ignored; put it in the user config or apply it with `--trust-repo-config`.
 # The user layer (~/.pro-codewave/config.json) gives the defaults and this file overrides them.
 
 # [Meaning] Schema version. [Choices] 1. [Decide] always 1.

@@ -10,6 +10,7 @@ import subprocess
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from procodewave.core.trust import is_from_repo
 from procodewave.i18n import t
 from procodewave.git_ops import SKIP_DIRS, get_procodewave_home
 
@@ -145,7 +146,8 @@ def build_joern_callgraph(
 ) -> Dict[str, object]:
     out_file = cache_dir / "joern_callgraph.json"
     joern_bin = resolve_joern_bin()
-    if not joern_bin:
+    # Windows may find joern.bat of the current (scanned) directory first
+    if not joern_bin or is_from_repo(str(joern_bin), repo_root):
         return {
             "ok": False,
             "skipped": True,

@@ -13,6 +13,7 @@ from procodewave.core.finding import SEVERITY_ORDER, Finding, severity_rank, low
 from procodewave.core.report_view import build_report_md, render_terminal
 from procodewave.core.profile import Profile, resolve_profile
 from procodewave.core.settings import load_effective_settings
+from procodewave.core.trust import is_outside_repo
 
 _SARIF_LEVEL = {'critical': 'error', 'high': 'error', 'medium': 'warning', 'low': 'note', 'info': 'note'}
 _SECURITY_SCORE = {'critical': '9.5', 'high': '8.0', 'medium': '5.5', 'low': '3.0', 'info': '0.1'}
@@ -155,7 +156,8 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
 
     all_files = parse_diff(diff)
     excluded = make_excluder(data.get('exclude') or ([data['exclude']] if isinstance(data.get('exclude'), str) else []))
-    live: List[DiffFile] = [f for f in all_files if not f.deleted and not excluded(f.path)]
+    live: List[DiffFile] = [f for f in all_files if not f.deleted and not excluded(f.path)
+                            and not is_outside_repo(repo_root / f.path, repo_root)]
     changed = [f.path for f in live]
     diff = ''.join(f.text for f in all_files if not excluded(f.path))
     profile: Profile = resolve_profile(repo_root, changed, data=data, source=source, notes=notes)
