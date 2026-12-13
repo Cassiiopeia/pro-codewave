@@ -9,6 +9,8 @@ description = "Static diff analysis for side effects, sibling-call asymmetry and
 readme = "README.md"
 license = {text = "MIT"}
 requires-python = ">=3.9"
+authors = [{name = "Cassiiopeia"}]
+keywords = ["code-review", "static-analysis", "diff", "impact-analysis", "pre-commit", "security", "java", "spring", "mybatis"]
 dependencies = ["sqlparse", "beautifulsoup4"]
 
 [project.optional-dependencies]
@@ -18,6 +20,9 @@ yaml = ["pyyaml>=6"]
 pro-codewave = "procodewave.cli:main"
 
 [project.urls]
+Homepage = "https://cassiiopeia.github.io/pro-codewave/"
+Issues = "https://github.com/Cassiiopeia/pro-codewave/issues"
+Changelog = "https://github.com/Cassiiopeia/pro-codewave/blob/main/CHANGELOG.md"
 Repository = "https://github.com/Cassiiopeia/pro-codewave"
 
 [tool.setuptools.packages.find]
