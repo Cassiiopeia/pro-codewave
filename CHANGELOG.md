@@ -18,6 +18,7 @@ Reviewing an untrusted repository (including a fork pull request) could run arbi
 - Links pointing outside the repository are not read or written
 - A `base` value or file name starting with `-` could be read as a command option
 - `core.fsmonitor`, external diff and textconv programs from the repository's `.git/config` are not run
+- SQL injection in a mapper XML was missed in repositories without `pom.xml` or Gradle files
 
 ## [1.4.0] - 2026-12-14
 ### 추가

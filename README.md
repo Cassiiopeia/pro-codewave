@@ -55,7 +55,7 @@ Run it in the git repository you want to check. Nothing to install first (Node.j
 | Python · JS/TS · Go · Rust | Secrets, risky APIs, TLS verification off, plus installed linters |
 | Kotlin · C# · Dart · PHP · Ruby · Swift · others | Secrets and common risk patterns (no dedicated analysis) |
 
-A change that mixes languages runs every matching analyzer. Java web analysis is picked when the repository has `pom.xml` or a Gradle build file.
+A change that mixes languages runs every matching analyzer. Java web analysis is picked for Java files, MyBatis/iBatis mapper XML, or repositories with `pom.xml` / a Gradle build file.
 
 ## When it is not a fit
 
