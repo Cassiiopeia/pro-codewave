@@ -32,7 +32,7 @@ class Finding:
 
     @property
     def fingerprint(self) -> str:
-        """줄 이동에 안 흔들리는 식별자 (규칙, 파일, 근거 코드)"""
+        """Identifier that survives moved lines (rule, file, evidence code)"""
         basis = '|'.join((self.rule_id, self.file, ' '.join((self.evidence or self.message).split())))
         return hashlib.sha1(basis.encode('utf-8', 'replace')).hexdigest()[:20]
 
@@ -40,14 +40,14 @@ class Finding:
         return asdict(self)
 
 
-# 테스트 코드에서는 의도된 값이 대부분인 규칙 (실제 토큰 형식·개인키는 제외)
+# rules whose hits in test code are mostly intended (real token formats and private keys excluded)
 _LOWERED_IN_TESTS = {'generic.hardcoded-secret', 'generic.dynamic-eval', 'generic.os-command',
                      'generic.tls-verify-disabled'}
 _TEST_PATH = re.compile(r'(?:^|/)(?:tests?|testdata|__tests__|src/test)/|(?:_test\.go|_test\.py|\.(?:test|spec)\.[jt]sx?|Tests?\.java)$|(?:^|/)test_[^/]+\.py$')
 
 
 def lower_test_findings(findings: List['Finding']) -> List['Finding']:
-    """테스트 코드의 지적은 '낮음' (표시는 하되 병합을 막지 않음)"""
+    """Findings in test code are 'low' (shown, but they do not block a merge)"""
     for finding in findings:
         if finding.rule_id in _LOWERED_IN_TESTS and _TEST_PATH.search(finding.file):
             finding.severity = 'low'

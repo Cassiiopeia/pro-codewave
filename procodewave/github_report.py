@@ -1,13 +1,35 @@
-"""GitHub 연동: PR 코멘트(sticky) 또는 코드리뷰 Issue 자동 생성 (stdlib only)."""
+"""GitHub integration: sticky PR comment or automatic code review issue (stdlib only)."""
 import argparse
 import json
 import os
+import re
 import sys
+from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
+from procodewave import i18n
+from procodewave.i18n import t
+from procodewave.core.settings import resolve_language
 from procodewave.github_api import MARKER, select_sticky, truncate_body, make_api, _paginate, post_comment, post_issue  # noqa: F401
 from procodewave.github_context import ZERO_SHA, PR_EVENTS, _git, _prev_ref, resolve_range, _append_file  # noqa: F401
 from procodewave.github_core import _llm_key, run_review, _commit_meta, _core_available, _core_run, _core_review_dict, _publish_extras, run_check  # noqa: F401
 from procodewave.github_issue import ISSUE_NO, parse_issue_number, build_review_issue, _run_review_issue  # noqa: F401
+
+
+# hidden state of the sticky comment: `open` once it has reported findings, so wording never matters
+_STATE_RE = re.compile(r"<!-- procodewave-state:(open|clean) -->")
+# comments posted by 1.4.0 and earlier have no state marker and are Korean
+_LEGACY_RESOLVED, _LEGACY_CLEAN = "(해결됨)", "지적 사항 없음"  # legacy-korean: matches old comments
+
+
+def _state_marker(is_open: bool) -> str:
+    return f"<!-- procodewave-state:{'open' if is_open else 'clean'} -->"
+
+
+def _had_findings(previous_body: str) -> bool:
+    found = _STATE_RE.search(previous_body)
+    if found:
+        return found.group(1) == "open"
+    return _LEGACY_RESOLVED in previous_body or _LEGACY_CLEAN not in previous_body
 
 
 def _run_core_pr(a, api, payload, repo, root, token, base: str, head: str) -> int:
@@ -27,36 +49,40 @@ def _run_core_pr(a, api, payload, repo, root, token, base: str, head: str) -> in
         fc = res.count(a.fail_on)
     _append_file("GITHUB_OUTPUT", f"fail_count={fc}")
     if not number:
-        print("[procodewave] PR 번호를 찾을 수 없어 코멘트 생략 (step summary 만 기록)")
+        print(t("[procodewave] No PR number: comment skipped (step summary only)"))
         return 0
     if api is None and token and repo and not a.dry_run:
         api = make_api(token, os.environ.get("GITHUB_API_URL", "https://api.github.com"))
-    resolved = False
-    if api is not None and n == 0:
+    has_findings = n > 0 or bool(res.llm and (res.llm.get("defect_count") or res.llm.get("security_count")))
+    had_findings = False
+    if api is not None and not has_findings:
         try:
             prev = select_sticky(_paginate(api, f"/repos/{repo}/issues/{number}/comments"))
-            previous_body = (prev or {}).get("body") or ""
-            # 이전에도 지적이 없던 PR 은 '해결됨' 표시 제외
-            resolved = bool(prev) and ("(해결됨)" in previous_body or "지적 사항 없음" not in previous_body)
+            # a PR that never had findings is not marked "resolved"
+            had_findings = bool(prev) and _had_findings(prev.get("body") or "")
         except RuntimeError:
-            resolved = False
-    heading = f"## 🌊 ProCodeWave 리뷰{' (해결됨)' if resolved else ''}"
-    body = truncate_body(f"{MARKER}\n{heading}\n\n{res.report_md}", a.max_body_chars)
+            had_findings = False
+    # an incomplete run cannot claim the findings are resolved
+    resolved = had_findings and not res.failed_analyzers
+    heading = t("## 🌊 ProCodeWave review (resolved)") if resolved else t("## 🌊 ProCodeWave review")
+    state = _state_marker(has_findings or had_findings)
+    body = truncate_body(f"{MARKER}\n{state}\n{heading}\n\n{res.report_md}", a.max_body_chars)
     if a.dry_run:
-        print(f"[dry-run] PR #{number} 코멘트:\n{body}")
+        print(t("[dry-run] PR #{number} comment:\n{body}", number=number, body=body))
         return 0
     if api is None:
-        print("[procodewave] GITHUB_TOKEN/GITHUB_REPOSITORY 없음: 게시 생략 (step summary 만 기록)")
+        print(t("[procodewave] No GITHUB_TOKEN/GITHUB_REPOSITORY: not posted (step summary only)"))
         return 0
     try:
         url = post_comment(api, repo, int(number), body)
     except RuntimeError as e:
         if getattr(e, "code", None) == 403:
-            print(f"::notice::ProCodeWave: 쓰기 권한 없음(포크 PR 등). step summary 로 대체합니다. {e}")
+            print(t("::notice::ProCodeWave: no write permission (fork PR etc.). Using the step summary instead. {error}",
+                    error=e))
             return 0
-        print(f"[procodewave] 오류: {e}", file=sys.stderr)
+        print(t("[procodewave] Error: {error}", error=e), file=sys.stderr)
         return 2
-    print(f"[procodewave] 게시 완료: {url}")
+    print(t("[procodewave] Posted: {url}", url=url))
     _append_file("GITHUB_OUTPUT", f"comment_url={url}")
     _publish_extras(a, api, repo, res, head, int(number), root, base)
     return 0
@@ -83,11 +109,18 @@ def main(argv: Optional[List[str]] = None, api=None, check: Callable = run_check
     ap.add_argument("--inline", choices=["true", "false"], default="true")
     ap.add_argument("--fail-on", default="none",
                     choices=["none", "findings", "info", "low", "medium", "high", "critical"])
+    ap.add_argument("--lang", choices=i18n.available_languages(),
+                    help="Output language (default: PROCODEWAVE_LANG, the `lang` setting, else en)")
     a = ap.parse_args(argv)
 
+    root = os.environ.get("GITHUB_WORKSPACE") or os.getcwd()
+    with i18n.use(resolve_language(a.lang, Path(root), a.profile or None)):
+        return _report(a, api, check, root)
+
+
+def _report(a, api, check: Callable, root: str) -> int:
     event = os.environ.get("GITHUB_EVENT_NAME", "")
     repo = os.environ.get("GITHUB_REPOSITORY", "")
-    root = os.environ.get("GITHUB_WORKSPACE") or os.getcwd()
     payload: Dict[str, Any] = {}
     ep = os.environ.get("GITHUB_EVENT_PATH")
     if ep and os.path.isfile(ep):
@@ -105,7 +138,7 @@ def main(argv: Optional[List[str]] = None, api=None, check: Callable = run_check
     base, head = resolve_range(event, payload, root, a.base, a.head)
     print(f"[procodewave] event={event or '-'} range={base}..{head}")
     if _git(root, "diff", "--name-only", f"{base}..{head}") == "":
-        print("[procodewave] 변경 사항 없음: 게시 생략")
+        print(t("[procodewave] No changes: nothing posted"))
         _append_file("GITHUB_OUTPUT", "finding_count=0")
         return 0
     if core and mode == "comment":
@@ -118,33 +151,37 @@ def main(argv: Optional[List[str]] = None, api=None, check: Callable = run_check
     _append_file("GITHUB_STEP_SUMMARY", md)
     _append_file("GITHUB_OUTPUT", f"finding_count={count}")
 
-    footer = f"\n\n---\n_범위: `{base[:12]}..{head[:12]}`_"
-    heading = f"## ProCodeWave 리뷰 ({count}건)"
+    footer = "\n\n---\n" + t("_Range: `{range}`_", range=f"{base[:12]}..{head[:12]}")
+    heading = t("## ProCodeWave review (findings: {count})", count=count)
+    total = count
     if mode == "comment" and _llm_key(a.llm_provider):
         meta = {"repo": repo, "branch": os.environ.get("GITHUB_HEAD_REF", ""), "sha": head,
                 "subject": (payload.get("pull_request") or {}).get("title", ""), "author": "",
                 "changed_files": [x for x in _git(root, "diff", "--name-only", f"{base}..{head}").splitlines() if x]}
         rv = run_review(root, base, head, md, meta, a.llm_provider, a.llm_model, a.llm_base_url, count)
         md = rv.get("markdown") or md
-        heading = f"## ProCodeWave 리뷰 (결함 {int(rv.get('defect_count', 0)) + int(rv.get('security_count', 0))}건)"
+        total = int(rv.get("defect_count", 0)) + int(rv.get("security_count", 0))
+        heading = t("## ProCodeWave review (defects: {count})", count=total)
 
     if mode == "comment":
         number = (payload.get("pull_request") or payload.get("issue") or {}).get("number")
         if not number:
-            print("[procodewave] PR 번호를 찾을 수 없어 코멘트 생략 (step summary 만 기록)")
+            print(t("[procodewave] No PR number: comment skipped (step summary only)"))
             return 0
-        body = truncate_body(f"{MARKER}\n{heading}\n\n{md}{footer}", a.max_body_chars)
+        state = _state_marker(bool(count or total))
+        body = truncate_body(f"{MARKER}\n{state}\n{heading}\n\n{md}{footer}", a.max_body_chars)
         if a.dry_run:
-            print(f"[dry-run] PR #{number} 코멘트:\n{body}")
+            print(t("[dry-run] PR #{number} comment:\n{body}", number=number, body=body))
             return 0
         target = lambda ap_: post_comment(ap_, repo, int(number), body)
         out_key = "comment_url"
     else:
         if count == 0 and a.issue_when == "findings":
-            print("[procodewave] 지적 사항 없음: Issue 생성 생략")
+            print(t("[procodewave] No findings: no issue created"))
             return 0
-        title = f"[ProCodeWave] 코드리뷰: {repo} {base[:7]}..{head[:7]}"
-        body = truncate_body(f"## ProCodeWave 리뷰 ({count}건)\n\n{md}{footer}", a.max_body_chars)
+        title = t("[ProCodeWave] Code review: {repo} {range}", repo=repo, range=f"{base[:7]}..{head[:7]}")
+        heading = t("## ProCodeWave review (findings: {count})", count=count)
+        body = truncate_body(f"{heading}\n\n{md}{footer}", a.max_body_chars)
         if a.dry_run:
             print(f"[dry-run] Issue '{title}':\n{body}")
             return 0
@@ -153,18 +190,19 @@ def main(argv: Optional[List[str]] = None, api=None, check: Callable = run_check
 
     if api is None:
         if not token or not repo:
-            print("[procodewave] GITHUB_TOKEN/GITHUB_REPOSITORY 없음: 게시 생략 (step summary 만 기록)")
+            print(t("[procodewave] No GITHUB_TOKEN/GITHUB_REPOSITORY: not posted (step summary only)"))
             return 0
         api = make_api(token, os.environ.get("GITHUB_API_URL", "https://api.github.com"))
     try:
         url = target(api)
     except RuntimeError as e:
         if getattr(e, "code", None) == 403:
-            print(f"::notice::ProCodeWave: 쓰기 권한 없음(포크 PR 등). step summary 로 대체합니다. {e}")
+            print(t("::notice::ProCodeWave: no write permission (fork PR etc.). Using the step summary instead. {error}",
+                    error=e))
             return 0
-        print(f"[procodewave] 오류: {e}", file=sys.stderr)
+        print(t("[procodewave] Error: {error}", error=e), file=sys.stderr)
         return 2
-    print(f"[procodewave] 게시 완료: {url}")
+    print(t("[procodewave] Posted: {url}", url=url))
     _append_file("GITHUB_OUTPUT", f"{out_key}={url}")
     return 0
 

@@ -18,7 +18,7 @@ PRESETS = {
     'gosec': {
         'cmd': ['gosec', '-fmt', 'sarif', '-quiet', './...'], 'format': 'sarif',
         'exts': ['.go'], 'append_files': False, 'category': 'security',
-        # cgo 는 저장소가 정한 컴파일 옵션을 실행
+        # cgo runs compiler options chosen by the repository
         'untrusted_env': {'CGO_ENABLED': '0'},
     },
     'cargo-clippy': {

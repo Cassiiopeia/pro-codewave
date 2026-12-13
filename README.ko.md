@@ -30,7 +30,7 @@ npx github:Cassiiopeia/pro-codewave review --working
 | 에이전트에게 시키기 | `npx skills add Cassiiopeia/pro-codewave` 후 "커밋 전 검사해줘" |
 | 팀 PR 에 자동 코멘트 | [GitHub Action](#github-action) |
 
-![터미널: review 명령이 MyBatis 매퍼의 SQL 주입 위험을 알려 줌](https://raw.githubusercontent.com/Cassiiopeia/pro-codewave/main/assets/demo.gif)
+![터미널: review 명령이 MyBatis 매퍼의 SQL 주입 위험을 알려 줌](https://raw.githubusercontent.com/Cassiiopeia/pro-codewave/main/assets/demo.ko.gif)
 
 ## 주요 기능
 
@@ -59,7 +59,6 @@ npx github:Cassiiopeia/pro-codewave review --working
 
 - 휴리스틱 검사라 오탐과 누락이 있습니다. 사람의 리뷰를 대신하지 않습니다.
 - 영향 경로 추적은 Java 웹 프로젝트만 됩니다.
-- 리포트는 현재 한국어만 지원합니다.
 
 ### 정확도
 
@@ -116,9 +115,23 @@ pro-codewave config get fail_on             # 적용되는 값
 pro-codewave config unset fail_on           # 기본값으로
 ```
 
-![config set 으로 fail_on 과 exclude 를 설정하는 터미널 화면](https://raw.githubusercontent.com/Cassiiopeia/pro-codewave/main/assets/config.png)
+![config set 으로 fail_on 과 exclude 를 설정하는 터미널 화면](https://raw.githubusercontent.com/Cassiiopeia/pro-codewave/main/assets/config.ko.png)
 
 YAML 파일의 주석은 보존합니다. `pyyaml` 이 없으면 새 파일은 `.pro-codewave.json` 으로 만듭니다. 옵션 설명은 [config.example.yml](config.example.yml), 합쳐진 결과는 `config show`.
+
+### 언어
+
+기본은 영어이며 한국어를 내장합니다.
+
+| 방법 | 적용 범위 |
+|---|---|
+| `--lang ko` | 명령 한 번 |
+| `PROCODEWAVE_LANG=ko` | 셸 또는 CI 작업 |
+| `pro-codewave config set lang ko --global` | 내 모든 저장소 |
+| `pro-codewave config set lang ko` | 이 저장소를 검사하는 모두 |
+| Action 입력 `lang: ko` | 워크플로 하나 |
+
+`--lang`, `PROCODEWAVE_LANG`, 저장소 설정, 사용자 설정 순으로 먼저 지정한 값이 적용됩니다. 언어 추가는 `procodewave/locales/` 에 파일 하나를 넣으면 됩니다.
 
 ### 신뢰할 수 없는 저장소
 
@@ -206,7 +219,7 @@ python -m unittest discover -s tests
 ```
 
 <!-- version-section -->
-## 최신 버전 : v1.4.0 (2026-12-14)
+## 최신 버전 : v1.4.1 (2026-12-14)
 
 [버전 기록](CHANGELOG.md)
 

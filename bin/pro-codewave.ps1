@@ -17,7 +17,7 @@ if (-not $pkgDir) {
     }
 }
 $env:PROCODEWAVE_PKG_DIR = $pkgDir
-# 빈 항목은 현재 폴더(검사 대상 저장소)를 뜻하므로 제외
+# an empty entry means the current (scanned) folder
 $env:PYTHONPATH = (@($pkgDir, $homeDir, $env:PYTHONPATH) | Where-Object { $_ }) -join ';'
 
 $pyBin = Join-Path $homeDir "venv\Scripts\python.exe"

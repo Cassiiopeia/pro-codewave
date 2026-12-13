@@ -1,8 +1,10 @@
-"""GitHub REST 호출, sticky 코멘트, 이슈 게시"""
+"""GitHub REST calls, sticky comment, issue posting"""
 import json
 import urllib.error
 import urllib.request
 from typing import Any, Callable, Dict, List, Optional
+
+from procodewave.i18n import t
 
 
 MARKER = "<!-- procodewave-review -->"
@@ -18,7 +20,7 @@ def select_sticky(comments: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
 def truncate_body(body: str, limit: int) -> str:
     if len(body) <= limit:
         return body
-    note = "\n\n> ⚠️ 리포트가 길어 일부만 표시됩니다 (report truncated)."
+    note = t("\n\n> ⚠️ The report is too long; only part of it is shown (report truncated).")
     return body[: max(0, limit - len(note))] + note
 
 

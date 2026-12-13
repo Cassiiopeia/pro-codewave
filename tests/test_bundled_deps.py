@@ -33,12 +33,10 @@ class BundledWheelsTest(unittest.TestCase):
 
 class IncompleteVerdictTest(unittest.TestCase):
     def test_clean(self):
-        self.assertTrue(headline([], ['안내']).startswith('✅'))
+        self.assertTrue(headline([]).startswith('✅'))
 
     def test_failed_analyzer_is_not_reported_as_clean(self):
-        for note in ('분석기 `java-web` 실패: RuntimeError: x', '분석기 `x` 로드 실패: E'):
-            with self.subTest(note=note):
-                self.assertTrue(headline([], [note]).startswith('⚠️'))
+        self.assertTrue(headline([], is_incomplete=True).startswith('⚠️'))
 
 
 if __name__ == '__main__':

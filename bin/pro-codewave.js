@@ -6,7 +6,7 @@ const fs = require('fs');
 
 const root = path.resolve(__dirname, '..');
 const args = process.argv.slice(2);
-// Windows 는 현재 폴더(검사 대상 저장소)의 python.exe 를 먼저 찾으므로 PATH 에서 직접 고른다
+// Windows finds python.exe of the current (scanned) folder first, so pick it from PATH here
 function resolve(name) {
   if (process.platform !== 'win32') return name;
   for (const dir of (process.env.PATH || '').split(path.delimiter)) {
@@ -23,7 +23,7 @@ const candidates = process.platform === 'win32'
   : [['python3', []], ['python', []]];
 
 const env = Object.assign({}, process.env);
-// 빈 항목·상대 경로는 검사 대상 폴더를 가리키므로 제외
+// empty and relative entries point into the scanned folder
 env.PYTHONPATH = [root, ...(env.PYTHONPATH || '').split(path.delimiter).filter(path.isAbsolute)].join(path.delimiter);
 env.PYTHONUTF8 = env.PYTHONUTF8 || '1';
 
@@ -36,6 +36,6 @@ for (const [name, pre] of candidates) {
   if (r.error) { console.error('[procodewave] ' + r.error.message); process.exit(1); }
   process.exit(r.status === null ? 1 : r.status);
 }
-console.error('[procodewave] Python 3.9+ 를 찾을 수 없습니다. python3 / python / py -3 중 하나를 설치하세요.');
-console.error('  내부망: 패키지 미러에서 Python 설치 후 다시 실행하세요. 외부망: https://www.python.org/downloads/');
+console.error('[procodewave] Python 3.9+ not found. Install one of python3 / python / py -3.');
+console.error('  Offline network: install Python from your package mirror and run again. Online: https://www.python.org/downloads/');
 process.exit(127);

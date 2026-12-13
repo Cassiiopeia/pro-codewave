@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from ..i18n import t
 from .languages import DEFAULT_ANALYZERS, EXTENSION_PROFILES, JAVA_MARKERS, profile_by_marker
 
 PROFILE_FILENAMES = ('.pro-codewave.yml', '.pro-codewave.yaml', '.pro-codewave.json')
@@ -23,7 +24,6 @@ class Profile:
     analyzers: List[Tuple[str, Dict[str, Any]]]
     exclude: List[str] = field(default_factory=list)
     llm: Dict[str, Any] = field(default_factory=dict)
-    sinks: Dict[str, Any] = field(default_factory=dict)
     fail_on: str = 'none'
     base: Optional[str] = None
     paths: List[Tuple[str, 'Profile']] = field(default_factory=list)  # (dir prefix, sub profile)
@@ -41,14 +41,15 @@ def _parse_text(text: str, suffix: str, notes: List[str], label: str) -> Dict[st
             try:
                 data = yaml.safe_load(text)
             except yaml.YAMLError as e:
-                raise ProfileError(f'{label}: YAML 구문 오류: {e}')
+                raise ProfileError(t('{label}: YAML syntax error: {error}', label=label, error=e))
             return data or {}
     try:
         return json.loads(text) if text.strip() else {}
     except ValueError as e:
         if suffix == '.json':
-            raise ProfileError(f'{label}: JSON 구문 오류: {e}')
-        notes.append(f'{label}: pyyaml 미설치로 읽지 못함 (pip install pyyaml 또는 .pro-codewave.json 사용) — 자동 감지로 진행')
+            raise ProfileError(t('{label}: JSON syntax error: {error}', label=label, error=e))
+        notes.append(t('{label}: not read because pyyaml is not installed (pip install pyyaml, or use .pro-codewave.json); '
+                       'continuing with auto-detection', label=label))
         return {}
 
 
@@ -60,14 +61,14 @@ def load_profile_data(repo_root: Path, profile_path: Optional[str] = None) -> Tu
         if not p.is_absolute():
             p = Path(repo_root) / p
         if not p.is_file():
-            raise ProfileError(f'프로파일 파일 없음: {profile_path}')
+            raise ProfileError(t('Profile file not found: {path}', path=profile_path))
     else:
         p = next((Path(repo_root) / n for n in PROFILE_FILENAMES if (Path(repo_root) / n).is_file()), None)
         if p is None:
             return {}, '', notes
     data = _parse_text(p.read_text(encoding='utf-8-sig'), p.suffix.lower(), notes, p.name)
     if not isinstance(data, dict):
-        raise ProfileError(f'{p.name}: 최상위는 매핑이어야 합니다')
+        raise ProfileError(t('{label}: the top level must be a mapping', label=p.name))
     return data, str(p), notes
 
 
@@ -75,7 +76,7 @@ _MAPPER_RE = re.compile(r'<!DOCTYPE\s+(?:mapper|sqlMap)\b|<mapper\s[^>]*\bnamesp
 
 
 def _is_sql_mapper(path: Path) -> bool:
-    """MyBatis/iBatis 매퍼. 빌드 파일이 없는 저장소(Ant 등)에서도 SQL 검사를 하기 위함."""
+    """MyBatis/iBatis mapper, so SQL checks also run in repositories without a build file (Ant etc.)."""
     try:
         with open(path, encoding='utf-8', errors='replace') as handle:
             return bool(_MAPPER_RE.search(handle.read(8192)))
@@ -84,13 +85,13 @@ def _is_sql_mapper(path: Path) -> bool:
 
 
 def detect_profile_names(base_dir: Path, changed_files: Iterable[str]) -> List[str]:
-    """변경 파일의 언어 전부 (파일 많은 순), 없으면 빌드 파일로 추정"""
+    """All languages of the changed files (most files first); guessed from build files when none."""
     counts: Dict[str, int] = {}
     java_skel = any((Path(base_dir) / n).is_file() for n in JAVA_MARKERS)
     for f in changed_files:
         ext = os.path.splitext(f)[1].lower()
         name = EXTENSION_PROFILES.get(ext)
-        # Maven/Gradle 프로젝트의 webapp 스크립트, MyBatis/Spring 설정
+        # webapp scripts and MyBatis/Spring config of Maven/Gradle projects
         if java_skel and ext in ('.js', '.xml'):
             name = 'java-web'
         elif ext == '.xml' and _is_sql_mapper(Path(base_dir) / f):
@@ -119,7 +120,7 @@ def normalize_analyzers(specs: Any, notes: List[str]) -> List[Tuple[str, Dict[st
             (k, v), = spec.items()
             out.append((str(k), dict(v) if isinstance(v, dict) else {}))
         else:
-            notes.append(f'analyzers 항목을 해석할 수 없어 건너뜀: {spec!r}')
+            notes.append(t('Skipped an analyzers entry that could not be parsed: {entry}', entry=repr(spec)))
     return out
 
 
@@ -130,7 +131,7 @@ def build_profile(data: Dict[str, Any], repo_root: Path, changed_files: List[str
     name = str(data.get('profile') or 'auto')
     names = [name]
     if name == 'auto':
-        # 여러 언어가 섞인 변경: 언어별 분석기를 모두 실행
+        # mixed-language change: run the analyzers of every language
         names = detect_profile_names(base_dir, changed_files)
         name = '+'.join(names)
     if data.get('analyzers'):
@@ -140,14 +141,14 @@ def build_profile(data: Dict[str, Any], repo_root: Path, changed_files: List[str
         analyzers = [(a, {}) for a in dict.fromkeys(merged)]
     fail_on = str(data.get('fail_on') or 'none').lower()
     if fail_on not in FAIL_ON_VALUES:
-        notes.append(f'fail_on 값 `{fail_on}` 은(는) 알 수 없어 none 으로 처리')
+        notes.append(t('Unknown fail_on value `{value}`; treated as none', value=fail_on))
         fail_on = 'none'
     exclude = data.get('exclude') or []
     if isinstance(exclude, str):
         exclude = [exclude]
     return Profile(
         name=name, analyzers=analyzers, exclude=[str(e) for e in exclude],
-        llm=dict(data.get('llm') or {}), sinks=dict(data.get('sinks') or {}),
+        llm=dict(data.get('llm') or {}),
         fail_on=fail_on, base=(str(data['base']) if data.get('base') else None), notes=notes,
     )
 

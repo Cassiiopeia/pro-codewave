@@ -7,7 +7,10 @@ import os
 import sys
 from dataclasses import asdict
 from pathlib import Path
+from procodewave import i18n
+from procodewave.i18n import t
 from procodewave.core.profile import ProfileError
+from procodewave.core.settings import resolve_language
 from procodewave.git_ops import resolve_repo_root
 from procodewave.cli_index import _write_meta, _check_index_staleness, cmd_init, cmd_check, cmd_cache_dir, cmd_doctor  # noqa: F401
 from procodewave.cli_profile import _detect_profile, _init_from_example, cmd_profile, cmd_config, cmd_hook  # noqa: F401
@@ -39,7 +42,7 @@ def cmd_review(args: argparse.Namespace) -> int:
     elif args.format == "sarif":
         text = json.dumps(result.to_sarif(), ensure_ascii=False, indent=2)
     elif args.format == "text" or (args.format == "auto" and not args.output and sys.stdout.isatty() and not args.llm):
-        # 터미널에서는 Markdown 원문 대신 색상 화면
+        # on a terminal show a colored screen instead of raw Markdown
         text = result.to_terminal(is_colored=sys.stdout.isatty() and "NO_COLOR" not in os.environ)
     else:
         text = result.report_md
@@ -47,10 +50,12 @@ def cmd_review(args: argparse.Namespace) -> int:
         out = Path(args.output)
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(text, encoding="utf-8")
-        print(f"[procodewave] 결과 저장: {out.resolve()} (프로파일 {result.profile_name}, 지적 {len(result.findings)}건)")
+        print(t("[procodewave] Result saved: {path} (profile {profile}, findings: {count})",
+                path=out.resolve(), profile=result.profile_name, count=len(result.findings)))
     else:
         print(text)
-        print(f"[procodewave] 프로파일 {result.profile_name}, 지적 {len(result.findings)}건", file=sys.stderr)
+        print(t("[procodewave] profile {profile}, findings: {count}",
+                profile=result.profile_name, count=len(result.findings)), file=sys.stderr)
     if args.format == "md" or args.output:
         for note in result.notes:
             print(f"[procodewave] note: {note}", file=sys.stderr)
@@ -64,8 +69,12 @@ def cmd_review(args: argparse.Namespace) -> int:
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="pro-codewave", description="Developer Local Pre-Commit ProCodeWave CLI")
     sub = parser.add_subparsers(dest="command", required=True)
+    # shared --lang option of every command
+    lang = argparse.ArgumentParser(add_help=False)
+    lang.add_argument("--lang", choices=i18n.available_languages(),
+                      help="Output language (default: PROCODEWAVE_LANG, the `lang` setting, else en)")
 
-    p_init = sub.add_parser("init", help="Build SQL/Endpoint/Joern indexes for a repository")
+    p_init = sub.add_parser("init", parents=[lang], help="Build SQL/Endpoint/Joern indexes for a repository")
     p_init.add_argument("--repo-path", help="Target git repository path (defaults to cwd)")
     p_init.add_argument("--index-dir", help="Custom cache directory")
     p_init.add_argument("--skip-joern", action="store_true", help="Skip Joern CPG generation")
@@ -73,7 +82,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_init.add_argument("--java-opts", default="-Xmx4g", help="JVM heap options for Joern (default: -Xmx4g)")
     p_init.set_defaults(func=cmd_init)
 
-    p_upd = sub.add_parser("update-index", help="Refresh indexes after git pull/merge")
+    p_upd = sub.add_parser("update-index", parents=[lang], help="Refresh indexes after git pull/merge")
     p_upd.add_argument("--repo-path", help="Target git repository path (defaults to cwd)")
     p_upd.add_argument("--index-dir", help="Custom cache directory")
     p_upd.add_argument("--skip-joern", action="store_true", help="Skip Joern rebuild")
@@ -81,7 +90,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_upd.add_argument("--java-opts", default="-Xmx4g", help="JVM heap options for Joern")
     p_upd.set_defaults(func=cmd_init)
 
-    p_chk = sub.add_parser("check", help="Analyze pre-commit local changes or a commit")
+    p_chk = sub.add_parser("check", parents=[lang], help="Analyze pre-commit local changes or a commit")
     p_chk.add_argument("--repo-path", help="Target git repository path (defaults to cwd)")
     p_chk.add_argument("--index-dir", help="Custom cache directory")
     p_chk.add_argument("--pre-commit", action="store_true", help="Inspect staged + unstaged + untracked changes (default)")
@@ -96,17 +105,17 @@ def build_parser() -> argparse.ArgumentParser:
     p_chk.add_argument("--fail-on", choices=["none", "findings"], default="none", help="Exit 1 when findings exist")
     p_chk.set_defaults(func=cmd_check)
 
-    p_cdir = sub.add_parser("cache-dir", help="Print resolved shared cache directory path for a repository")
+    p_cdir = sub.add_parser("cache-dir", parents=[lang], help="Print resolved shared cache directory path for a repository")
     p_cdir.add_argument("--repo-path", help="Target git repository path (defaults to cwd)")
     p_cdir.add_argument("--index-dir", help="Custom cache directory")
     p_cdir.set_defaults(func=cmd_cache_dir)
 
-    p_doc = sub.add_parser("doctor", help="Check local environment and index status")
+    p_doc = sub.add_parser("doctor", parents=[lang], help="Check local environment and index status")
     p_doc.add_argument("--repo-path", default=".", help="Optional git repository path")
     p_doc.add_argument("--index-dir", help="Custom cache directory")
     p_doc.set_defaults(func=cmd_doctor)
 
-    p_rev = sub.add_parser("review", help="Review a branch range / staged changes before opening a PR")
+    p_rev = sub.add_parser("review", parents=[lang], help="Review a branch range / staged changes before opening a PR")
     p_rev.add_argument("--repo-path", help="Target git repository path (defaults to cwd)")
     p_rev.add_argument("--base", help="Base ref (default: merge-base with default branch)")
     p_rev.add_argument("--head", default="HEAD", help="Head ref (default HEAD)")
@@ -130,10 +139,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_prof = sub.add_parser("profile", help="Detect or scaffold the .pro-codewave.yml profile")
     prof_sub = p_prof.add_subparsers(dest="profile_cmd", required=True)
-    p_pd = prof_sub.add_parser("detect", help="Print detected profile and analyzers")
+    p_pd = prof_sub.add_parser("detect", parents=[lang], help="Print detected profile and analyzers")
     p_pd.add_argument("--repo-path")
     p_pd.set_defaults(func=cmd_profile)
-    p_pi = prof_sub.add_parser("init", help="Write a starter .pro-codewave.yml")
+    p_pi = prof_sub.add_parser("init", parents=[lang], help="Write a starter .pro-codewave.yml")
     p_pi.add_argument("--repo-path")
     p_pi.add_argument("--profile", help="java-web | python | node | go | generic (default: detected)")
     p_pi.add_argument("--from-example", action="store_true", help="Copy config.example.yml with all comments")
@@ -142,11 +151,11 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_cfg = sub.add_parser("config", help="Show the effective settings (user + project)")
     cfg_sub = p_cfg.add_subparsers(dest="config_cmd", required=True)
-    p_cs = cfg_sub.add_parser("show")
+    p_cs = cfg_sub.add_parser("show", parents=[lang])
     p_cs.add_argument("--repo-path")
     p_cs.set_defaults(func=cmd_config)
     for cn, chelp in (("set", "Set a value"), ("get", "Print the effective value"), ("unset", "Remove a value")):
-        cp = cfg_sub.add_parser(cn, help=chelp)
+        cp = cfg_sub.add_parser(cn, parents=[lang], help=chelp)
         cp.add_argument("key", help="see `config keys`")
         if cn == "set":
             cp.add_argument("value", help="lists are comma separated")
@@ -154,12 +163,12 @@ def build_parser() -> argparse.ArgumentParser:
         cp.add_argument("--global", dest="is_global", action="store_true",
                         help="user config (~/.pro-codewave/config.json) instead of the repository file")
         cp.set_defaults(func=cmd_config)
-    cfg_sub.add_parser("keys", help="List configurable keys").set_defaults(func=cmd_config)
+    cfg_sub.add_parser("keys", parents=[lang], help="List configurable keys").set_defaults(func=cmd_config)
 
     p_hook = sub.add_parser("hook", help="Install/uninstall pre-push hook running `pro-codewave review`")
     hook_sub = p_hook.add_subparsers(dest="hook_cmd", required=True)
     for hn in ("install", "uninstall"):
-        hp = hook_sub.add_parser(hn)
+        hp = hook_sub.add_parser(hn, parents=[lang])
         hp.add_argument("--repo-path")
         if hn == "install":
             hp.add_argument("--fail-on", choices=["none", "low", "medium", "high", "critical", "findings"],
@@ -186,15 +195,26 @@ def _normalize_argv(argv):
     return out
 
 
+def _language(args: argparse.Namespace) -> str:
+    try:
+        repo_root = resolve_repo_root(getattr(args, "repo_path", None))
+    except (RuntimeError, OSError):
+        repo_root = None
+    # `profile init --profile` is a profile name, not a config file
+    profile_path = args.profile if args.command == "review" else None
+    return resolve_language(args.lang, repo_root, profile_path)
+
+
 def main(argv=None) -> int:
     parser = build_parser()
     args = parser.parse_args(_normalize_argv(argv))
-    try:
-        return int(args.func(args) or 0)
-    except (RuntimeError, ProfileError) as error:
-        # 사용자 입력 오류: traceback 없이 종료 코드 2
-        print(f"[procodewave] {error}", file=sys.stderr)
-        return 2
+    with i18n.use(_language(args)):
+        try:
+            return int(args.func(args) or 0)
+        except (RuntimeError, ProfileError) as error:
+            # user input error: exit code 2 without a traceback
+            print(f"[procodewave] {error}", file=sys.stderr)
+            return 2
 
 
 if sys.platform == "win32":

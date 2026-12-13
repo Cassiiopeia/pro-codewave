@@ -1,10 +1,11 @@
-"""리뷰 코어·LLM 실행과 결과 게시(SARIF, 인라인)"""
+"""Run the review core and LLM, publish the results (SARIF, inline)"""
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Dict, Optional
+from procodewave.i18n import get_language, t
 from procodewave.github_context import _git
 
 
@@ -17,7 +18,7 @@ def _llm_key(provider: str) -> str:
 
 def run_review(root: str, base: str, head: str, md: str, meta: Dict[str, Any],
                provider: str, model: str, base_url: str, count: int) -> Dict[str, Any]:
-    """API 키가 있으면 LLM 리뷰, 없으면 정적 결과만."""
+    """LLM review with an API key, static results only without one."""
     key = _llm_key(provider)
     if not key:
         return {"markdown": md, "defect_count": count, "security_count": 0, "llm_used": False}
@@ -56,7 +57,7 @@ def _core_available() -> bool:
 
 
 def _link_base(meta: Dict[str, Any], head: str) -> str:
-    """코드 줄 링크 앞부분 (레포 정보 없으면 빈 값)"""
+    """Prefix of code line links (empty without repository info)"""
     repo = meta.get("repo", "")
     return f"{os.environ.get('GITHUB_SERVER_URL', 'https://github.com')}/{repo}/blob/{head}" if repo else ""
 
@@ -82,7 +83,7 @@ def _core_review_dict(res) -> Dict[str, Any]:
 
 def _publish_extras(a, api, repo: str, res, head: str, pr_number: Optional[int], root: str,
                     base: str) -> None:
-    """SARIF 업로드 / 인라인 리뷰 / Check Run. 권한 없음은 노트만 남기고 계속."""
+    """SARIF upload / inline review / Check Run. Missing permission only leaves a note."""
     if api is None or a.dry_run:
         return
     from procodewave import github_sinks as sinks
@@ -96,27 +97,29 @@ def _publish_extras(a, api, repo: str, res, head: str, pr_number: Optional[int],
             from procodewave.git_ops import get_range_diff_text
             diff = get_range_diff_text(Path(root), base, head)
             r = sinks.post_pr_review(api, repo, pr_number, head, res.findings, diff,
-                                     f"ProCodeWave 인라인 리뷰 ({len(res.findings)}건)")
-            print(f"[procodewave] 인라인 {r['inline']}건, 중복 {r['duplicates']}건, 요약 이관 {len(r['overflow'])}건")
+                                     t("ProCodeWave inline review (findings: {count})", count=len(res.findings)))
+            print(t("[procodewave] inline: {inline}, duplicates: {duplicates}, moved to the summary: {overflow}",
+                    inline=r["inline"], duplicates=r["duplicates"], overflow=len(r["overflow"])))
         if pr_number:
             c = sinks.sync_check_run(api, repo, head, res.findings, a.fail_on)
             if c:
                 print(f"[procodewave] check run: {c}")
     except RuntimeError as e:
-        print(f"[procodewave] 부가 싱크 실패(무시): {e}", file=sys.stderr)
+        print(t("[procodewave] Extra output failed (ignored): {error}", error=e), file=sys.stderr)
 
 
 def run_check(repo_root: str, base: str, head: str) -> Dict[str, Any]:
     r = subprocess.run([sys.executable, str(Path(__file__).with_name("launch.py")), "check", "--repo-path", repo_root,
                         "--base", base, "--head", head, "--json"],
-                       capture_output=True, text=True, encoding="utf-8", errors="replace")
+                       capture_output=True, text=True, encoding="utf-8", errors="replace",
+                       env=dict(os.environ, PROCODEWAVE_LANG=get_language()))
     if r.returncode not in (0, 1):
-        raise RuntimeError(f"pro-codewave check 실패 (rc={r.returncode}): {r.stderr[-1000:]}")
+        raise RuntimeError(t("pro-codewave check failed (rc={code}): {detail}", code=r.returncode, detail=r.stderr[-1000:]))
     out = r.stdout
     try:
         return json.loads(out)
     except ValueError:
         i = out.find("{")
         if i < 0:
-            raise RuntimeError(f"procodewave JSON 파싱 실패: {r.stderr[-500:]}")
+            raise RuntimeError(t("Could not parse the procodewave JSON: {detail}", detail=r.stderr[-500:]))
         return json.loads(out[i:])

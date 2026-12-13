@@ -1,10 +1,10 @@
-"""파일 내용 해시 기반 증분 캐시: 바뀐 파일만 다시 파싱"""
+"""Incremental cache keyed by content hash: only changed files are parsed again"""
 import hashlib
 import json
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator, Tuple
 
-# 파서 출력 형태가 바뀌면 올림 (이전 캐시 무효)
+# bump when the parser output shape changes (invalidates old caches)
 CACHE_VERSION = 1
 
 
@@ -18,7 +18,7 @@ def _load(cache_file: Path) -> dict:
 
 def parse_with_cache(cache_file: Path, paths: Iterable[Path],
                      parse: Callable[[Path, str], Any]) -> Iterator[Tuple[Path, Any]]:
-    """(경로, 파싱 결과) 순회. 결과는 JSON 으로 저장 가능한 값"""
+    """Yield (path, parse result). Results must be JSON serializable"""
     previous, current = _load(cache_file), {}
     for path in paths:
         try:

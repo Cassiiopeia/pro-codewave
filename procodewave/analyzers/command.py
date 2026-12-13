@@ -9,6 +9,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 from procodewave.core.finding import SEVERITY_ORDER, Finding
 from procodewave.core.trust import TRUST_FLAG
+from procodewave.i18n import t
 
 from .base import (Analyzer, AnalyzerContext, AnalyzerSkipped, as_path_argument, find_executable,
                    normalize_path, run_process)
@@ -146,19 +147,19 @@ class CommandAnalyzer(Analyzer):
         opts = self._opts(ctx.options)
         cmd = opts.get('cmd')
         if not cmd:
-            raise AnalyzerSkipped(f'{self.name}: `cmd` 가 지정되지 않음')
+            raise AnalyzerSkipped(t('{name}: `cmd` is not set', name=self.name))
         files = self._files(opts, ctx.changed_files)
         if not files:
             return []
         args = _split_cmd(cmd)
-        # eslint.config.js, build.rs 처럼 저장소 코드를 실행하는 프리셋 (사용자가 cmd 를 직접 정하면 예외)
+        # presets that run repository code (eslint.config.js, build.rs), unless the user set `cmd` themselves
         is_blocked = bool(self.preset.get('runs_repo_code')) and not ctx.is_trusted and 'cmd' not in ctx.options
         exe = find_executable(args[0], ctx.repo_root, ctx.is_trusted)
         if not exe:
-            raise AnalyzerSkipped(f'{self.name}: 실행 파일 `{args[0]}` 없음 — 건너뜀')
+            raise AnalyzerSkipped(t('{name}: executable `{command}` not found; skipped', name=self.name, command=args[0]))
         if is_blocked:
-            raise AnalyzerSkipped(f'{self.name}: 저장소의 코드를 실행하는 도구라 건너뜀 '
-                                  f'(믿을 수 있는 저장소라면 {TRUST_FLAG})')
+            raise AnalyzerSkipped(t('{name}: skipped because this tool runs code from the repository '
+                                    '(use {flag} if you trust it)', name=self.name, flag=TRUST_FLAG))
         args[0] = exe
         files = [as_path_argument(f) for f in files]
         if '{files}' in args:
@@ -178,15 +179,16 @@ class CommandAnalyzer(Analyzer):
                 found = parse_sarif(json.loads(out), ctx.repo_root, self.name, **kw)
             except ValueError:
                 if proc.returncode not in (0, 1) or out.strip():
-                    raise RuntimeError(f'{self.name}: SARIF 출력을 해석할 수 없음 (rc={proc.returncode}) {(proc.stderr or out)[-200:].strip()}')
+                    raise RuntimeError(t('{name}: cannot parse the SARIF output (rc={code}) {detail}', name=self.name,
+                                       code=proc.returncode, detail=(proc.stderr or out)[-200:].strip()))
                 found = []
         elif fmt == 'json-lines':
             found = parse_json_lines(out, ctx.repo_root, self.name, **kw)
         elif fmt == 'text-regex':
             if not opts.get('regex'):
-                raise AnalyzerSkipped(f'{self.name}: text-regex 형식에는 `regex` 가 필요함')
+                raise AnalyzerSkipped(t('{name}: the text-regex format needs `regex`', name=self.name))
             found = parse_text_regex(out, str(opts['regex']), ctx.repo_root, self.name, **kw)
         else:
-            raise AnalyzerSkipped(f'{self.name}: 알 수 없는 format `{fmt}`')
+            raise AnalyzerSkipped(t('{name}: unknown format `{format}`', name=self.name, format=fmt))
         keep = set(ctx.changed_files)
         return [f for f in found if not f.file or f.file in keep]

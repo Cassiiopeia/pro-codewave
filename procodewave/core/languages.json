@@ -1,5 +1,5 @@
 {
-  "_comment": "언어 지원의 단일 원본. 언어 추가 = 여기에 항목 하나. markers 는 위에서부터 먼저 맞는 것 사용",
+  "_comment": "Single source of language support. Adding a language = one entry here. The first matching markers from the top win",
   "profiles": {
     "java-web": {"analyzers": ["java-web", "generic"], "extensions": [".java", ".jsp", ".jspf", ".tag", ".kt", ".kts"], "markers": ["pom.xml", "build.gradle", "build.gradle.kts"]},
     "python": {"analyzers": ["generic", "ruff", "bandit"], "extensions": [".py", ".pyi"], "markers": ["pyproject.toml", "requirements.txt", "setup.py", "Pipfile"]},

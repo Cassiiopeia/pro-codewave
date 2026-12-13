@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from procodewave import __version__
+from procodewave.i18n import t
 from procodewave.core.diffutil import DiffFile, filter_diff, make_excluder, parse_diff
 from procodewave.core.finding import SEVERITY_ORDER, Finding, severity_rank, lower_test_findings
 from procodewave.core.report_view import build_report_md, render_terminal
@@ -29,9 +30,11 @@ class ReviewResult:
     llm: Optional[dict] = None
     fail_on: str = 'none'
     label: str = ''
+    failed_analyzers: List[str] = field(default_factory=list)  # failed to load or run (not merely skipped)
 
     def to_terminal(self, is_colored: bool = True) -> str:
-        return render_terminal(self.label, self.profile_name, self.changed_files, self.findings, self.notes, is_colored)
+        return render_terminal(self.label, self.profile_name, self.changed_files, self.findings, self.notes, is_colored,
+                               is_incomplete=bool(self.failed_analyzers))
 
     def count(self, min_severity: str = 'info') -> int:
         floor = severity_rank(min_severity)
@@ -180,6 +183,7 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
     findings: List[Finding] = []
     extras: Dict[str, str] = {}
     used_names: List[str] = []
+    failed: List[str] = []
     for prof, files in groups:
         if not files:
             continue
@@ -190,10 +194,12 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
             try:
                 an = get_analyzer(name)
             except Exception as e:  # noqa: BLE001 - broken plugin must not kill the review
-                notes.append(f'분석기 `{name}` 로드 실패: {type(e).__name__}: {e}')
+                failed.append(name)
+                notes.append(t('Analyzer `{name}` failed to load: {error}', name=name,
+                               error=f'{type(e).__name__}: {e}'))
                 continue
             if an is None:
-                notes.append(f'알 수 없는 분석기 `{name}` — 건너뜀')
+                notes.append(t('Unknown analyzer `{name}`; skipped', name=name))
                 continue
             try:
                 if not an.applies(prof, files):
@@ -210,27 +216,32 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
             except AnalyzerSkipped as e:
                 notes.append(str(e))
             except Exception as e:  # noqa: BLE001 - one analyzer failing must not hide the others
-                notes.append(f'분석기 `{name}` 실패: {type(e).__name__}: {e}')
+                failed.append(name)
+                notes.append(t('Analyzer `{name}` failed: {error}', name=name, error=f'{type(e).__name__}: {e}'))
     findings = lower_test_findings(dedup(findings))
     profile_name = '+'.join(used_names) if used_names else profile.name
 
-    report_md = build_report_md(label, profile_name, changed, findings, notes, extras, link_base)
+    def render() -> str:
+        return build_report_md(label, profile_name, changed, findings, notes, extras, link_base,
+                               is_incomplete=bool(failed))
+
+    report_md = render()
     llm: Optional[dict] = None
     if use_llm:
         opts = {**profile.llm, **(llm_opts or {})}
         provider = str(opts.get('provider') or 'anthropic')
         engine = str(opts.get('engine') or 'api')
-        # CLI 엔진은 로그인된 도구를 쓰므로 API 키 불필요
+        # CLI engines use the logged-in tool, so no API key is needed
         key = _llm_key(provider, opts) if engine == 'api' and provider != 'none' else ''
         if engine == 'api' and not key:
-            notes.append('LLM 리뷰 건너뜀: 프로바이더 none 이거나 API 키 없음 (정적 결과만 출력)')
-            report_md = build_report_md(label, profile_name, changed, findings, notes, extras, link_base)
+            notes.append(t('LLM review skipped: provider is none or there is no API key (static results only)'))
+            report_md = render()
         else:
             from procodewave.llm_review import review_commit
             m = dict(_default_meta(repo_root, head or 'HEAD', changed))
             m.update(meta or {})
             m.setdefault('changed_files', changed)
-            static_md = build_report_md(label, profile_name, changed, findings, notes, extras, link_base)
+            static_md = render()
             llm = review_commit(diff, static_md, m, provider=provider, model=str(opts.get('model') or ''),
                                 api_key=key, base_url=str(opts.get('base_url') or ''),
                                 max_diff_chars=int(opts.get('max_diff_chars') or 120000),
@@ -238,8 +249,8 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
             if llm.get('llm_used'):
                 report_md = str(llm.get('markdown') or report_md)
             else:
-                notes.append('LLM 호출 실패 — 정적 결과만 출력')
-                report_md = build_report_md(label, profile_name, changed, findings, notes, extras, link_base)
+                notes.append(t('LLM call failed; static results only'))
+                report_md = render()
 
     return ReviewResult(findings=findings, notes=notes, profile_name=profile_name, changed_files=changed,
-                        report_md=report_md, llm=llm, fail_on=profile.fail_on, label=label)
+                        report_md=report_md, llm=llm, fail_on=profile.fail_on, label=label, failed_analyzers=failed)

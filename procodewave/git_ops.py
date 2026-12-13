@@ -11,6 +11,7 @@ from typing import Dict, List, Optional
 from urllib.parse import urlparse
 
 from procodewave.core.trust import is_outside_repo
+from procodewave.i18n import t
 
 DIFF_EXCLUDE_ARGS = [
     "--",
@@ -39,7 +40,7 @@ _file_lines_cache: Dict[tuple, List[str]] = {}
 
 
 def run_git(repo_root: Path, args: List[str]) -> subprocess.CompletedProcess:
-    # 압축 파일로 받은 저장소의 .git/config 가 정한 프로그램은 실행하지 않음
+    # never run programs set in .git/config of a repository received as an archive
     if args[:1] in (["diff"], ["show"]):
         args = [args[0], "--no-ext-diff", "--no-textconv", *args[1:]]
     return subprocess.run(
@@ -53,7 +54,7 @@ def run_git(repo_root: Path, args: List[str]) -> subprocess.CompletedProcess:
 
 def git_grep(repo_root: Path, options: List[str], pattern: str, revision: Optional[str],
              pathspecs: List[str]) -> subprocess.CompletedProcess:
-    """PCRE 우선 (macOS 의 -E 는 \\b, \\s 미지원). PCRE 없는 git 은 -E 로 넓게 찾고 호출부에서 재확인"""
+    """PCRE first (-E on macOS lacks \\b, \\s). Without PCRE, search broadly with -E and let the caller re-check"""
     tail = ([revision] if revision else []) + ["--", *pathspecs]
     result = run_git(repo_root, ["grep", *options, "-P", "-e", pattern, *tail])
     if result.returncode > 1:
@@ -77,7 +78,7 @@ def resolve_repo_root(repo_path: Optional[str] = None) -> Path:
         return Path(res.stdout.strip()).resolve()
     if (start / ".git").exists():
         return start
-    raise RuntimeError(f"Git 저장소 루트를 찾을 수 없습니다: {start}")
+    raise RuntimeError(t("Git repository root not found: {path}", path=start))
 
 
 def get_procodewave_home() -> Path:
@@ -223,7 +224,7 @@ def _diff_base_rev(repo_root: Path, commit_hash: str) -> str:
 
 
 def _is_binary(path: Path) -> bool:
-    # git 과 같은 기준: 앞부분에 NUL 바이트
+    # same rule as git: a NUL byte near the start
     with path.open("rb") as handle:
         return b"\0" in handle.read(8000)
 
@@ -254,15 +255,16 @@ def _synthetic_untracked_diff(repo_root: Path) -> str:
 
 
 def get_range_diff_text(repo_root: Path, base: str, head: str) -> str:
-    # `-` 로 시작하는 ref 는 git 옵션으로 해석됨 (--output 으로 파일 쓰기 가능)
+    # a ref starting with `-` is read as a git option (--output can write files)
     if base.startswith("-") or head.startswith("-"):
-        raise RuntimeError(f"ref 는 `-` 로 시작할 수 없습니다: {base} {head}")
+        raise RuntimeError(t("A ref cannot start with `-`: {base} {head}", base=base, head=head))
     res = run_git(repo_root, ["diff", f"{base}...{head}", *DIFF_EXCLUDE_ARGS])
     if res.returncode != 0:
         res = run_git(repo_root, ["diff", base, head, *DIFF_EXCLUDE_ARGS])
-    # 빈 결과와 구분 (없는 ref, 얕은 clone)
+    # distinct from an empty result (missing ref, shallow clone)
     if res.returncode != 0:
-        raise RuntimeError(f"비교할 수 없는 범위: {base}...{head} ({res.stderr.strip().splitlines()[0] if res.stderr.strip() else 'git diff 실패'})")
+        reason = res.stderr.strip().splitlines()[0] if res.stderr.strip() else t("git diff failed")
+        raise RuntimeError(t("Cannot compare the range: {base}...{head} ({reason})", base=base, head=head, reason=reason))
     return res.stdout or ""
 
 

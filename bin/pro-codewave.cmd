@@ -14,7 +14,7 @@ if "%PROCODEWAVE_PKG_DIR%"=="" (
     )
 )
 
-rem 빈 PYTHONPATH 항목은 현재 폴더(검사 대상 저장소)를 뜻하므로 만들지 않음
+rem an empty PYTHONPATH entry means the current (scanned) folder, so never create one
 set "NoDefaultCurrentDirectoryInExePath=1"
 if defined PYTHONPATH (
     set "PYTHONPATH=%PROCODEWAVE_PKG_DIR%;%PROCODEWAVE_HOME%;%PYTHONPATH%"

@@ -23,7 +23,7 @@ PAGES = {
             ('Where you work', 'CLI, pre-push hook, GitHub Action and agent skill share one engine.'),
             ('Your tools too', 'Runs ruff, bandit, eslint, gosec, clippy and semgrep when installed.'),
             ('Honest limits', 'Heuristics with false positives and misses. Accuracy is published in the README.')],
-        demo='Demo', note='CLI output is currently in Korean.', docs='Read the docs', github='GitHub', start='Get started'),
+        demo='Demo', note='Output is English by default; `pro-codewave config set lang ko --global` switches to Korean.', docs='Read the docs', github='GitHub', start='Get started'),
     'ko': dict(
         file='ko.html', other=('index.html', 'English'), title='ProCodeWave: 커밋 전 git diff 검사',
         tag='고친 한 줄이 어디까지 번지는지, 커밋하기 전에 알려 줍니다.',

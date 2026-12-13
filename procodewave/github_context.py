@@ -1,4 +1,4 @@
-"""Actions 이벤트 > 검사 범위, step 출력"""
+"""Actions event > range to check, step outputs"""
 import os
 import re
 import subprocess
@@ -21,7 +21,7 @@ def _git(repo_root: str, *args: str) -> str:
 
 
 def _prev_ref(repo_root: str, head: str) -> str:
-    """head 직전 태그, 없으면 head~1, 없으면 루트 커밋."""
+    """The tag before head, else head~1, else the root commit."""
     tag = _git(repo_root, "describe", "--tags", "--abbrev=0", f"{head}^")
     if tag:
         return tag

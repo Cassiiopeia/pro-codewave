@@ -1,8 +1,9 @@
-"""기본 브랜치 push > 코드 리뷰 이슈"""
+"""Default branch push > code review issue"""
 import os
 import re
 import sys
 from typing import Any, Dict, Optional, Tuple
+from procodewave.i18n import N_, t
 from procodewave.github_context import ZERO_SHA, _append_file, _git
 from procodewave.github_core import _commit_meta, _core_review_dict, _core_run, _publish_extras, run_review
 from procodewave.github_api import _paginate, make_api, truncate_body
@@ -12,7 +13,7 @@ ISSUE_NO = re.compile(r"#(\d+)")
 
 
 def parse_issue_number(*texts: str) -> Optional[int]:
-    """브랜치명 → 커밋 제목 순으로 첫 `#123` 의 번호."""
+    """Number of the first `#123`, searching the branch name then the commit subject."""
     for t in texts:
         m = ISSUE_NO.search(t or "")
         if m:
@@ -22,26 +23,28 @@ def parse_issue_number(*texts: str) -> Optional[int]:
 
 def build_review_issue(meta: Dict[str, Any], review: Dict[str, Any],
                         linked_issue: Optional[Dict[str, Any]] = None) -> Tuple[str, str]:
-    """코드 리뷰 이슈의 (제목, 본문). meta: repo, branch, sha, subject, author,
+    """(title, body) of the code review issue. meta: repo, branch, sha, subject, author,
     email, login, clone_url, changed_files."""
     d, s = int(review.get("defect_count", 0)), int(review.get("security_count", 0))
     n = d + s
     repo, sha = meta.get("repo", ""), meta.get("sha", "")
     subject = (meta.get("subject") or "").splitlines()[0] if meta.get("subject") else ""
     name = repo.split("/")[-1]
-    counts = [f"{label} {count}건" for label, count in (("결함", d), ("보안 주의", s)) if count]
-    suffix = f"({', '.join(counts)})" if n else "(특이 결함 없음)"
+    counts = [t(label, count=count) for label, count in
+              ((N_("defects: {count}"), d), (N_("security concerns: {count}"), s)) if count]
+    suffix = f"({', '.join(counts)})" if n else t("(no notable defects)")
     title = f"[{name}][{sha[:11]}] {subject} {suffix}"
     login = meta.get("login") or ""
-    verdict = f"결함·사이드이펙트 **{d}건** · 보안 주의 **{s}건**" if n else "**특이 결함 없음**"
-    rows = [("커밋", f"`{sha}`"), ("브랜치", f"`{meta.get('branch', '')}`"),
-            ("작성자", f"`{login}`" if login else meta.get("author", ""))]
+    verdict = (t("Defects and side effects: **{defects}** · Security concerns: **{security}**", defects=d, security=s)
+               if n else t("**No notable defects**"))
+    rows = [(t("Commit"), f"`{sha}`"), (t("Branch"), f"`{meta.get('branch', '')}`"),
+            (t("Author"), f"`{login}`" if login else meta.get("author", ""))]
     if linked_issue and linked_issue.get("number"):
-        rows.append(("관련 이슈", f"#{linked_issue['number']} {linked_issue.get('title') or ''}".strip()))
-    # 작성자 이메일은 공개 이슈에 남기지 않음
-    # 위험 먼저, 커밋 정보는 아래
+        rows.append((t("Related issue"), f"#{linked_issue['number']} {linked_issue.get('title') or ''}".strip()))
+    # the author email is never written into a public issue
+    # risk first, commit details below
     lines = [verdict, "", (review.get("markdown") or "").strip(), "", "---", "",
-             "| 항목 | 내용 |", "|:--|:--|"] + [f"| {key} | {value} |" for key, value in rows] + [""]
+             t("| Item | Detail |"), "|:--|:--|"] + [f"| {key} | {value} |" for key, value in rows] + [""]
     return title, "\n".join(lines)
 
 
@@ -60,10 +63,10 @@ def _run_review_issue(a, api, check, payload, repo, root, token, core: bool = Fa
         try:
             for it in _paginate(api, f"/repos/{repo}/issues?state=all&labels=code-review"):
                 if (it.get("title") or "").startswith(prefix) and "pull_request" not in it:
-                    print(f"[procodewave] 이미 존재: {it.get('html_url', '')} 생략")
+                    print(t("[procodewave] Already exists: {url}; skipped", url=it.get("html_url", "")))
                     return 0
         except RuntimeError as e:
-            print(f"[procodewave] 중복 조회 실패(무시): {e}", file=sys.stderr)
+            print(t("[procodewave] Duplicate lookup failed (ignored): {error}", error=e), file=sys.stderr)
     if core:
         res = _core_run(a, root, base, sha, meta)
         md = res.report_md
@@ -82,7 +85,7 @@ def _run_review_issue(a, api, check, payload, repo, root, token, core: bool = Fa
     if core:
         _append_file("GITHUB_OUTPUT", f"fail_count={res.count(a.fail_on) if a.fail_on not in ('none', 'findings') else (n if a.fail_on == 'findings' else 0)}")
     if n == 0 and a.issue_when == "findings":
-        print("[procodewave] 결함 없음: Issue 생성 생략")
+        print(t("[procodewave] No defects: no issue created"))
         return 0
     linked = None
     num = parse_issue_number(meta["branch"], meta["subject"])
@@ -99,7 +102,7 @@ def _run_review_issue(a, api, check, payload, repo, root, token, core: bool = Fa
         print(f"[dry-run] Issue '{title}':\n{body}")
         return 0
     if api is None:
-        print("[procodewave] GITHUB_TOKEN/GITHUB_REPOSITORY 없음: 게시 생략 (step summary 만 기록)")
+        print(t("[procodewave] No GITHUB_TOKEN/GITHUB_REPOSITORY: not posted (step summary only)"))
         return 0
     labels = ["code-review"] + (["defects"] if n else [])
     try:
@@ -121,11 +124,11 @@ def _run_review_issue(a, api, check, payload, repo, root, token, core: bool = Fa
             r = api("POST", f"/repos/{repo}/issues", data)
     except RuntimeError as e:
         if getattr(e, "code", None) == 403:
-            print(f"::notice::ProCodeWave: 쓰기 권한 없음. {e}")
+            print(t("::notice::ProCodeWave: no write permission. {error}", error=e))
             return 0
-        print(f"[procodewave] 오류: {e}", file=sys.stderr)
+        print(t("[procodewave] Error: {error}", error=e), file=sys.stderr)
         return 2
     url = (r or {}).get("html_url", "")
-    print(f"[procodewave] 게시 완료: {url}")
+    print(t("[procodewave] Posted: {url}", url=url))
     _append_file("GITHUB_OUTPUT", f"issue_url={url}")
     return 0

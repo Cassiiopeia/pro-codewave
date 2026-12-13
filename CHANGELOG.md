@@ -9,6 +9,9 @@ Reviewing an untrusted repository (including a fork pull request) could run arbi
 ### Changed: behavior change, read before upgrading
 - The `.pro-codewave.yml` / `.json` inside the reviewed repository can no longer set commands or the LLM endpoint. It may set only `llm.model`, `llm.max_diff_chars`, `llm.provider: none` and the analyzer options `exts`, `severity`, `category`, `timeout`, `append_files` and a local `config`. Everything else is ignored with a warning.
 - ESLint and Cargo Clippy run code from the project they analyze, so they are now skipped by default.
+- **Output is now English by default.** For Korean use `--lang ko`, `PROCODEWAVE_LANG=ko`, `pro-codewave config set lang ko [--global]` or the Action input `lang: ko`. Scripts that match Korean output text must be updated.
+- The unused `sinks` setting was removed. A config file that still has it keeps working.
+- These changes ship as a patch release for the security fix, so `Cassiiopeia/pro-codewave@v1` picks them up.
 - To keep the old behavior for a repository you trust, pass `--trust-repo-config` (Action input `trust-repo-config: true`, or `hook install --trust-repo-config`). To keep it for yourself only, move the settings to your user config (`pro-codewave config set ... --global`). Do not turn the flag on where fork pull requests are reviewed.
 
 ### Fixed

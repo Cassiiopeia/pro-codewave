@@ -1,4 +1,4 @@
-"""Java/XML 소스 해석: 감싸는 메서드, SQL id, diff 변경 지점"""
+"""Java/XML source parsing: enclosing method, SQL id, diff change points"""
 import re
 from pathlib import Path
 from procodewave.git_ops import git_grep, read_repo_lines, run_git

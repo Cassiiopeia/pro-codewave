@@ -32,7 +32,7 @@ Run it in the git repository you want to check. Nothing to install first (Node.j
 
 ![Terminal: the review command reports a SQL injection risk in a MyBatis mapper](https://raw.githubusercontent.com/Cassiiopeia/pro-codewave/main/assets/demo.gif)
 
-> CLI output and reports are currently in Korean.
+Output is English. For Korean run `pro-codewave config set lang ko --global` ([Language](#language)).
 
 ## What you get
 
@@ -61,7 +61,6 @@ A change that mixes languages runs every matching analyzer. Java web analysis is
 
 - These are heuristics: expect false positives and misses. It does not replace a human review.
 - Impact tracing is for Java web projects only.
-- Reports are Korean only for now.
 
 ### Accuracy
 
@@ -121,6 +120,20 @@ pro-codewave config unset fail_on           # back to the default
 ![Terminal session setting fail_on and exclude with config set](https://raw.githubusercontent.com/Cassiiopeia/pro-codewave/main/assets/config.png)
 
 Comments in the YAML file are kept. Without `pyyaml` a new file is written as `.pro-codewave.json`. Every option is described in [config.example.yml](config.example.yml); `config show` prints the merged result.
+
+### Language
+
+English is the default; Korean is built in.
+
+| How | Scope |
+|---|---|
+| `--lang ko` | one command |
+| `PROCODEWAVE_LANG=ko` | shell or CI job |
+| `pro-codewave config set lang ko --global` | all your repositories |
+| `pro-codewave config set lang ko` | this repository, for everyone who reviews it |
+| Action input `lang: ko` | one workflow |
+
+The first one set in this order wins: `--lang`, `PROCODEWAVE_LANG`, the repository file, the user config. Adding a language means adding one file in `procodewave/locales/`.
 
 ### Untrusted repositories
 
@@ -208,7 +221,7 @@ python -m unittest discover -s tests
 ```
 
 <!-- version-section -->
-## Latest version : v1.4.0 (2026-12-14)
+## Latest version : v1.4.1 (2026-12-14)
 
 [Version history](CHANGELOG.md)
 

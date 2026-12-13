@@ -1,7 +1,8 @@
-"""변경 누락 검사: 동반 호출, 미사용 DTO getter"""
+"""Missed-change checks: companion calls, unused DTO getters"""
 import re
 from pathlib import Path
 from procodewave.git_ops import read_repo_lines
+from procodewave.i18n import t
 from typing import Dict, List, Optional, Tuple
 from .source import _git_grep_working_and_tracked
 
@@ -16,7 +17,7 @@ def _camel_words(name: str) -> set:
 
 
 def _is_query_builder(receiver: str, name: str) -> bool:
-    """MyBatis Example/Criteria 조회 조건 조립 (데이터를 바꾸지 않음)"""
+    """Builds MyBatis Example/Criteria query conditions (changes no data)"""
     return name == "createCriteria" or receiver.lower().endswith(("example", "criteria"))
 
 
@@ -118,7 +119,7 @@ def check_companion_call_inconsistencies(diff_text: str, repo_root: Path, commit
                 if has_comp:
                     matched_count += 1
                 else:
-                    branch = "동일 파일 내 다른 분기"
+                    branch = t("another branch in the same file")
                     for b_off in range(1, 35):
                         if idx - b_off >= 0:
                             prev_l = flines[idx - b_off].strip()
@@ -135,7 +136,7 @@ def check_companion_call_inconsistencies(diff_text: str, repo_root: Path, commit
                             "snippet": ln.strip(),
                         }
                     )
-        # 짝이 함께 있는 곳이 빠진 곳보다 적으면 관례로 보지 않음
+        # not a convention when fewer places have the pair than lack it
         if matched_count >= 1 and matched_count >= len(candidates):
             inconsistencies.extend(candidates)
 
@@ -230,7 +231,8 @@ def check_unused_dto_getters(
                     "dto_file": dto_file,
                     "getter_name": gname,
                     "field_name": field_name,
-                    "message": f"신규 DTO 필드 '{field_name}'({gname})가 추가되었으나 조회/내보내기 등 호출처가 0건입니다.",
+                    "message": t("New DTO field '{field}' ({getter}) has no caller (no read, export etc.).",
+                                 field=field_name, getter=gname),
                 }
             )
     return unread_getters

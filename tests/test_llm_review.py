@@ -5,24 +5,24 @@ from procodewave import llm_review as lr
 META = {"repo": "sample", "branch": "feature/#12", "sha": "a" * 40, "subject": "fix x",
         "author": "Kim <k@x.com>", "changed_files": ["a.java", "b.jsp"]}
 
-LLM_MD = """## 1. 변경 요약 및 영향 범위
-- **변경 파일**: `a.java`
+LLM_MD = """## 1. Change summary and impact
+- **Changed files**: `a.java`
 
 ---
 
-## 2. 사이드이펙트 및 결함 분석
+## 2. Side effects and defects
 
-### [결함 1] 널 체크 누락
-- **위치**: `a.java` (lines 1-2)
+### [Defect 1] Missing null check
+- **Location**: `a.java` (lines 1-2)
 ```java
 x.foo(); // ❌
 ```
 
-### [결함 2] 두 번째
-- **위치**: `b.jsp` (lines 3-4)
+### [Defect 2] Second
+- **Location**: `b.jsp` (lines 3-4)
 
-### [보안 주의 1] 권한 우회
-- **위치**: `a.java` (lines 9-10)
+### [Security concern 1] Permission bypass
+- **Location**: `a.java` (lines 9-10)
 """
 
 DIFF = ("diff --git a/a.java b/a.java\n--- a/a.java\n+++ b/a.java\n@@ -1 +1 @@\n-a\n+b\n"
@@ -58,7 +58,7 @@ class Providers(unittest.TestCase):
         self.assertEqual(headers["anthropic-version"], "2023-06-01")
         self.assertEqual(payload["model"], "claude-sonnet-4-5")
         self.assertEqual(payload["max_tokens"], 8000)
-        self.assertIn("자가 반론", payload["system"])
+        self.assertIn("Self-rebuttal", payload["system"])
         user = payload["messages"][0]["content"]
         self.assertIn("static hints", user)
         self.assertIn("a.java", user)
@@ -66,7 +66,7 @@ class Providers(unittest.TestCase):
         self.assertTrue(r["llm_used"])
         self.assertEqual(r["defect_count"], 2)
         self.assertEqual(r["security_count"], 1)
-        self.assertTrue(r["markdown"].startswith("## 1. 변경 요약 및 영향 범위"))
+        self.assertTrue(r["markdown"].startswith("## 1. Change summary and impact"))
 
     def test_anthropic_custom_base_and_model(self):
         rec = Recorder(anthropic_resp(LLM_MD))
@@ -93,7 +93,7 @@ class Providers(unittest.TestCase):
 
 class Parsing(unittest.TestCase):
     def test_no_defects(self):
-        md = "## 1. 변경 요약 및 영향 범위\n- x\n\n---\n\n## 2. 사이드이펙트 및 결함 분석\n\n발견된 결함 없음\n"
+        md = "## 1. Change summary and impact\n- x\n\n---\n\n## 2. Side effects and defects\n\nNo defects found\n"
         r = lr.review_commit(DIFF, "", META, api_key="k", http_post=Recorder(anthropic_resp(md)))
         self.assertEqual((r["defect_count"], r["security_count"], r["llm_used"]), (0, 0, True))
 
@@ -104,11 +104,11 @@ class Parsing(unittest.TestCase):
         self.assertNotIn("```markdown", r["markdown"])
         self.assertEqual(r["defect_count"], 2)
         r = lr.review_commit(DIFF, "", META, api_key="k",
-                             http_post=Recorder(anthropic_resp("리뷰 결과입니다.\n\n" + LLM_MD)))
+                             http_post=Recorder(anthropic_resp("Here is the review.\n\n" + LLM_MD)))
         self.assertTrue(r["markdown"].startswith("## 1."))
 
     def test_inline_mentions_not_counted(self):
-        md = LLM_MD + "\n본문 중 `### [결함 9]` 언급\n  ### [결함 8] 들여쓰기\n"
+        md = LLM_MD + "\nMentioned in text `### [Defect 9]`\n  ### [Defect 8] indented\n"
         r = lr.review_commit(DIFF, "", META, api_key="k", http_post=Recorder(anthropic_resp(md)))
         self.assertEqual(r["defect_count"], 2)
 
@@ -119,8 +119,8 @@ class Truncation(unittest.TestCase):
         self.assertIn("diff --git a/a.java", out)
         self.assertNotIn("diff --git a/b.jsp", out)
         self.assertNotIn("diff --git a/c.xml", out)  # nothing after first dropped file
-        self.assertIn("b.jsp", out.split("생략")[-1])
-        self.assertIn("c.xml", out.split("생략")[-1])
+        self.assertIn("b.jsp", out.split("omitted")[-1])
+        self.assertIn("c.xml", out.split("omitted")[-1])
 
     def test_no_truncation_when_small(self):
         self.assertEqual(lr.truncate_diff(DIFF, 10 ** 6), DIFF)
@@ -135,7 +135,7 @@ class Truncation(unittest.TestCase):
         lr.review_commit(DIFF, "", META, api_key="k", max_diff_chars=300, http_post=rec)
         user = rec.calls[0][2]["messages"][0]["content"]
         self.assertNotIn("d" * 100, user)
-        self.assertIn("생략", user)
+        self.assertIn("omitted", user)
 
 
 class Fallback(unittest.TestCase):
@@ -143,11 +143,11 @@ class Fallback(unittest.TestCase):
         self.assertFalse(r["llm_used"])
         self.assertEqual((r["defect_count"], r["security_count"]), (0, 0))
         md = r["markdown"]
-        self.assertIn("## 1. 변경 요약 및 영향 범위", md)
-        self.assertIn("## 2. 사이드이펙트 및 결함 분석", md)
+        self.assertIn("## 1. Change summary and impact", md)
+        self.assertIn("## 2. Side effects and defects", md)
         self.assertIn("`a.java`, `b.jsp`", md)
         self.assertIn("STATIC-WARN-1", md)
-        self.assertIn("정적 분석 경고", md)
+        self.assertIn("Static analysis warnings", md)
 
     def test_no_key(self):
         called = []

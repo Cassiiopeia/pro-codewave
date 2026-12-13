@@ -1,13 +1,15 @@
-"""GitHub 싱크: SARIF 업로드, PR 인라인 리뷰, Check Run (stdlib only).
+"""GitHub outputs: SARIF upload, PR inline review, Check Run (stdlib only).
 
-`api(method, path, data=None)` 는 주입 가능하며 실패 시 `.code` 속성이 있는 RuntimeError 를 던진다
-(`github_report.make_api` 참고).
+`api(method, path, data=None)` is injectable and raises a RuntimeError with a `.code` attribute on failure
+(see `github_report.make_api`).
 """
 import base64
 import gzip
 import json
 import re
 from typing import Any, Dict, Iterable, List, Optional, Set
+
+from procodewave.i18n import t
 
 MAX_INLINE = 30
 SEVERITY_ORDER = ["info", "low", "medium", "high", "critical"]
@@ -22,7 +24,7 @@ def marker(f: Any) -> str:
 
 
 def parse_diff_lines(diff_text: str) -> Dict[str, Set[int]]:
-    """unified diff -> {새 파일 경로: 코멘트 가능한(추가/문맥) 새쪽 줄 번호 집합}."""
+    """unified diff -> {new file path: new-side line numbers that accept comments (added/context)}."""
     out: Dict[str, Set[int]] = {}
     cur: Optional[Set[int]] = None
     new_ln = 0
@@ -49,7 +51,7 @@ def parse_diff_lines(diff_text: str) -> Dict[str, Set[int]]:
                 cur.add(new_ln); new_ln += 1
             elif line.startswith("-") or line.startswith("\\"):
                 pass
-            else:  # 문맥 줄
+            else:  # context line
                 cur.add(new_ln); new_ln += 1
     return out
 
@@ -72,7 +74,7 @@ def finding_body(f: Any) -> str:
 
 
 def upload_sarif(api, repo: str, commit_sha: str, ref: str, sarif: dict) -> str:
-    """Code Scanning 업로드. 403/404(GHAS 없음 등)는 건너뜀 노트를 반환, 그 외 예외는 전파."""
+    """Upload to Code Scanning. 403/404 (no GHAS etc.) returns a "skipped" note; other errors propagate."""
     raw = json.dumps(sarif, ensure_ascii=False).encode("utf-8")
     payload = {"commit_sha": commit_sha, "ref": ref,
                "sarif": base64.b64encode(gzip.compress(raw)).decode("ascii")}
@@ -80,10 +82,10 @@ def upload_sarif(api, repo: str, commit_sha: str, ref: str, sarif: dict) -> str:
         api("POST", f"/repos/{repo}/code-scanning/sarifs", payload)
     except RuntimeError as e:
         if getattr(e, "code", None) in (403, 404):
-            return ("SARIF 업로드 생략: Code Scanning 사용 불가 "
-                    "(private 저장소는 GitHub Advanced Security 필요 또는 security-events 권한 없음)")
+            return t("SARIF upload skipped: Code Scanning is unavailable "
+                     "(private repositories need GitHub Advanced Security, or the security-events permission is missing)")
         raise
-    return "SARIF 업로드 완료"
+    return t("SARIF uploaded")
 
 
 def _list_comments(api, repo: str, pr_number: int) -> List[Dict[str, Any]]:
@@ -105,10 +107,11 @@ def existing_markers(comments: Iterable[Dict[str, Any]]) -> Set[str]:
 
 def post_pr_review(api, repo: str, pr_number: int, commit_sha: str, findings: List[Any],
                    diff_text: str, summary_md: str, max_inline: int = MAX_INLINE) -> Dict[str, Any]:
-    """diff 안의 줄에 해당하는 finding 만 인라인 코멘트로, 나머지는 리뷰 본문에. 재실행 시 중복 생략.
+    """Only findings on lines in the diff become inline comments, the rest go into the review body.
+    Duplicates are skipped on re-runs.
 
-    반환: {posted, inline, duplicates, overflow(list[Finding]), url}.
-    새 인라인 코멘트가 없으면 리뷰를 게시하지 않는다(호출자가 overflow 를 요약에 포함)."""
+    Returns {posted, inline, duplicates, overflow(list[Finding]), url}.
+    No review is posted without a new inline comment (the caller includes overflow in the summary)."""
     lines = parse_diff_lines(diff_text)
     try:
         seen = existing_markers(_list_comments(api, repo, pr_number))
@@ -132,9 +135,9 @@ def post_pr_review(api, repo: str, pr_number: int, commit_sha: str, findings: Li
     res = {"posted": False, "inline": len(comments), "duplicates": dup, "overflow": overflow, "url": ""}
     if not comments:
         return res
-    body = summary_md or "ProCodeWave 인라인 리뷰"
+    body = summary_md or t("ProCodeWave inline review")
     if overflow:
-        body += "\n\n**diff 밖/한도 초과 지적 사항**\n" + "\n".join(
+        body += "\n\n" + t("**Findings outside the diff or over the limit**") + "\n" + "\n".join(
             f"- `{o.file}:{o.line}` [{(o.severity or '').upper()}] {o.message} (`{o.rule_id}`)"
             for o in overflow[:50])
     r = api("POST", f"/repos/{repo}/pulls/{pr_number}/reviews",
@@ -146,19 +149,19 @@ def post_pr_review(api, repo: str, pr_number: int, commit_sha: str, findings: Li
 
 def sync_check_run(api, repo: str, head_sha: str, findings: List[Any], fail_on: str = "none",
                    summary_md: str = "") -> str:
-    """`ProCodeWave` Check Run 생성. checks:write 가 없으면(403/404) 조용히 건너뜀."""
+    """Create the `ProCodeWave` Check Run. Skipped silently without checks:write (403/404)."""
     fail_on = (fail_on or "none").lower()
     if fail_on == "findings":
         failing = len(findings)
     elif fail_on in SEVERITY_ORDER:
-        t = SEVERITY_ORDER.index(fail_on)
-        failing = sum(1 for f in findings if SEVERITY_ORDER.index((f.severity or "info").lower()) >= t)
+        floor = SEVERITY_ORDER.index(fail_on)
+        failing = sum(1 for f in findings if SEVERITY_ORDER.index((f.severity or "info").lower()) >= floor)
     else:
         failing = 0
     conclusion = "failure" if failing else ("success" if not findings else "neutral")
     data = {"name": "ProCodeWave", "head_sha": head_sha, "status": "completed", "conclusion": conclusion,
-            "output": {"title": f"ProCodeWave: {len(findings)}건",
-                       "summary": (summary_md or f"지적 {len(findings)}건")[:60000]}}
+            "output": {"title": t("ProCodeWave: findings {count}", count=len(findings)),
+                       "summary": (summary_md or t("Findings: {count}", count=len(findings)))[:60000]}}
     try:
         api("POST", f"/repos/{repo}/check-runs", data)
     except RuntimeError as e:

@@ -8,6 +8,7 @@ from typing import List, Pattern, Tuple
 
 from procodewave.core.diffutil import parse_diff
 from procodewave.core.finding import Finding
+from procodewave.i18n import t
 
 from .base import Analyzer, AnalyzerContext
 
@@ -24,12 +25,12 @@ _RULES: List[Tuple[str, str, str, Pattern[str], str, int]] = [
 _SKIP_SUFFIX = ('.min.js', '.min.css', '.map', '.lock', 'package-lock.json', 'yarn.lock', 'pnpm-lock.yaml',
                 '.png', '.jpg', '.jpeg', '.gif', '.ico', '.pdf', '.zip', '.jar', '.class', '.woff', '.woff2')
 _MAX_LINE = 2000
-# 문서: 실행되지 않는 설명·예시라 비밀값 유출 규칙만 적용
+# documents: prose and examples that never run, so only secret-leak rules apply
 _DOCUMENT_SUFFIX = ('.md', '.mdx', '.rst', '.adoc')
-# 이 표시가 있는 줄은 검사 제외 (의도된 예시, 규칙 정의, 테스트 데이터)
+# lines with this marker are skipped (intentional examples, rule definitions, test data)
 IGNORE_MARKER = 'pro-codewave:ignore'
 _MASKED = {'generic.aws-access-key', 'generic.github-token', 'generic.slack-token', 'generic.hardcoded-secret'}
-# 문서의 'password = ...' 는 설명 예시라 제외, 실제 토큰 형식과 개인키만
+# 'password = ...' in documents is an example, so only real token formats and private keys
 _DOCUMENT_RULES = (_MASKED - {'generic.hardcoded-secret'}) | {'generic.private-key'}
 
 
@@ -62,7 +63,7 @@ class GenericAnalyzer(Analyzer):
                         continue
                     secret_rule = rule_id in _MASKED
                     out.append(Finding(
-                        rule_id=rule_id, severity=sev, category=cat, file=df.path, line=no, message=msg,
+                        rule_id=rule_id, severity=sev, category=cat, file=df.path, line=no, message=t(msg),
                         evidence=_mask(text, m, grp) if secret_rule else text.strip()[:200],
                         analyzer=self.name))
         return out
