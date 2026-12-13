@@ -66,14 +66,7 @@ def cmd_review(args: argparse.Namespace) -> int:
     return 1 if result.count(min_sev) > 0 else 0
 
 
-def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="pro-codewave", description="Developer Local Pre-Commit ProCodeWave CLI")
-    sub = parser.add_subparsers(dest="command", required=True)
-    # shared --lang option of every command
-    lang = argparse.ArgumentParser(add_help=False)
-    lang.add_argument("--lang", choices=i18n.available_languages(),
-                      help="Output language (default: PROCODEWAVE_LANG, the `lang` setting, else en)")
-
+def _add_index_commands(sub, lang: argparse.ArgumentParser) -> None:
     p_init = sub.add_parser("init", parents=[lang], help="Build SQL/Endpoint/Joern indexes for a repository")
     p_init.add_argument("--repo-path", help="Target git repository path (defaults to cwd)")
     p_init.add_argument("--index-dir", help="Custom cache directory")
@@ -90,6 +83,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_upd.add_argument("--java-opts", default="-Xmx4g", help="JVM heap options for Joern")
     p_upd.set_defaults(func=cmd_init)
 
+
+def _add_check_command(sub, lang: argparse.ArgumentParser) -> None:
     p_chk = sub.add_parser("check", parents=[lang], help="Analyze pre-commit local changes or a commit")
     p_chk.add_argument("--repo-path", help="Target git repository path (defaults to cwd)")
     p_chk.add_argument("--index-dir", help="Custom cache directory")
@@ -105,6 +100,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_chk.add_argument("--fail-on", choices=["none", "findings"], default="none", help="Exit 1 when findings exist")
     p_chk.set_defaults(func=cmd_check)
 
+
+def _add_environment_commands(sub, lang: argparse.ArgumentParser) -> None:
     p_cdir = sub.add_parser("cache-dir", parents=[lang], help="Print resolved shared cache directory path for a repository")
     p_cdir.add_argument("--repo-path", help="Target git repository path (defaults to cwd)")
     p_cdir.add_argument("--index-dir", help="Custom cache directory")
@@ -115,6 +112,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_doc.add_argument("--index-dir", help="Custom cache directory")
     p_doc.set_defaults(func=cmd_doctor)
 
+
+def _add_review_command(sub, lang: argparse.ArgumentParser) -> None:
     p_rev = sub.add_parser("review", parents=[lang], help="Review a branch range / staged changes before opening a PR")
     p_rev.add_argument("--repo-path", help="Target git repository path (defaults to cwd)")
     p_rev.add_argument("--base", help="Base ref (default: merge-base with default branch)")
@@ -137,6 +136,8 @@ def build_parser() -> argparse.ArgumentParser:
                        help="Exit 1 when findings at/above this severity exist (default: `fail_on` setting, else none)")
     p_rev.set_defaults(func=cmd_review)
 
+
+def _add_profile_commands(sub, lang: argparse.ArgumentParser) -> None:
     p_prof = sub.add_parser("profile", help="Detect or scaffold the .pro-codewave.yml profile")
     prof_sub = p_prof.add_subparsers(dest="profile_cmd", required=True)
     p_pd = prof_sub.add_parser("detect", parents=[lang], help="Print detected profile and analyzers")
@@ -149,6 +150,8 @@ def build_parser() -> argparse.ArgumentParser:
     p_pi.add_argument("--force", action="store_true", help="Overwrite existing file")
     p_pi.set_defaults(func=cmd_profile)
 
+
+def _add_config_commands(sub, lang: argparse.ArgumentParser) -> None:
     p_cfg = sub.add_parser("config", help="Show the effective settings (user + project)")
     cfg_sub = p_cfg.add_subparsers(dest="config_cmd", required=True)
     p_cs = cfg_sub.add_parser("show", parents=[lang])
@@ -165,6 +168,8 @@ def build_parser() -> argparse.ArgumentParser:
         cp.set_defaults(func=cmd_config)
     cfg_sub.add_parser("keys", parents=[lang], help="List configurable keys").set_defaults(func=cmd_config)
 
+
+def _add_hook_commands(sub, lang: argparse.ArgumentParser) -> None:
     p_hook = sub.add_parser("hook", help="Install/uninstall pre-push hook running `pro-codewave review`")
     hook_sub = p_hook.add_subparsers(dest="hook_cmd", required=True)
     for hn in ("install", "uninstall"):
@@ -177,6 +182,18 @@ def build_parser() -> argparse.ArgumentParser:
                             help="pass --trust-repo-config to the review run by the hook")
         hp.set_defaults(func=cmd_hook)
 
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="pro-codewave", description="Developer Local Pre-Commit ProCodeWave CLI")
+    sub = parser.add_subparsers(dest="command", required=True)
+    # shared --lang option of every command
+    lang = argparse.ArgumentParser(add_help=False)
+    lang.add_argument("--lang", choices=i18n.available_languages(),
+                      help="Output language (default: PROCODEWAVE_LANG, the `lang` setting, else en)")
+
+    for add_commands in (_add_index_commands, _add_check_command, _add_environment_commands, _add_review_command,
+                         _add_profile_commands, _add_config_commands, _add_hook_commands):
+        add_commands(sub, lang)
     return parser
 
 
