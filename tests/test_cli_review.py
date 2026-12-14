@@ -9,7 +9,7 @@ from contextlib import redirect_stdout, redirect_stderr
 from pathlib import Path
 from unittest import mock
 
-from procodewave import cli, hooks_install
+from procodewave import __version__, cli, hooks_install
 
 
 @dataclass
@@ -88,6 +88,15 @@ class ReviewCmdTest(unittest.TestCase):
 
 def git(cwd, *a):
     subprocess.run(["git", "-C", str(cwd), *a], check=True, capture_output=True)
+
+
+class VersionTest(unittest.TestCase):
+    def test_version_flag(self):
+        out = io.StringIO()
+        with redirect_stdout(out), self.assertRaises(SystemExit) as exit_info:
+            cli.main(["--version"])
+        self.assertEqual(exit_info.exception.code, 0)
+        self.assertEqual(out.getvalue().strip(), f"pro-codewave {__version__}")
 
 
 class HookTest(unittest.TestCase):

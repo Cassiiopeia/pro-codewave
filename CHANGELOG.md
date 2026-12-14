@@ -2,6 +2,10 @@
 
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
+## [Unreleased]
+### Added
+- `pro-codewave --version` prints the installed version
+
 ## [1.4.1] - 2026-12-14
 ### Security (update if you use 1.4.0 or earlier)
 Reviewing an untrusted repository (including a fork pull request) could run arbitrary code or send the diff and your LLM API key to another server.
