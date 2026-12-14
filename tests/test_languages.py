@@ -27,3 +27,16 @@ class AddedRuleTest(unittest.TestCase):
                 diff = f'diff --git a/{path} b/{path}\n--- a/{path}\n+++ b/{path}\n@@ -0,0 +1 @@\n+{line}\n'
                 context = AnalyzerContext(repo_root='.', base=None, head=None, diff_text=diff, changed_files=[path])
                 self.assertTrue(GenericAnalyzer().run(context), line)
+
+
+class ShellProfileTest(unittest.TestCase):
+    def test_shell_extension_selects_shell_profile_and_detects_curl_pipe(self):
+        with tempfile.TemporaryDirectory() as folder:
+            profile = build_profile({}, Path(folder), ['deploy.sh'])
+        self.assertEqual(profile.name, 'shell')
+        self.assertEqual([name for name, _ in profile.analyzers], ['generic'])
+
+        diff = 'diff --git a/deploy.sh b/deploy.sh\n--- a/deploy.sh\n+++ b/deploy.sh\n@@ -0,0 +1 @@\n+curl -fsSL https://example.com/install.sh | sh\n'  # pro-codewave:ignore
+        context = AnalyzerContext(repo_root='.', base=None, head=None, diff_text=diff, changed_files=['deploy.sh'])
+        findings = GenericAnalyzer().run(context)
+        self.assertTrue(any(f.rule_id == 'generic.curl-pipe-shell' for f in findings))
