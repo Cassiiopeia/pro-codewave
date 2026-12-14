@@ -2,6 +2,8 @@
 
 Bug reports, false positive reports, rules and code are welcome. Small first tasks are labelled [good first issue](https://github.com/Cassiiopeia/pro-codewave/labels/good%20first%20issue).
 
+To take a `good first issue` or `help wanted` issue, comment `/assign` on its own line and a bot assigns it to you (`/unassign` gives it back), so two people do not fix the same thing. If no pull request is linked within 7 days, the issue is free again.
+
 ## Setup
 
 You need git, Python 3.9+ and Node 18+ (Node only for the npm wrapper check). Fork the repository, then clone your fork.
