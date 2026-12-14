@@ -11,7 +11,8 @@
     "php": {"analyzers": ["generic"], "extensions": [".php"], "markers": ["composer.json"]},
     "ruby": {"analyzers": ["generic"], "extensions": [".rb"], "markers": ["Gemfile"]},
     "swift": {"analyzers": ["generic"], "extensions": [".swift"], "markers": ["Package.swift"]},
+    "shell": {"analyzers": ["generic"], "extensions": [".sh", ".bash"], "markers": []},
     "generic": {"analyzers": ["generic"], "extensions": [], "markers": []}
   },
-  "fences": {".java": "java", ".kt": "kotlin", ".py": "python", ".js": "js", ".ts": "ts", ".tsx": "tsx", ".xml": "xml", ".jsp": "jsp", ".go": "go", ".rs": "rust", ".dart": "dart", ".php": "php", ".rb": "ruby", ".swift": "swift", ".cs": "csharp", ".yml": "yaml", ".yaml": "yaml", ".sh": "sh", ".sql": "sql"}
+  "fences": {".java": "java", ".kt": "kotlin", ".py": "python", ".js": "js", ".ts": "ts", ".tsx": "tsx", ".xml": "xml", ".jsp": "jsp", ".go": "go", ".rs": "rust", ".dart": "dart", ".php": "php", ".rb": "ruby", ".swift": "swift", ".cs": "csharp", ".yml": "yaml", ".yaml": "yaml", ".sh": "sh", ".bash": "bash", ".sql": "sql"}
 }
