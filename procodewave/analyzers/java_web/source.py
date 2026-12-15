@@ -71,16 +71,45 @@ def get_sql_id_for_line(repo_root: Path, xml_rel: str, line_no: int, commit_hash
     return ""
 
 
+# Changed lines starting with these are not method bodies (comments, imports)
+NON_CODE_LINE_PREFIXES = ("//", "*", "/*", "import ", "package ", "#include")
+JAVA_LIKE_EXTENSIONS = (".java", ".c", ".cpp", ".cc", ".h", ".hpp")
+FRONT_EXTENSIONS = (".jsp", ".js")
+
+
+def _record_changed_line(changes: List[dict], seen_keys: set, repo_root: Path, current_file: str, code_str: str,
+                         line_number: int, revision: Optional[str], line_cache: Dict[str, List[str]]) -> None:
+    """One added or removed line > at most one change per SQL id, method or front file (XML > Java-like > JSP/JS)"""
+    if current_file.endswith(".xml"):
+        sql_id = get_sql_id_for_line(repo_root, current_file, line_number, revision)
+        key = f"xml:{current_file}:{sql_id}"
+        if sql_id and key not in seen_keys:
+            seen_keys.add(key)
+            changes.append({"file": current_file, "context": code_str, "method": "", "xml_id": sql_id})
+    elif current_file.endswith(JAVA_LIKE_EXTENSIONS):
+        if code_str and not code_str.startswith(NON_CODE_LINE_PREFIXES):
+            if current_file not in line_cache:
+                line_cache[current_file] = read_repo_lines(repo_root, current_file, revision)
+            method_name = find_enclosing_method(line_cache[current_file], line_number, current_file)
+            key = f"code:{current_file}:{method_name}"
+            if method_name and method_name not in JAVA_CONTROL_KEYWORDS and key not in seen_keys:
+                seen_keys.add(key)
+                changes.append({"file": current_file, "context": code_str, "method": method_name, "xml_id": ""})
+    elif current_file.endswith(FRONT_EXTENSIONS):
+        key = f"front:{current_file}"
+        if key not in seen_keys:
+            seen_keys.add(key)
+            changes.append({"file": current_file, "context": code_str, "method": "", "xml_id": ""})
+
+
 def parse_diff_changes(repo_root: Path, diff_text: str, commit_hash: Optional[str] = None) -> List[dict]:
     changes: List[dict] = []
     current_file = None
     current_new_line = 1
     current_old_line = 1
-    seen_keys = set()
+    seen_keys: set = set()
     new_cache: Dict[str, List[str]] = {}
     old_cache: Dict[str, List[str]] = {}
-    code_exts = (".java", ".c", ".cpp", ".cc", ".h", ".hpp")
-
     old_rev = f"{commit_hash}^1" if commit_hash else "HEAD"
 
     for line in diff_text.splitlines():
@@ -94,53 +123,13 @@ def parse_diff_changes(repo_root: Path, diff_text: str, commit_hash: Optional[st
                 current_new_line = int(m.group(2))
         elif line.startswith("+") and not line.startswith("+++"):
             if current_file:
-                code_str = line[1:].strip()
-                if current_file.endswith(".xml"):
-                    sql_id = get_sql_id_for_line(repo_root, current_file, current_new_line, commit_hash)
-                    key = f"xml:{current_file}:{sql_id}"
-                    if sql_id and key not in seen_keys:
-                        seen_keys.add(key)
-                        changes.append({"file": current_file, "context": code_str, "method": "", "xml_id": sql_id})
-                elif current_file.endswith(code_exts):
-                    if code_str and not code_str.startswith(("//", "*", "/*", "import ", "package ", "#include")):
-                        if current_file not in new_cache:
-                            new_cache[current_file] = read_repo_lines(repo_root, current_file, commit_hash)
-                        m_name = find_enclosing_method(new_cache[current_file], current_new_line, current_file)
-                        if m_name and m_name not in JAVA_CONTROL_KEYWORDS:
-                            key = f"code:{current_file}:{m_name}"
-                            if key not in seen_keys:
-                                seen_keys.add(key)
-                                changes.append({"file": current_file, "context": code_str, "method": m_name, "xml_id": ""})
-                elif current_file.endswith((".jsp", ".js")):
-                    key = f"front:{current_file}"
-                    if key not in seen_keys:
-                        seen_keys.add(key)
-                        changes.append({"file": current_file, "context": code_str, "method": "", "xml_id": ""})
+                _record_changed_line(changes, seen_keys, repo_root, current_file, line[1:].strip(),
+                                     current_new_line, commit_hash, new_cache)
             current_new_line += 1
         elif line.startswith("-") and not line.startswith("---"):
             if current_file:
-                code_str = line[1:].strip()
-                if current_file.endswith(".xml"):
-                    sql_id = get_sql_id_for_line(repo_root, current_file, current_old_line, old_rev)
-                    key = f"xml:{current_file}:{sql_id}"
-                    if sql_id and key not in seen_keys:
-                        seen_keys.add(key)
-                        changes.append({"file": current_file, "context": code_str, "method": "", "xml_id": sql_id})
-                elif current_file.endswith(code_exts):
-                    if code_str and not code_str.startswith(("//", "*", "/*", "import ", "package ", "#include")):
-                        if current_file not in old_cache:
-                            old_cache[current_file] = read_repo_lines(repo_root, current_file, old_rev)
-                        m_name = find_enclosing_method(old_cache[current_file], current_old_line, current_file)
-                        if m_name and m_name not in JAVA_CONTROL_KEYWORDS:
-                            key = f"code:{current_file}:{m_name}"
-                            if key not in seen_keys:
-                                seen_keys.add(key)
-                                changes.append({"file": current_file, "context": code_str, "method": m_name, "xml_id": ""})
-                elif current_file.endswith((".jsp", ".js")):
-                    key = f"front:{current_file}"
-                    if key not in seen_keys:
-                        seen_keys.add(key)
-                        changes.append({"file": current_file, "context": code_str, "method": "", "xml_id": ""})
+                _record_changed_line(changes, seen_keys, repo_root, current_file, line[1:].strip(),
+                                     current_old_line, old_rev, old_cache)
             current_old_line += 1
         else:
             current_new_line += 1
