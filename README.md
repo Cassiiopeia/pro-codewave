@@ -99,7 +99,14 @@ On [macrozheng/mall](https://github.com/macrozheng/mall) (524 Java files, 76 map
 
 ## Install
 
-`npx` needs no install. To keep a local command:
+`npx` needs no install. Install from npm (also runs `npx pro-codewave review --working`):
+
+```sh
+npm install -g pro-codewave
+pro-codewave --version
+```
+
+Or from a clone, which also sets up the optional Joern call graph:
 
 ```sh
 git clone https://github.com/Cassiiopeia/pro-codewave.git && cd pro-codewave
