@@ -241,7 +241,7 @@ if sys.platform == "win32":
         sys.stdout.reconfigure(encoding="utf-8")
         sys.stderr.reconfigure(encoding="utf-8")
     except Exception:
-        pass
+        pass  # replaced streams have no reconfigure: keep their encoding
 
 
 if __name__ == "__main__":

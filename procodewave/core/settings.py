@@ -78,9 +78,9 @@ def resolve_language(flag: Optional[str] = None, repo_root: Optional[Path] = Non
         try:
             project = load_profile_data(repo_root, profile_path)[0]
         except (ProfileError, OSError, UnicodeError):
-            pass
+            pass  # unreadable project profile: continue with the other layers
     try:
         user = load_user_config()[0]
     except (ProfileError, OSError, UnicodeError):
-        pass
+        pass  # unreadable user config: the language falls back to the default
     return i18n.choose(flag, os.environ.get(i18n.ENV_VAR), project.get('lang'), user.get('lang'))

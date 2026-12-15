@@ -76,7 +76,7 @@ class ReviewResult:
         }
 
 
-# ---------------------------------------------------------------- scope
+# Scope (diff and file selection)
 
 def _git(repo_root: Path, *args: str) -> str:
     from procodewave.git_ops import run_git
@@ -118,7 +118,7 @@ def _default_meta(repo_root: Path, head: str, files: List[str]) -> Dict[str, Any
     }
 
 
-# ---------------------------------------------------------------- findings
+# Findings (dedup, ordering)
 
 def dedup(findings: List[Finding]) -> List[Finding]:
     """One finding per (file, line, rule_id); keeps the most severe. Sorted by severity desc, file, line."""
@@ -131,7 +131,7 @@ def dedup(findings: List[Finding]) -> List[Finding]:
     return sorted(best.values(), key=lambda f: (-severity_rank(f.severity), f.file, f.line, f.rule_id))
 
 
-# ---------------------------------------------------------------- run
+# Run (the review pipeline)
 
 def _collect_diff(repo_root: Path, base: Optional[str], head: str, staged: bool, working: bool,
                   data: Dict[str, Any]) -> Tuple[str, str, Optional[str], Optional[str]]:
