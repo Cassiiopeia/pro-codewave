@@ -40,3 +40,15 @@ class ShellProfileTest(unittest.TestCase):
         context = AnalyzerContext(repo_root='.', base=None, head=None, diff_text=diff, changed_files=['deploy.sh'])
         findings = GenericAnalyzer().run(context)
         self.assertTrue(any(f.rule_id == 'generic.curl-pipe-shell' for f in findings))
+
+    def test_curl_pipe_shell_reports_sudo_and_skips_checksum(self):
+        def rule_ids(line):
+            diff = f'diff --git a/i.sh b/i.sh\n--- a/i.sh\n+++ b/i.sh\n@@ -0,0 +1 @@\n+{line}\n'
+            context = AnalyzerContext(repo_root='.', base=None, head=None, diff_text=diff, changed_files=['i.sh'])
+            return [f.rule_id for f in GenericAnalyzer().run(context)]
+        for line in ('wget -qO- https://example.com/i | sudo -E bash',  # pro-codewave:ignore
+                     'curl -fsSL https://example.com/i | sudo sh'):  # pro-codewave:ignore
+            self.assertIn('generic.curl-pipe-shell', rule_ids(line), line)
+        for line in ('curl -fsSLo install.sh https://example.com/install.sh && sha256sum -c install.sh.sha256',
+                     'curl -fsSL https://example.com/file | shasum -a 256'):
+            self.assertNotIn('generic.curl-pipe-shell', rule_ids(line), line)
