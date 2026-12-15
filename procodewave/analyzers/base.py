@@ -86,7 +86,7 @@ def normalize_path(repo_root: Path, uri: str) -> str:
     if os.path.isabs(p) or (len(p) > 1 and p[1] == ':'):
         try:
             p = os.path.relpath(p, str(repo_root)).replace('\\', '/')
-        except ValueError:
+        except ValueError:  # different drive on Windows: keep the absolute path
             pass
     return p[2:] if p.startswith('./') else p
 

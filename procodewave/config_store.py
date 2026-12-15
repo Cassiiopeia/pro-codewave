@@ -128,7 +128,7 @@ def target_path(repo_root: Optional[Path], is_global: bool) -> Path:
     return Path(repo_root) / ('.pro-codewave.yml' if _yaml() else '.pro-codewave.json')
 
 
-# ---------------------------------------------------------------- JSON
+# JSON config files
 
 def _edit_json(text: str, key: str, value: Any, label: str) -> str:
     try:
@@ -152,7 +152,7 @@ def _edit_json(text: str, key: str, value: Any, label: str) -> str:
     return json.dumps(data, ensure_ascii=False, indent=2) + '\n'
 
 
-# ---------------------------------------------------------------- YAML
+# YAML config files
 
 def _indent(line: str) -> int:
     return len(line) - len(line.lstrip(' '))
@@ -225,7 +225,7 @@ def _edit_yaml(text: str, key: str, value: Any, label: str) -> str:
     return newline.join(lines) + newline if lines else ''
 
 
-# ---------------------------------------------------------------- read and write
+# Reading and writing config files
 
 def write_value(path: Path, key: str, value: Any) -> bool:
     """value=None deletes. True when the file changed."""

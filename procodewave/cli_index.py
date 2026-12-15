@@ -44,7 +44,7 @@ def _check_index_staleness(repo_root: Path, cache_dir: Path) -> str:
             behind = cnt.stdout.strip() if cnt.returncode == 0 else "?"
             return t("The local index is {behind} commit(s) behind HEAD (built at {head}). "
                      "Refresh it with `pro-codewave update-index` if needed.", behind=behind, head=idx_head[:8])
-    except Exception:
+    except Exception:  # the freshness hint is optional: any failure just omits it
         pass
     return ""
 

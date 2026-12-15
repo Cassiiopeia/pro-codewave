@@ -168,7 +168,7 @@ def _default_http_post(url: str, headers: dict, payload: dict) -> dict:
         body = ""
         try:
             body = e.read().decode("utf-8", "replace")[:500]
-        except Exception:
+        except Exception:  # the error body is only extra detail for the message below
             pass
         raise RuntimeError("HTTP {} from {}: {}".format(e.code, url, body)) from e
 
