@@ -24,6 +24,16 @@ class FalsePositive(unittest.TestCase):
         self.assertEqual([], scan('a.py', [f'password = "{value}"  # pro-codewave:ignore']))
         self.assertEqual(1, len(scan('a.py', [f'password = "{value}"'])))
 
+    def test_os_command_catches_shell_true_after_nested_call(self):
+        self.assertEqual([], scan('app.py', ["subprocess.run(['ls'])"]))
+        self.assertEqual(
+            ['generic.os-command', 'generic.os-command'],
+            [
+                f.rule_id
+                for f in scan('app.py', ['subprocess.run(build_cmd(user), shell=True)', 'subprocess.run(cmd, shell=True)'])
+            ],
+        )
+
     def test_own_sources_are_clean(self):
         for path in ('.github/workflows/release.yml', 'procodewave/analyzers/generic.py', 'procodewave/analyzers/generic_rules.json', 'tests/test_core_pipeline.py'):
             lines = (ROOT / path).read_text(encoding='utf-8').splitlines()
