@@ -76,19 +76,31 @@ jobs:
             exit 1
           fi
 
+  # PyPI Trusted Publishing(OIDC). 저장소 변수 PUBLISH_PYPI=true 일 때만 실행하며(꺼져 있으면 job 이 skipped 로 보임),
+  # 켜져 있으면 게시 후 PyPI 에서 해당 버전이 보이는지 확인하고 아니면 실패한다. PyPI 의 Trusted Publisher 에 이 파일 이름이 등록돼 있어야 한다
   pypi:
     needs: release
+    if: vars.PUBLISH_PYPI == 'true'
     runs-on: ubuntu-latest
-    env:
-      PYPI_TOKEN: ${{ secrets.PYPI_TOKEN }}
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - name: Publish to PyPI (only if PYPI_TOKEN set)
+      - run: python -m pip install build && python -m build
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true
+      - name: Verify the version is on PyPI
         run: |
-          if [ -z "$PYPI_TOKEN" ]; then echo "PYPI_TOKEN not set; skipping"; exit 0; fi
-          python -m pip install build twine
-          python -m build
-          TWINE_USERNAME=__token__ TWINE_PASSWORD="$PYPI_TOKEN" python -m twine upload dist/*
+          VERSION=$(python -c "import tomllib;print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsS "https://pypi.org/pypi/pro-codewave/$VERSION/json" >/dev/null; then echo "pro-codewave $VERSION is on PyPI"; exit 0; fi
+            sleep 10
+          done
+          echo "::error::pro-codewave $VERSION is not on PyPI after publishing. Check pypi.org > Your account > Publishing: owner $GITHUB_REPOSITORY_OWNER, repository ${GITHUB_REPOSITORY#*/}, workflow release.yml, environment empty."
+          exit 1
