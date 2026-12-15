@@ -14,6 +14,7 @@ from procodewave.core.settings import resolve_language
 from procodewave.git_ops import resolve_repo_root
 from procodewave.cli_index import _write_meta, _check_index_staleness, cmd_init, cmd_check, cmd_cache_dir, cmd_doctor  # noqa: F401
 from procodewave.cli_profile import _detect_profile, _init_from_example, cmd_profile, cmd_config, cmd_hook  # noqa: F401
+from procodewave.core.languages import DEFAULT_ANALYZERS
 
 
 def _run_review(*args, **kwargs):
@@ -145,7 +146,7 @@ def _add_profile_commands(sub, lang: argparse.ArgumentParser) -> None:
     p_pd.set_defaults(func=cmd_profile)
     p_pi = prof_sub.add_parser("init", parents=[lang], help="Write a starter .pro-codewave.yml")
     p_pi.add_argument("--repo-path")
-    p_pi.add_argument("--profile", help="java-web | python | node | go | generic (default: detected)")
+    p_pi.add_argument("--profile",choices=tuple(sorted(DEFAULT_ANALYZERS)),help="Built-in profile to initialize (default: detected)",)
     p_pi.add_argument("--from-example", action="store_true", help="Copy config.example.yml with all comments")
     p_pi.add_argument("--force", action="store_true", help="Overwrite existing file")
     p_pi.set_defaults(func=cmd_profile)

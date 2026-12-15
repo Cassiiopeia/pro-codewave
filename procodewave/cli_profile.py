@@ -8,11 +8,23 @@ from procodewave.i18n import t
 from procodewave.core.settings import load_effective_settings, load_user_config, user_config_path
 from procodewave.core.languages import DEFAULT_ANALYZERS, EXTENSION_PROFILES
 from procodewave.git_ops import resolve_repo_root, run_git
-
+from procodewave.core.profile import ProfileError
 
 def _scaffold_analyzers(name: str) -> list:
     """Starter config: per-language analyzers + semgrep + generic"""
-    external = [a for a in DEFAULT_ANALYZERS.get(name, []) if a != 'generic']
+    if name not in DEFAULT_ANALYZERS:
+        available = ", ".join(sorted(DEFAULT_ANALYZERS))
+        raise ProfileError(
+            t(
+                "Unknown profile: {name} (available: {profiles})",
+                name=name,
+                profiles=available,
+            )
+        )
+
+    external = [
+        a for a in DEFAULT_ANALYZERS[name] if a != 'generic'
+    ]
     return external + (['semgrep'] if external else []) + ['generic']
 
 

@@ -1,3 +1,4 @@
+
 # -*- coding: utf-8 -*-
 import io
 from dataclasses import dataclass
@@ -136,6 +137,25 @@ class HookTest(unittest.TestCase):
 
 
 class ProfileTest(unittest.TestCase):
+    def test_init_rejects_unknown_profile(self):
+        with tempfile.TemporaryDirectory() as d:
+            repo = Path(d)
+            git(repo, "init", "-q")
+
+            err = io.StringIO()
+
+            with redirect_stdout(io.StringIO()), redirect_stderr(err):
+                with self.assertRaises(SystemExit) as exc:
+                    cli.main([
+                        "profile", "init",
+                        "--repo-path", d,
+                        "--profile", "pyhton"
+                    ])
+
+            self.assertEqual(exc.exception.code, 2)
+            self.assertIn("pyhton", err.getvalue())
+            self.assertFalse((repo / ".pro-codewave.yml").exists())
+
     def test_init_refuses_overwrite(self):
         with tempfile.TemporaryDirectory() as d:
             repo = Path(d)
