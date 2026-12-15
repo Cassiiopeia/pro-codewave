@@ -7,7 +7,7 @@ import os
 import sys
 from dataclasses import asdict
 from pathlib import Path
-from procodewave import i18n
+from procodewave import __version__, i18n
 from procodewave.i18n import t
 from procodewave.core.profile import ProfileError
 from procodewave.core.settings import resolve_language
@@ -185,6 +185,7 @@ def _add_hook_commands(sub, lang: argparse.ArgumentParser) -> None:
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="pro-codewave", description="Developer Local Pre-Commit ProCodeWave CLI")
+    parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = parser.add_subparsers(dest="command", required=True)
     # shared --lang option of every command
     lang = argparse.ArgumentParser(add_help=False)

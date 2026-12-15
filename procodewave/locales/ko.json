@@ -122,6 +122,7 @@
   "Variable passed to eval or exec: code injection risk": "변수를 eval/exec 로 실행 (코드 주입 위험)",
   "Shell/OS command run from a variable or with shell=True (command injection risk)": "셸/OS 명령을 변수 또는 shell=True 로 실행 (명령 주입 위험)",
   "TLS certificate verification disabled": "TLS 인증서 검증 비활성화",
+  "Remote script piped directly into a shell": "원격 스크립트를 셸로 직접 파이프 실행",
   "Security-related TODO/FIXME left in code": "보안 관련 TODO/FIXME 가 남아 있음",
   "Unboxing to ({0}) throws NullPointerException (HTTP 500) when session attribute '{1}' is null": "세션 속성 '{1}'가 null일 때 ({0}) 언박싱으로 NullPointerException(500) 위험",
   "Chaining '.{1}()' throws a second NPE in the catch block when '{0}.getMessage()' is null": "'{0}.getMessage()'가 null일 때 '.{1}()' 체이닝으로 catch 블록 2차 NPE 위험",
