@@ -1,12 +1,11 @@
 """Default branch push > code review issue"""
-import os
 import re
 import sys
 from typing import Any, Dict, Optional, Tuple
 from procodewave.i18n import N_, t
 from procodewave.github_context import ZERO_SHA, _append_file, _git
 from procodewave.github_core import _commit_meta, _core_review_dict, _core_run, _publish_extras, run_review
-from procodewave.github_api import _paginate, make_api, truncate_body
+from procodewave.github_api import _paginate, make_api_from_environment, truncate_body
 
 
 ISSUE_NO = re.compile(r"#(\d+)")
@@ -145,7 +144,7 @@ def _run_review_issue(a, api, check, payload, repo, root, token, core: bool = Fa
     """Pushed commit > duplicate check > review > code review issue"""
     base, sha = _issue_range(a, payload, root)
     if api is None and token and repo and not a.dry_run:
-        api = make_api(token, os.environ.get("GITHUB_API_URL", "https://api.github.com"))
+        api = make_api_from_environment(token)
     meta = _commit_meta(root, repo, sha, payload, api)
     if api is not None and _has_review_issue(api, repo, sha):
         return 0

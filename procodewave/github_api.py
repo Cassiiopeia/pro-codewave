@@ -1,5 +1,6 @@
 """GitHub REST calls, sticky comment, issue posting"""
 import json
+import os
 import urllib.error
 import urllib.request
 from typing import Any, Callable, Dict, List, Optional
@@ -8,6 +9,8 @@ from procodewave.i18n import t
 
 
 MARKER = "<!-- procodewave-review -->"
+# Used when GITHUB_API_URL is unset (GitHub Enterprise sets it)
+DEFAULT_GITHUB_API_URL = "https://api.github.com"
 
 
 def select_sticky(comments: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
@@ -22,6 +25,10 @@ def truncate_body(body: str, limit: int) -> str:
         return body
     note = t("\n\n> ⚠️ The report is too long; only part of it is shown (report truncated).")
     return body[: max(0, limit - len(note))] + note
+
+
+def make_api_from_environment(token: str) -> Callable[..., Any]:
+    return make_api(token, os.environ.get("GITHUB_API_URL", DEFAULT_GITHUB_API_URL))
 
 
 def make_api(token: str, api_url: str) -> Callable[..., Any]:
