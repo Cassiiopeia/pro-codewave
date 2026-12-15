@@ -9,7 +9,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from procodewave import i18n
 from procodewave.i18n import t
 from procodewave.core.settings import resolve_language
-from procodewave.github_api import MARKER, select_sticky, truncate_body, make_api, _paginate, post_comment, post_issue  # noqa: F401
+from procodewave.github_api import MARKER, select_sticky, truncate_body, make_api, make_api_from_environment, _paginate, post_comment, post_issue  # noqa: F401
 from procodewave.github_context import ZERO_SHA, PR_EVENTS, _git, _prev_ref, resolve_range, _append_file  # noqa: F401
 from procodewave.github_core import _llm_key, run_review, _commit_meta, _core_available, _core_run, _core_review_dict, _publish_extras, run_check  # noqa: F401
 from procodewave.github_issue import ISSUE_NO, parse_issue_number, build_review_issue, _run_review_issue  # noqa: F401
@@ -52,7 +52,7 @@ def _run_core_pr(a, api, payload, repo, root, token, base: str, head: str) -> in
         print(t("[procodewave] No PR number: comment skipped (step summary only)"))
         return 0
     if api is None and token and repo and not a.dry_run:
-        api = make_api(token, os.environ.get("GITHUB_API_URL", "https://api.github.com"))
+        api = make_api_from_environment(token)
     has_findings = n > 0 or bool(res.llm and (res.llm.get("defect_count") or res.llm.get("security_count")))
     had_findings = False
     if api is not None and not has_findings:
@@ -206,7 +206,7 @@ def _publish(api, repo, token, post: Callable, output_key: str) -> int:
         if not token or not repo:
             print(t("[procodewave] No GITHUB_TOKEN/GITHUB_REPOSITORY: not posted (step summary only)"))
             return 0
-        api = make_api(token, os.environ.get("GITHUB_API_URL", "https://api.github.com"))
+        api = make_api_from_environment(token)
     try:
         url = post(api)
     except RuntimeError as e:
