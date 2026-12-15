@@ -24,6 +24,25 @@ class FalsePositive(unittest.TestCase):
         self.assertEqual([], scan('a.py', [f'password = "{value}"  # pro-codewave:ignore']))
         self.assertEqual(1, len(scan('a.py', [f'password = "{value}"'])))
 
+    def test_rule_suffixes_filter_files(self):
+        import re
+        from unittest import mock
+
+        suffix_rule = (
+            'generic.shell-only',
+            'medium',
+            'security',
+            re.compile(r'rm\s+-rf\s+/'),
+            'Dangerous recursive delete',
+            0,
+            ('.sh',),
+        )
+        with mock.patch('procodewave.analyzers.generic._RULES', [suffix_rule]):
+            sh_findings = scan('deploy.sh', ['rm -rf /tmp/build'])
+            py_findings = scan('app.py', ['rm -rf /tmp/build'])
+        self.assertEqual(['generic.shell-only'], [f.rule_id for f in sh_findings])
+        self.assertEqual([], py_findings)
+
     def test_own_sources_are_clean(self):
         for path in ('.github/workflows/release.yml', 'procodewave/analyzers/generic.py', 'procodewave/analyzers/generic_rules.json', 'tests/test_core_pipeline.py'):
             lines = (ROOT / path).read_text(encoding='utf-8').splitlines()
