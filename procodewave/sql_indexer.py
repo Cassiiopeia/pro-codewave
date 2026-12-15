@@ -74,8 +74,8 @@ def extract_tables_from_sql(sql_text: str) -> List[str]:
                         tbl = item.value.strip().strip(",").split()[0]
                         if tbl and not tbl.startswith("(") and tbl.isidentifier():
                             tables.add(tbl.upper())
-    except Exception:
-        pass  # sqlparse could not read the statement: the regex scan below still finds the tables
+    except Exception:  # sqlparse could not read the statement: the regex scan below still finds the tables
+        pass
 
     for t in re.findall(r'\b(?:FROM|JOIN|INTO|UPDATE)\s+([a-zA-Z0-9_\.]+)', clean_sql, flags=re.IGNORECASE):
         t_clean = t.strip().split(".")[-1].upper()
