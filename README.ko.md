@@ -97,7 +97,14 @@ npx github:Cassiiopeia/pro-codewave review --working
 
 ## 설치
 
-`npx` 는 설치가 필요 없습니다. 명령을 PC 에 두려면:
+`npx` 는 설치가 필요 없습니다. npm 으로 설치 (`npx pro-codewave review --working` 도 됩니다):
+
+```sh
+npm install -g pro-codewave
+pro-codewave --version
+```
+
+저장소를 받아 설치하면 선택 사항인 Joern 호출 그래프도 준비합니다:
 
 ```sh
 git clone https://github.com/Cassiiopeia/pro-codewave.git && cd pro-codewave
