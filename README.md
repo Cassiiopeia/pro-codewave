@@ -232,7 +232,7 @@ All inputs are in [action.yml](action.yml). Without Joern a `git grep` fallback 
 
 ## Contributing
 
-[CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) · [Issues](https://github.com/Cassiiopeia/pro-codewave/issues)
+[CONTRIBUTING.md](CONTRIBUTING.md) · [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) · [SUPPORT.md](SUPPORT.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) · [Issues](https://github.com/Cassiiopeia/pro-codewave/issues)
 
 ```sh
 python -m unittest discover -s tests
