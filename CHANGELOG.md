@@ -4,6 +4,13 @@
 
 ## [Unreleased]
 
+## [1.5.1] - 2026-12-15
+### Changed
+- Release workflow: the `pypi` job no longer reports success when nothing was published. It runs only when the repository variable `PUBLISH_PYPI` is `true`, publishes through PyPI Trusted Publishing and fails if the version is not on PyPI afterwards. PyPI is not set up yet: the README installs through `npx` and `npm install -g pro-codewave`.
+- Long analyzer functions and `git_ops` were split into smaller named steps; silent catches now name their reason. The report output is unchanged.
+- The default GitHub API URL is read from one place.
+- README Install section names `npm install -g pro-codewave`; `SUPPORT.md` and `CODE_OF_CONDUCT.md` added.
+
 ## [1.5.0] - 2026-12-15
 ### Added
 - `pro-codewave --version` prints the installed version and exits without requiring a command.
