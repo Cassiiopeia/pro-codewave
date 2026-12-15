@@ -3,11 +3,22 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+
+## [1.5.0] - 2026-12-15
 ### Added
 - `pro-codewave --version` prints the installed version and exits without requiring a command.
 - `shell` profile for shell scripts (`.sh`, `.bash`)
 - Rule `generic.curl-pipe-shell`: a downloaded script piped straight into `sh`/`bash`/`zsh`, also through `sudo`
 - Secret rules `generic.gitlab-token` (GitLab personal access tokens, `glpat-...`) and `generic.google-api-key` (Google API keys, `AIza...`). Both also apply to Markdown documents and mask the value in the report
+
+### Changed
+- Long functions were split into smaller ones; the report output is unchanged (checked against 1.4.1 on a real repository)
+- `generic.curl-pipe-shell` also catches a download piped into `sudo sh`
+- English contributor guide, issue forms and a `--format` / `NO_COLOR` section in the README
+- Contributors can claim an issue by commenting `/assign`
+- An unknown profile name now gives a clear error instead of being ignored
+
+Thanks to MentalOfCrow (`--version`), Pradipta Ray (README `--format` and `NO_COLOR`) and Shubham Mohite (shell profile, Korean text of the new rule) and apexajay-rc (unknown profile names) for their contributions to this release.
 
 ## [1.4.1] - 2026-12-14
 ### Security (update if you use 1.4.0 or earlier)
