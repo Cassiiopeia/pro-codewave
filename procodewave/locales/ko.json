@@ -15,6 +15,7 @@
   "Must be an integer of 1 or more: {value}": "1 이상의 정수여야 합니다: {value}",
   "At least one comma-separated value is required (use config unset to remove it)": "쉼표로 구분한 값이 하나 이상 필요합니다 (지우려면 config unset)",
   "Unknown analyzer: {names} (available: {known})": "알 수 없는 분석기: {names} (사용 가능: {known})",
+  "Unknown profile: {name} (available: {profiles})": "알 수 없는 프로필: {name} (사용 가능한 프로필: {profiles})",
   "(auto-detect)": "(자동 감지)",
   "base branch for review": "review 비교 대상 브랜치",
   "(from the profile)": "(프로파일에 따름)",
