@@ -24,6 +24,14 @@ class FalsePositive(unittest.TestCase):
         self.assertEqual([], scan('a.py', [f'password = "{value}"  # pro-codewave:ignore']))
         self.assertEqual(1, len(scan('a.py', [f'password = "{value}"'])))
 
+    def test_dynamic_eval_skips_definitions(self):
+        self.assertEqual([], scan('app.py', ['    def eval(self, expr):']))
+        self.assertEqual([], scan('app.js', ['function exec(cmd) {']))
+        self.assertEqual(
+            ['generic.dynamic-eval', 'generic.dynamic-eval'],
+            [f.rule_id for f in scan('app.py', ['eval(user_input)', 'exec(code)'])],
+        )
+
     def test_own_sources_are_clean(self):
         for path in ('.github/workflows/release.yml', 'procodewave/analyzers/generic.py', 'procodewave/analyzers/generic_rules.json', 'tests/test_core_pipeline.py'):
             lines = (ROOT / path).read_text(encoding='utf-8').splitlines()
