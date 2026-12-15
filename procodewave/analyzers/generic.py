@@ -29,7 +29,8 @@ _MAX_LINE = 2000
 _DOCUMENT_SUFFIX = ('.md', '.mdx', '.rst', '.adoc')
 # lines with this marker are skipped (intentional examples, rule definitions, test data)
 IGNORE_MARKER = 'pro-codewave:ignore'
-_MASKED = {'generic.aws-access-key', 'generic.github-token', 'generic.slack-token', 'generic.hardcoded-secret'}
+_MASKED = {'generic.aws-access-key', 'generic.github-token', 'generic.slack-token', 'generic.gitlab-token',
+           'generic.google-api-key', 'generic.hardcoded-secret'}
 # 'password = ...' in documents is an example, so only real token formats and private keys
 _DOCUMENT_RULES = (_MASKED - {'generic.hardcoded-secret'}) | {'generic.private-key'}
 

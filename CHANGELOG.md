@@ -7,6 +7,7 @@
 - `pro-codewave --version` prints the installed version and exits without requiring a command.
 - `shell` profile for shell scripts (`.sh`, `.bash`)
 - Rule `generic.curl-pipe-shell`: a downloaded script piped straight into `sh`/`bash`/`zsh`, also through `sudo`
+- Secret rules `generic.gitlab-token` (GitLab personal access tokens, `glpat-...`) and `generic.google-api-key` (Google API keys, `AIza...`). Both also apply to Markdown documents and mask the value in the report
 
 ## [1.4.1] - 2026-12-14
 ### Security (update if you use 1.4.0 or earlier)
