@@ -55,6 +55,15 @@ class FalsePositive(unittest.TestCase):
         self.assertEqual(
             ['generic.dynamic-eval', 'generic.dynamic-eval'],
             [f.rule_id for f in scan('app.py', ['eval(user_input)', 'exec(code)'])],
+
+    def test_os_command_catches_shell_true_after_nested_call(self):
+        self.assertEqual([], scan('app.py', ["subprocess.run(['ls'])"]))
+        self.assertEqual(
+            ['generic.os-command', 'generic.os-command'],
+            [
+                f.rule_id
+                for f in scan('app.py', ['subprocess.run(build_cmd(user), shell=True)', 'subprocess.run(cmd, shell=True)'])
+            ],
         )
 
     def test_own_sources_are_clean(self):
