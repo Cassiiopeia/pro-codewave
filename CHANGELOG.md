@@ -3,6 +3,8 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+### Added
+- `c-cpp` language profile for C and C++ (`.c`, `.h`, `.cpp`, `.cc`, `.cxx`, `.hpp`, marker `CMakeLists.txt`) with `c`/`cpp` code fences (#79).
 
 ## [1.5.2] - 2026-12-16
 ### Added
