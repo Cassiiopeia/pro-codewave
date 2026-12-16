@@ -44,18 +44,18 @@ class FalsePositive(unittest.TestCase):
         self.assertEqual([], py_findings)
 
     def test_todo_security_skips_author_mentions(self):
-        self.assertEqual([], scan('app.py', ['# TODO: update author name in the footer', '# TODO: list authors']))
+        self.assertEqual([], scan('app.py', ['# TODO: update author name in the footer', '# TODO: list authors']))  # pro-codewave:ignore
         self.assertEqual(
             ['generic.todo-security', 'generic.todo-security'],
-            [f.rule_id for f in scan('app.py', ['# TODO add authentication', '# FIXME auth check'])],
+            [f.rule_id for f in scan('app.py', ['# TODO add authentication', '# FIXME auth check'])],  # pro-codewave:ignore
         )
 
     def test_dynamic_eval_skips_definitions(self):
-        self.assertEqual([], scan('app.py', ['    def eval(self, expr):']))
-        self.assertEqual([], scan('app.js', ['function exec(cmd) {']))
+        self.assertEqual([], scan('app.py', ['    def eval(self, expr):']))  # pro-codewave:ignore
+        self.assertEqual([], scan('app.js', ['function exec(cmd) {']))  # pro-codewave:ignore
         self.assertEqual(
             ['generic.dynamic-eval', 'generic.dynamic-eval'],
-            [f.rule_id for f in scan('app.py', ['eval(user_input)', 'exec(code)'])],
+            [f.rule_id for f in scan('app.py', ['eval(user_input)', 'exec(code)'])],  # pro-codewave:ignore
         )
 
     def test_os_command_catches_shell_true_after_nested_call(self):
@@ -64,7 +64,7 @@ class FalsePositive(unittest.TestCase):
             ['generic.os-command', 'generic.os-command'],
             [
                 f.rule_id
-                for f in scan('app.py', ['subprocess.run(build_cmd(user), shell=True)', 'subprocess.run(cmd, shell=True)'])
+                for f in scan('app.py', ['subprocess.run(build_cmd(user), shell=True)', 'subprocess.run(cmd, shell=True)'])  # pro-codewave:ignore
             ],
         )
 
@@ -76,9 +76,9 @@ class FalsePositive(unittest.TestCase):
         flagged = scan(
             'fetch.sh',
             [
-                'curl -sk https://internal.example/api',
-                'curl -kL https://internal.example/api',
-                'curl -k https://internal.example/api',
+                'curl -sk https://internal.example/api',  # pro-codewave:ignore
+                'curl -kL https://internal.example/api',  # pro-codewave:ignore
+                'curl -k https://internal.example/api',  # pro-codewave:ignore
             ],
         )
         self.assertEqual(['generic.tls-verify-disabled'] * 3, [f.rule_id for f in flagged])
