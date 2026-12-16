@@ -51,7 +51,7 @@ One file only: `python -m unittest tests.test_languages`.
 ## Add a language
 
 1. Add one profile entry to `procodewave/core/languages.json` (extensions, build files, analyzers).
-2. Put language specific risk patterns in `procodewave/analyzers/generic_rules.json`.
+2. Put language specific risk patterns in `procodewave/analyzers/generic_rules.json` (add `"suffixes": [".ext"]` when a rule only applies to specific file types).
 3. For an external linter, add its SARIF or regex settings to `procodewave/analyzers/presets.py`.
 4. Add an example to `tests/test_languages.py`.
 

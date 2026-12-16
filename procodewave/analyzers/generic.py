@@ -17,8 +17,16 @@ _PLACEHOLDER = re.compile(
     r'example.*|dummy.*|placeholder.*|test|null|none|env\..*|process\.env.*|os\.environ.*)$', re.I)
 
 _RULE_PACK_PATH = Path(__file__).with_name('generic_rules.json')
-_RULES: List[Tuple[str, str, str, Pattern[str], str, int]] = [
-    (r['rule_id'], r['severity'], r['category'], re.compile(r['pattern']), r['message'], r['redact_group'])
+_RULES: List[Tuple[str, str, str, Pattern[str], str, int, Tuple[str, ...]]] = [
+    (
+        r['rule_id'],
+        r['severity'],
+        r['category'],
+        re.compile(r['pattern']),
+        r['message'],
+        r['redact_group'],
+        tuple(s.lower() for s in r.get('suffixes', ())),
+    )
     for r in json.loads(_RULE_PACK_PATH.read_text(encoding='utf-8'))['rules']
 ]
 
@@ -54,8 +62,10 @@ class GenericAnalyzer(Analyzer):
             for no, text in df.added:
                 if len(text) > _MAX_LINE or IGNORE_MARKER in text:
                     continue
-                for rule_id, sev, cat, rx, msg, grp in _RULES:
+                for rule_id, sev, cat, rx, msg, grp, suffixes in _RULES:
                     if is_document and rule_id not in _DOCUMENT_RULES:
+                        continue
+                    if suffixes and not df.path.lower().endswith(suffixes):
                         continue
                     m = rx.search(text)
                     if not m:
