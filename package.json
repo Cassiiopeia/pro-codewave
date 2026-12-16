@@ -1,6 +1,6 @@
 {
   "name": "pro-codewave",
-  "version": "1.5.1",
+  "version": "1.5.2",
   "description": "Review a git diff before you commit: risky patterns, missed sibling changes and SQL → Java → UI impact paths (CLI, GitHub Action, agent skill)",
   "license": "MIT",
   "bin": {
