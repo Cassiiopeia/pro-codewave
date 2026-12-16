@@ -43,6 +43,46 @@ class FalsePositive(unittest.TestCase):
         self.assertEqual(['generic.shell-only'], [f.rule_id for f in sh_findings])
         self.assertEqual([], py_findings)
 
+    def test_todo_security_skips_author_mentions(self):
+        self.assertEqual([], scan('app.py', ['# TODO: update author name in the footer', '# TODO: list authors']))
+        self.assertEqual(
+            ['generic.todo-security', 'generic.todo-security'],
+            [f.rule_id for f in scan('app.py', ['# TODO add authentication', '# FIXME auth check'])],
+        )
+
+    def test_dynamic_eval_skips_definitions(self):
+        self.assertEqual([], scan('app.py', ['    def eval(self, expr):']))
+        self.assertEqual([], scan('app.js', ['function exec(cmd) {']))
+        self.assertEqual(
+            ['generic.dynamic-eval', 'generic.dynamic-eval'],
+            [f.rule_id for f in scan('app.py', ['eval(user_input)', 'exec(code)'])],
+        )
+
+    def test_os_command_catches_shell_true_after_nested_call(self):
+        self.assertEqual([], scan('app.py', ["subprocess.run(['ls'])"]))
+        self.assertEqual(
+            ['generic.os-command', 'generic.os-command'],
+            [
+                f.rule_id
+                for f in scan('app.py', ['subprocess.run(build_cmd(user), shell=True)', 'subprocess.run(cmd, shell=True)'])
+            ],
+        )
+
+    def test_tls_verify_disabled_catches_combined_curl_k_flags(self):
+        self.assertEqual(
+            [],
+            scan('fetch.sh', ['curl -fsSL https://internal.example/api', 'curl -o out-k https://internal.example/api']),
+        )
+        flagged = scan(
+            'fetch.sh',
+            [
+                'curl -sk https://internal.example/api',
+                'curl -kL https://internal.example/api',
+                'curl -k https://internal.example/api',
+            ],
+        )
+        self.assertEqual(['generic.tls-verify-disabled'] * 3, [f.rule_id for f in flagged])
+
     def test_own_sources_are_clean(self):
         for path in ('.github/workflows/release.yml', 'procodewave/analyzers/generic.py', 'procodewave/analyzers/generic_rules.json', 'tests/test_core_pipeline.py'):
             lines = (ROOT / path).read_text(encoding='utf-8').splitlines()
