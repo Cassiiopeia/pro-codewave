@@ -5,6 +5,7 @@ from pathlib import Path
 
 from procodewave.analyzers.base import AnalyzerContext
 from procodewave.analyzers.generic import GenericAnalyzer
+from procodewave.core.languages import FENCE_LANGUAGES, PROFILES
 from procodewave.core.profile import build_profile
 
 
@@ -52,3 +53,14 @@ class ShellProfileTest(unittest.TestCase):
         for line in ('curl -fsSLo install.sh https://example.com/install.sh && sha256sum -c install.sh.sha256',
                      'curl -fsSL https://example.com/file | shasum -a 256'):
             self.assertNotIn('generic.curl-pipe-shell', rule_ids(line), line)
+
+
+class FenceLanguagesTest(unittest.TestCase):
+    def test_every_profile_extension_has_a_fence_entry(self):
+        missing = [
+            (name, ext)
+            for name, spec in PROFILES.items()
+            for ext in spec.get('extensions', [])
+            if ext not in FENCE_LANGUAGES
+        ]
+        self.assertEqual(missing, [])
