@@ -48,6 +48,13 @@ class FalsePositive(unittest.TestCase):
         self.assertEqual(
             ['generic.todo-security', 'generic.todo-security'],
             [f.rule_id for f in scan('app.py', ['# TODO add authentication', '# FIXME auth check'])],
+
+    def test_dynamic_eval_skips_definitions(self):
+        self.assertEqual([], scan('app.py', ['    def eval(self, expr):']))
+        self.assertEqual([], scan('app.js', ['function exec(cmd) {']))
+        self.assertEqual(
+            ['generic.dynamic-eval', 'generic.dynamic-eval'],
+            [f.rule_id for f in scan('app.py', ['eval(user_input)', 'exec(code)'])],
         )
 
     def test_own_sources_are_clean(self):
