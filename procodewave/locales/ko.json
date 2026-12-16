@@ -119,6 +119,7 @@
   "Slack token exposed": "Slack 토큰 노출",
   "GitLab token exposed": "GitLab 토큰 노출",
   "Google API key exposed": "Google API 키 노출",
+  "npm access token exposed": "npm 액세스 토큰 노출",
   "Hardcoded value that looks like a password, key or token (consider environment variables or a secret store)": "비밀번호/키/토큰으로 보이는 값이 하드코딩됨 (환경변수·시크릿 저장소 사용 검토)",
   "Variable passed to eval or exec: code injection risk": "변수를 eval/exec 로 실행 (코드 주입 위험)",
   "Shell/OS command run from a variable or with shell=True (command injection risk)": "셸/OS 명령을 변수 또는 shell=True 로 실행 (명령 주입 위험)",

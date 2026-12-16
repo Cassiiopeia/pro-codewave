@@ -3,6 +3,8 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+### Added
+- Secret rule `generic.npm-token` (npm access tokens, `npm_...`). Also applies to Markdown documents and masks the value in the report (#78).
 
 ## [1.5.2] - 2026-12-16
 ### Added
