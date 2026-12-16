@@ -4,6 +4,15 @@
 
 ## [Unreleased]
 
+## [1.5.2] - 2026-12-16
+### Added
+- A rule in `generic_rules.json` can list `suffixes` so that it applies to those file types only (#80). Thanks @ShashankS1011.
+### Fixed
+- `generic.tls-verify-disabled` also finds combined curl flags such as `-sk` and `-kL` (#85).
+- `generic.os-command` also finds `shell=True` after a nested call (#84).
+- `generic.dynamic-eval` no longer reports a function or method definition named `eval` or `exec` (#83).
+- `generic.todo-security` no longer reports a TODO that mentions an author (#82).
+
 ## [1.5.1] - 2026-12-15
 ### Changed
 - Release workflow: the `pypi` job no longer reports success when nothing was published. It runs only when the repository variable `PUBLISH_PYPI` is `true`, publishes through PyPI Trusted Publishing and fails if the version is not on PyPI afterwards. PyPI is not set up yet: the README installs through `npx` and `npm install -g pro-codewave`.
