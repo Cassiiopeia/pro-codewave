@@ -64,7 +64,7 @@ Set `NO_COLOR` to any value to turn colors off in the text view, for example `NO
 |---|---|
 | Java · Spring · MyBatis · JSP | SQL injection, XSS, null guards, sibling call asymmetry, SQL ↔ DAO ↔ Controller ↔ screen tracing |
 | Python · JS/TS · Go · Rust | Secrets, risky APIs, TLS verification off, plus installed linters |
-| Kotlin · C# · Dart · PHP · Ruby · Swift · Shell · others | Secrets and common risk patterns (no dedicated analysis) |
+| Kotlin · C/C++ · C# · Dart · PHP · Ruby · Swift · Shell · others | Secrets and common risk patterns (no dedicated analysis) |
 
 A change that mixes languages runs every matching analyzer. Java web analysis is picked for Java files, MyBatis/iBatis mapper XML, or repositories with `pom.xml` / a Gradle build file.
 
