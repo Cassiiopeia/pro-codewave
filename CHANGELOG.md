@@ -5,6 +5,7 @@
 ## [Unreleased]
 ### Added
 - Secret rule `generic.stripe-key` (Stripe live secret and restricted keys, `sk_live_...`, `rk_live_...`). Also applies to Markdown documents and masks the value in the report (#74).
+- Secret rule `generic.npm-token` (npm access tokens, `npm_...`). Also applies to Markdown documents and masks the value in the report (#78).
 
 ## [1.5.2] - 2026-12-16
 ### Added
