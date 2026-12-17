@@ -3,10 +3,13 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+
+## [1.6.0] - 2026-12-17
 ### Added
 - Secret rule `generic.stripe-key` (Stripe live secret and restricted keys, `sk_live_...`, `rk_live_...`). Also applies to Markdown documents and masks the value in the report (#74).
 - Secret rule `generic.npm-token` (npm access tokens, `npm_...`). Also applies to Markdown documents and masks the value in the report (#78).
 - `c-cpp` language profile for C and C++ (`.c`, `.h`, `.cpp`, `.cc`, `.cxx`, `.hpp`, marker `CMakeLists.txt`) with `c`/`cpp` code fences (#79).
+- Code fence languages for every profile extension (#75) and an "Add a rule" checklist in `CONTRIBUTING.md` (#77). Thanks @Shubham-Mohite7.
 
 ## [1.5.2] - 2026-12-16
 ### Added
