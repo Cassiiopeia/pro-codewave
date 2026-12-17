@@ -62,6 +62,8 @@ class StripeKeyTest(unittest.TestCase):
         findings = [f for f in _findings('README.md', f'key: {self.fake_sk}') if f.rule_id == 'generic.stripe-key']
         self.assertEqual(len(findings), 1)
         self.assertNotIn(self.fake_sk, findings[0].evidence)
+
+
 class NpmTokenTest(unittest.TestCase):
     fake = 'npm' + '_' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8'  # 36 characters after the prefix
 

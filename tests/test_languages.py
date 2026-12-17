@@ -5,8 +5,9 @@ from pathlib import Path
 
 from procodewave.analyzers.base import AnalyzerContext
 from procodewave.analyzers.generic import GenericAnalyzer
+from procodewave.cli_profile import _detect_profile
 from procodewave.core.languages import FENCE_LANGUAGES, PROFILES
-from procodewave.core.profile import build_profile
+from procodewave.core.profile import build_profile, detect_profile_name
 
 
 class MixedLanguageTest(unittest.TestCase):
@@ -64,3 +65,41 @@ class FenceLanguagesTest(unittest.TestCase):
             if ext not in FENCE_LANGUAGES
         ]
         self.assertEqual(missing, [])
+
+
+class CCppProfileTest(unittest.TestCase):
+    def test_cmake_and_c_files_select_c_cpp_profile(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'CMakeLists.txt').write_text('cmake_minimum_required(VERSION 3.16)\n', encoding='utf-8')
+            (root / 'main.c').write_text('int main(void) { return 0; }\n', encoding='utf-8')
+            (root / 'util.h').write_text('#pragma once\n', encoding='utf-8')
+            name, analyzers, counts = _detect_profile(root)
+            self.assertEqual(name, 'c-cpp')
+            self.assertEqual(analyzers, ['generic'])
+            self.assertEqual(counts['c-cpp'], 2)
+            self.assertEqual(detect_profile_name(root, []), 'c-cpp')
+            profile = build_profile({}, root, ['src/main.cpp', 'src/main.hpp'])
+            self.assertEqual(profile.name, 'c-cpp')
+            self.assertEqual([n for n, _ in profile.analyzers], ['generic'])
+
+    def test_java_and_python_keep_priority_over_c_cpp(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'CMakeLists.txt').write_text('cmake_minimum_required(VERSION 3.16)\n', encoding='utf-8')
+            (root / 'pom.xml').write_text('<project/>\n', encoding='utf-8')
+            self.assertEqual(detect_profile_name(root, []), 'java-web')
+            self.assertEqual(detect_profile_name(root, ['Main.java', 'Util.java', 'jni.c']), 'java-web')
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root / 'CMakeLists.txt').write_text('cmake_minimum_required(VERSION 3.16)\n', encoding='utf-8')
+            (root / 'pyproject.toml').write_text('[project]\nname = "demo"\n', encoding='utf-8')
+            self.assertEqual(detect_profile_name(root, []), 'python')
+            self.assertEqual(detect_profile_name(root, ['app.py', 'mod.py', 'ext.c']), 'python')
+
+    def test_c_cpp_fences_are_mapped(self):
+        self.assertEqual(FENCE_LANGUAGES['.c'], 'c')
+        self.assertEqual(FENCE_LANGUAGES['.h'], 'c')
+        for ext in ('.cpp', '.cc', '.cxx', '.hpp'):
+            self.assertEqual(FENCE_LANGUAGES[ext], 'cpp')
