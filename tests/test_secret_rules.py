@@ -45,5 +45,24 @@ class GoogleApiKeyTest(unittest.TestCase):
         self.assertNotIn(self.fake, findings[0].evidence)
 
 
+class StripeKeyTest(unittest.TestCase):
+    fake_sk = 'sk' + '_live_' + 'Ab3dEfGh1jKlMn0pQrStUvWx'  # 24 characters after the prefix
+    fake_rk = 'rk' + '_live_' + 'Ab3dEfGh1jKlMn0pQrStUvWx'
+
+    def test_reports_live_keys(self):
+        self.assertIn('generic.stripe-key', _rule_ids('app.py', f'STRIPE_KEY = "{self.fake_sk}"'))
+        self.assertIn('generic.stripe-key', _rule_ids('a.env', f'STRIPE_SECRET_KEY={self.fake_rk}'))
+
+    def test_ignores_test_key_and_short_look_alike(self):
+        test_key = 'sk' + '_test_' + 'Ab3dEfGh1jKlMn0pQrStUvWx'
+        self.assertNotIn('generic.stripe-key', _rule_ids('app.py', f'STRIPE_KEY = "{test_key}"'))
+        self.assertNotIn('generic.stripe-key', _rule_ids('app.py', f'STRIPE_KEY = "{self.fake_sk[:-5]}"'))
+
+    def test_reported_in_documents_and_masked(self):
+        findings = [f for f in _findings('README.md', f'key: {self.fake_sk}') if f.rule_id == 'generic.stripe-key']
+        self.assertEqual(len(findings), 1)
+        self.assertNotIn(self.fake_sk, findings[0].evidence)
+
+
 if __name__ == '__main__':
     unittest.main()
