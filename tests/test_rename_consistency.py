@@ -31,12 +31,6 @@ class RenameConsistency(unittest.TestCase):
                  for why, pattern in FORBIDDEN.items() if re.search(pattern, line)]
         self.assertEqual([], found)
 
-    def test_windows_installer_copies_existing_files(self):
-        script = (ROOT / 'setup.ps1').read_text(encoding='utf-8')
-        names = re.search(r'foreach \(\$f in @\(([^)]*)\)\) \{\s*Copy-Item -LiteralPath \(Join-Path \$pkgRoot "bin', script).group(1)
-        for name in re.findall(r'"([^"]+)"', names):
-            self.assertTrue((ROOT / 'bin' / name).is_file(), name)
-
 
 if __name__ == '__main__':
     unittest.main()

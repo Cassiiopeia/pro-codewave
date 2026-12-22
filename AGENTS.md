@@ -12,7 +12,7 @@ git diff 를 검사하는 Python(3.9+) CLI. 같은 엔진을 CLI, GitHub Action,
 
 ## 확인
 ```sh
-python -m unittest discover -s tests
+python -m unittest discover -s tests   # keep fewer than 50 committed tests: security, secrets, user files, past incidents, structure
 python -m procodewave review --working
 ```
 

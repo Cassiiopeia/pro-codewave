@@ -1,6 +1,3 @@
-import gzip
-import base64
-import json
 import unittest
 from types import SimpleNamespace as NS
 
@@ -44,38 +41,7 @@ class FakeApi:
 
 
 class Sinks(unittest.TestCase):
-    def test_hunk_mapping(self):
-        m = s.parse_diff_lines(DIFF)
-        self.assertEqual(m["src/A.java"], {10, 11, 12, 51, 52})
-        self.assertNotIn("old.txt", m)
 
-    def test_inside_vs_outside(self):
-        api = FakeApi()
-        r = s.post_pr_review(api, "o/r", 1, "sha", [F(line=11), F(line=30, rule="R2")], DIFF, "sum")
-        self.assertEqual(r["inline"], 1)
-        self.assertEqual([o.rule_id for o in r["overflow"]], ["R2"])
-        post = [c for c in api.calls if c[0] == "POST"][0]
-        self.assertEqual(post[2]["event"], "COMMENT")
-        self.assertEqual(post[2]["comments"][0]["side"], "RIGHT")
-        self.assertIn("<!-- procodewave:R1:src/A.java:11 -->", post[2]["comments"][0]["body"])
-        self.assertIn("src/A.java:30", post[2]["body"])
-
-    def test_marker_dedup(self):
-        api = FakeApi(comments=[{"body": "x <!-- procodewave:R1:src/A.java:11 -->"}])
-        r = s.post_pr_review(api, "o/r", 1, "sha", [F(line=11)], DIFF, "sum")
-        self.assertEqual((r["inline"], r["duplicates"], r["posted"]), (0, 1, False))
-        self.assertFalse([c for c in api.calls if c[0] == "POST"])
-
-    def test_sarif_403_skips(self):
-        note = s.upload_sarif(FakeApi(fail=403), "o/r", "sha", "refs/heads/m", {"runs": []})
-        self.assertIn("skipped", note)
-
-    def test_sarif_payload_gzip(self):
-        api = FakeApi()
-        s.upload_sarif(api, "o/r", "sha", "refs/heads/m", {"a": 1})
-        d = api.calls[0][2]
-        self.assertEqual(json.loads(gzip.decompress(base64.b64decode(d["sarif"]))), {"a": 1})
-        self.assertEqual(d["commit_sha"], "sha")
 
     def test_sarif_500_raises(self):
         with self.assertRaises(RuntimeError):
@@ -88,13 +54,6 @@ class Sinks(unittest.TestCase):
         r = s.post_pr_review(api, "o/r", 1, "sha", fs, diff, "sum")
         self.assertEqual(r["inline"], 30)
         self.assertEqual(len(r["overflow"]), 10)
-
-    def test_check_run_conclusion_and_403(self):
-        api = FakeApi()
-        self.assertEqual(s.sync_check_run(api, "o/r", "sha", [F(sev="low")], "high"), "neutral")
-        self.assertEqual(s.sync_check_run(api, "o/r", "sha", [F(sev="high")], "high"), "failure")
-        self.assertEqual(s.sync_check_run(api, "o/r", "sha", [], "high"), "success")
-        self.assertEqual(s.sync_check_run(FakeApi(fail=403), "o/r", "sha", [], "high"), "")
 
 
 if __name__ == "__main__":

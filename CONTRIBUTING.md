@@ -39,7 +39,7 @@ python -m unittest discover -s tests
 node bin/pro-codewave.js doctor
 ```
 
-One file only: `python -m unittest tests.test_languages`.
+Keep fewer than 50 committed tests (security of untrusted repositories, secret masking, not overwriting user files, past major incidents, one or two structure guards). One file only: `python -m unittest tests.test_core_pipeline`.
 
 ## Pull requests
 
@@ -53,12 +53,12 @@ One file only: `python -m unittest tests.test_languages`.
 1. Add one profile entry to `procodewave/core/languages.json` (extensions, build files, analyzers).
 2. Put language specific risk patterns in `procodewave/analyzers/generic_rules.json` (add `"suffixes": [".ext"]` when a rule only applies to specific file types).
 3. For an external linter, add its SARIF or regex settings to `procodewave/analyzers/presets.py`.
-4. Add an example to `tests/test_languages.py`.
+4. Check your example with a throwaway test or a real run; do not commit it.
 
 ## Add a rule
 
 1. Add the rule to `procodewave/analyzers/generic_rules.json` (or `procodewave/analyzers/java_web/rules.json`) and put `"note": "pro-codewave:ignore"` on the rule line (plus `# pro-codewave:ignore` on test lines with risky examples), or `tests/test_generic_false_positive.py::test_own_sources_are_clean` will flag the repository's own files.
-2. Add the Korean translation of the rule's `message` to `procodewave/locales/ko.json` (`tests/test_i18n.py` fails on any missing rule message).
+2. Add the Korean translation of the rule's `message` to `procodewave/locales/ko.json` (`tests/test_i18n.py` checks the catalog).
 3. If the rule detects a secret or token, add its `rule_id` to `_MASKED` in `procodewave/analyzers/generic.py` so matched values are masked in reports and the rule also runs on Markdown documents.
 4. Add at least one test example the rule reports and one it must not report (build fake secrets at runtime so test files do not contain literal tokens).
 5. Add an entry under `## [Unreleased]` in `CHANGELOG.md`.
