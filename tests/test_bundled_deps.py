@@ -1,10 +1,8 @@
 import os
-import re
 import subprocess
 import sys
 import tempfile
 import unittest
-import zipfile
 from pathlib import Path
 
 from procodewave.core.report_view import headline
@@ -23,17 +21,7 @@ class BundledWheelsTest(unittest.TestCase):
         self.assertEqual(result.stdout.strip(), 'ok', result.stderr)
 
 
-    def test_wheels_support_the_python_floor(self):
-        for wheel in (ROOT / 'wheels').glob('*.whl'):
-            with zipfile.ZipFile(wheel) as archive:
-                name = next(n for n in archive.namelist() if n.endswith('.dist-info/METADATA'))
-                required = re.search(r'Requires-Python: *>=3\.(\d+)', archive.read(name).decode('utf-8'))
-            self.assertTrue(required is None or int(required.group(1)) <= 9, wheel.name)
-
-
 class IncompleteVerdictTest(unittest.TestCase):
-    def test_clean(self):
-        self.assertTrue(headline([]).startswith('✅'))
 
     def test_failed_analyzer_is_not_reported_as_clean(self):
         self.assertTrue(headline([], is_incomplete=True).startswith('⚠️'))

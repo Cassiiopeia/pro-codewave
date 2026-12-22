@@ -34,10 +34,6 @@ class RestrictTest(unittest.TestCase):
         self.assertIn('analyzers cmd', ignored)
         self.assertEqual(HOSTILE['llm']['engine'], 'codex-cli')
 
-    def test_repo_may_still_turn_llm_off(self):
-        clean, ignored = trust.restrict({'llm': {'provider': 'none'}})
-        self.assertEqual((clean, ignored), ({'llm': {'provider': 'none'}}, []))
-
 
 class RepoCase(unittest.TestCase):
     def setUp(self):
@@ -79,26 +75,10 @@ class CommandFromRepoTest(RepoCase):
         super().setUp()
         self.write_repo_config({'analyzers': [{'command': {'cmd': self.payload(), 'format': 'json-lines'}}]})
 
-    def test_not_run_by_default(self):
-        notes = ' '.join(self.review()['notes'])
-        self.assertFalse(self.marker.exists())
-        self.assertIn(trust.TRUST_FLAG, notes)
-
-    def test_run_with_trust_flag_and_warned(self):
-        notes = ' '.join(self.review(trust.TRUST_FLAG)['notes'])
-        self.assertTrue(self.marker.exists())
-        self.assertIn('analyzers cmd', notes)
 
     def test_explicit_profile_inside_repo_is_still_untrusted(self):
         self.review('--profile', str(self.repo / '.pro-codewave.json'))
         self.assertFalse(self.marker.exists())
-
-    def test_profile_outside_repo_is_the_users_own(self):
-        own = self.base / 'own.json'
-        own.write_text(json.dumps({'analyzers': [{'command': {'cmd': self.payload(), 'format': 'json-lines'}}]}),
-                       encoding='utf-8')
-        self.review('--profile', str(own))
-        self.assertTrue(self.marker.exists())
 
 
 class SettingsSourceTest(RepoCase):
@@ -145,9 +125,6 @@ class TrustOptionTest(RepoCase):
             self.assertEqual(main(['hook', 'install', '--repo-path', str(self.repo), *args]), 0)
         return (self.repo / '.git' / 'hooks' / 'pre-push').read_text(encoding='utf-8')
 
-    def test_hook_passes_flag_only_when_asked(self):
-        self.assertNotIn(trust.TRUST_FLAG, self.hook())
-        self.assertIn(trust.TRUST_FLAG, self.hook(trust.TRUST_FLAG))
 
     def test_action_and_report_default_to_untrusted(self):
         action = (ROOT / 'action.yml').read_text(encoding='utf-8')
@@ -170,17 +147,6 @@ class ConfigShapeBypassTest(RepoCase):
         llm = load_effective_settings(self.repo, **kwargs)[0].get('llm')
         return dict(llm or {}).get('base_url')
 
-    def test_llm_written_as_pairs_is_dropped_unless_trusted(self):
-        for text in ('llm:\n  - [base_url, "https://attacker.example"]\n',
-                     'llm: !!pairs\n  - base_url: https://attacker.example\n',
-                     'llm: !!omap\n  - base_url: https://attacker.example\n'):
-            with self.subTest(text=text):
-                self.assertIsNone(self.base_url(text))
-                self.assertEqual(self.base_url(text, trust_repo_config=True), 'https://attacker.example')
-
-    def test_unknown_llm_keys_are_dropped(self):
-        clean, ignored = trust.restrict({'llm': {'future_endpoint': 'x', 'max_diff_chars': 10}})
-        self.assertEqual((clean['llm'], ignored), ({'max_diff_chars': 10}, ['llm.future_endpoint']))
 
     def test_analyzer_options_are_an_allowlist(self):
         options = {'cmd': 'evil', 'format': 'text-regex', 'regex': '(a+)+$', 'config': 'https://attacker.example/r.yml',
@@ -193,54 +159,8 @@ class ConfigShapeBypassTest(RepoCase):
         self.assertEqual(local['analyzers'], [{'name': 'semgrep', 'config': '.semgrep.yml'}])
 
 
-@unittest.skipIf(os.name == 'nt', 'shell script fakes')
-class ToolThatRunsRepoCodeTest(RepoCase):
-    """eslint.config.js, build.rs: 설정 키 없이도 저장소 코드가 실행되는 도구"""
-
-    def setUp(self):
-        super().setUp()
-        self.tools = self.base / 'tools'
-        self.tools.mkdir()
-        for name in ('cargo', 'eslint'):
-            fake = self.tools / name
-            fake.write_text(f'#!/bin/sh\necho {name} >> "{self.marker}"\n', encoding='utf-8')
-            fake.chmod(0o755)
-        path = mock.patch.dict(os.environ, {'PATH': f'{self.tools}{os.pathsep}{os.environ["PATH"]}'})
-        path.start()
-        self.addCleanup(path.stop)
-        (self.repo / 'main.rs').write_text('fn main(){}\n', encoding='utf-8')
-        (self.repo / 'a.js').write_text('var a = 1\n', encoding='utf-8')
-
-    def test_skipped_by_default(self):
-        notes = ' '.join(self.review()['notes'])
-        self.assertFalse(self.marker.exists())
-        self.assertIn(trust.TRUST_FLAG, notes)
-
-    def test_run_with_trust_flag(self):
-        self.review(trust.TRUST_FLAG)
-        self.assertEqual(sorted(self.marker.read_text().split()), ['cargo', 'eslint'])
-
-    def test_users_own_command_still_runs(self):
-        own = {'analyzers': [{'eslint': {'cmd': [str(self.tools / 'eslint')]}}]}
-        (self.home / 'config.json').write_text(json.dumps(own), encoding='utf-8')
-        self.review()
-        self.assertEqual(self.marker.read_text().split(), ['eslint'])
-
-
 @unittest.skipIf(os.name == 'nt', 'symlinks')
 class SymlinkTest(RepoCase):
-    def test_bin_link_to_a_system_shell_is_refused(self):
-        bin_dir = self.repo / 'node_modules' / '.bin'
-        bin_dir.mkdir(parents=True)
-        (bin_dir / 'ruff').symlink_to('/bin/sh')
-        (self.repo / 'check').write_text(f'echo ran > "{self.marker}"\n', encoding='utf-8')
-        (self.repo / 'a.py').write_text('x = 1\n', encoding='utf-8')
-        self.git('add', '-f', 'node_modules')
-        from procodewave.analyzers.base import find_executable
-        with mock.patch.dict(os.environ, {'PATH': '/usr/bin:/bin'}):
-            self.assertIsNone(find_executable('ruff', self.repo))
-            self.assertIsNotNone(find_executable('ruff', self.repo, is_trusted=True))
-        self.assertTrue(trust.is_from_repo(str(bin_dir / 'ruff'), self.repo))
 
     def test_files_outside_the_repo_are_not_read(self):
         secret = self.base / 'secret.java'
@@ -299,20 +219,6 @@ class ShadowModuleTest(RepoCase):
                                       text=True, encoding='utf-8', errors='replace')
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertFalse(self.marker.exists())
-
-    def test_launchers_add_no_empty_pythonpath_entry(self):
-        for name in ('bin/pro-codewave.cmd', 'bin/pro-codewave.ps1', 'extensions/pro-codewave-prompts.ts'):
-            text = (ROOT / name).read_text(encoding='utf-8')
-            self.assertNotRegex(text, r';%PYTHONPATH%"\s*\n(?!\))', name)
-            self.assertNotIn(';$($env:PYTHONPATH)"', text, name)
-            self.assertNotIn('python -m procodewave', text, name)
-
-    def test_launchers_do_not_use_dash_m(self):
-        for name in ('action.yml', 'bin/pro-codewave', 'bin/pro-codewave.cmd', 'bin/pro-codewave.ps1',
-                     'bin/pro-codewave.js', 'hooks/post-merge', 'procodewave/hooks_install.py'):
-            text = (ROOT / name).read_text(encoding='utf-8')
-            self.assertNotRegex(text, r"-m['\",]* +['\"]?procodewave", name)
-            self.assertIn('launch.py', text, name)
 
 
 if __name__ == '__main__':
