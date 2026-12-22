@@ -19,7 +19,7 @@ SPARKS = ('<svg class="sparks" aria-hidden="true" viewBox="0 0 88 96"><path fill
           'd="M38 5Q41 39 71 44Q39 49 35 83Q31 49 4 44Q34 39 38 5Z"/><path fill="var(--accent)" d="M71 60Q73 75 88 77Q74 80 71 95Q68 80 54 77Q69 74 71 60Z"/></svg>')
 RAYS = ('<svg class="rays" aria-hidden="true" viewBox="0 0 82 68"><path d="m10 38 4-31m12 34L51 9M40 54l35-8" fill="none" '
         'stroke="var(--accent)" stroke-width="7" stroke-linecap="round"/></svg>')
-UNDERLINE = ('<svg viewBox="0 0 253 24" aria-hidden="true"><path d="M4 17Q128 -3 248 10Q173 9 123 20" fill="none" '
+UNDERLINE = ('<svg viewBox="0 0 253 24" preserveAspectRatio="none" aria-hidden="true"><path d="M4 17Q128 -3 248 10Q173 9 123 20" fill="none" '
              'stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="7"/></svg>')
 
 
