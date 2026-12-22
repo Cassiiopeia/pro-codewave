@@ -1,111 +1,211 @@
-"""랜딩 페이지 생성: python site/build.py [출력 폴더, 기본 _site]"""
+"""프로젝트 소개 페이지를 만든다: site/content.*.json 마다 한 장씩, 스타일과 그림을 함께 복사한다.
+
+Usage: python3 site/build.py <output folder>
+
+content.<lang>.json 의 "page" 가 출력 파일 이름이다 (없으면 ko 는 index.html, 그 밖은 <lang>.html).
+문구 안의 {a}..{/a} 는 강조색, {m}..{/m} 는 흐린 글씨, {g}..{/g} 는 초록, {r}..{/r} 는 빨강으로 칠한다.
+"""
+import html
+import json
+import re
 import shutil
 import sys
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
-REPO = 'https://github.com/Cassiiopeia/pro-codewave'
-INSTALL = [
-    'npx github:Cassiiopeia/pro-codewave review --working',
-    'npx skills add Cassiiopeia/pro-codewave',
-    'pro-codewave config set fail_on high',
-]
-PAGES = {
-    'en': dict(
-        file='index.html', other=('ko.html', '한국어'), title='ProCodeWave: review a git diff before you commit',
-        tag='See how far a one-line change spreads, before you commit.',
-        lead='ProCodeWave reads your git diff and finds risky patterns, missed sibling changes and SQL → Java → UI impact paths. No server, no API key.',
-        what='What it does', install='Install', steps=['Run without installing (Node.js 18+, Python 3.9+)', 'Or add the agent skill', 'Change options with commands'],
-        features='Features', cards=[
-            ('Risk patterns', 'SQL injection, XSS, leaked secrets, shell execution, disabled TLS verification.'),
-            ('Impact paths', 'From a changed SQL statement to DAO, controller and screen (Java web).'),
-            ('Sibling checks', 'Spots handlers that probably needed the same change.'),
-            ('Where you work', 'CLI, pre-push hook, GitHub Action and agent skill share one engine.'),
-            ('Your tools too', 'Runs ruff, bandit, eslint, gosec, clippy and semgrep when installed.'),
-            ('Honest limits', 'Heuristics with false positives and misses. Accuracy is published in the README.')],
-        demo='Demo', note='Output is English by default; `pro-codewave config set lang ko --global` switches to Korean.', docs='Read the docs', github='GitHub', start='Get started'),
-    'ko': dict(
-        file='ko.html', other=('index.html', 'English'), title='ProCodeWave: 커밋 전 git diff 검사',
-        tag='고친 한 줄이 어디까지 번지는지, 커밋하기 전에 알려 줍니다.',
-        lead='ProCodeWave 는 git diff 를 읽어 위험 패턴, 빠뜨린 형제 코드, SQL → Java → 화면 영향 경로를 찾습니다. 서버도 API 키도 필요 없습니다.',
-        what='하는 일', install='설치', steps=['설치 없이 실행 (Node.js 18+, Python 3.9+)', '에이전트 스킬로 추가', '옵션은 명령으로 변경'],
-        features='주요 기능', cards=[
-            ('위험 패턴', 'SQL 주입, XSS, 비밀키 노출, 셸 실행, TLS 검증 해제.'),
-            ('영향 경로', '바뀐 SQL 에서 DAO, Controller, 화면까지 추적 (Java 웹).'),
-            ('형제 검사', '같은 변경이 필요했을 핸들러를 알려 줍니다.'),
-            ('일하는 곳 어디서나', 'CLI, pre-push 훅, GitHub Action, 에이전트 스킬이 같은 엔진을 씁니다.'),
-            ('기존 도구 연동', 'ruff · bandit · eslint · gosec · clippy · semgrep 을 설치돼 있으면 실행.'),
-            ('한계도 공개', '휴리스틱이라 오탐·누락이 있습니다. 정확도는 README 에 공개합니다.')],
-        demo='데모', note='', docs='문서 보기', github='GitHub', start='시작하기'),
-}
-CSS = '''*{box-sizing:border-box;margin:0;padding:0}
-body{background:#0b1020;color:#e6e9f2;font:16px/1.65 system-ui,"Segoe UI","Malgun Gothic",sans-serif}
-a{color:#6ea8ff;text-decoration:none}
-.wrap{max-width:1040px;margin:0 auto;padding:0 22px}
-nav{display:flex;justify-content:space-between;align-items:center;padding:18px 0;gap:12px}
-nav b{font-size:19px}nav span{display:flex;gap:18px}
-header{text-align:center;padding:48px 0 28px}
-h1{font-size:clamp(28px,5vw,46px);line-height:1.25;margin-bottom:16px}
-header p{color:#9aa4c0;max-width:680px;margin:0 auto 26px}
-.btn{display:inline-block;border:1px solid #3a466b;border-radius:10px;padding:10px 20px;margin:4px}
-.btn.main{background:#2f6bdc;border-color:#2f6bdc;color:#fff}
-img{max-width:100%;height:auto;border-radius:14px;display:block;margin:0 auto}
-section{padding:44px 0}h2{font-size:28px;margin-bottom:22px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
-.card{background:#131a2e;border:1px solid #27314f;border-radius:14px;padding:20px;min-width:0}
-.card p{color:#9aa4c0}
-.step{margin-bottom:16px}
-pre{background:#131a2e;border:1px solid #27314f;border-radius:10px;padding:14px 16px;overflow-x:auto;font:14px/1.6 "Cascadia Mono",Consolas,monospace}
-.demo img{margin-bottom:18px}
-footer{border-top:1px solid #27314f;padding:26px 0;color:#9aa4c0;text-align:center}'''
+SITE = Path(__file__).resolve().parent
+TONES = {"a": "ac", "m": "mu", "g": "ok", "r": "bad", "y": "warn"}
+TONE = re.compile(r"\{(a|m|g|r|y)\}(.*?)\{/\1\}")
+SPARKS = ('<svg class="sparks" aria-hidden="true" viewBox="0 0 88 96"><path fill="#ffca32" stroke="#171722" stroke-width="3" '
+          'd="M38 5Q41 39 71 44Q39 49 35 83Q31 49 4 44Q34 39 38 5Z"/><path fill="var(--accent)" d="M71 60Q73 75 88 77Q74 80 71 95Q68 80 54 77Q69 74 71 60Z"/></svg>')
+RAYS = ('<svg class="rays" aria-hidden="true" viewBox="0 0 82 68"><path d="m10 38 4-31m12 34L51 9M40 54l35-8" fill="none" '
+        'stroke="var(--accent)" stroke-width="7" stroke-linecap="round"/></svg>')
+UNDERLINE = ('<svg viewBox="0 0 253 24" aria-hidden="true"><path d="M4 17Q128 -3 248 10Q173 9 123 20" fill="none" '
+             'stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="7"/></svg>')
 
 
-def render(lang: str, t: dict) -> str:
-    cards = ''.join(f'<div class="card"><h3>{a}</h3><p>{b}</p></div>' for a, b in t['cards'])
-    steps = ''.join(f'<div class="step"><p>{a}</p><pre><code>{b}</code></pre></div>' for a, b in zip(t['steps'], INSTALL))
-    note = f'<p>{t["note"]}</p>' if t['note'] else ''
-    href, label = t['other']
-    readme = f'{REPO}{"/blob/main/README.ko.md" if lang == "ko" else "#readme"}'
-    return f'''<!doctype html>
-<html lang="{lang}">
+def code_line(text: str) -> str:
+    """코드 한 줄: 먼저 이스케이프하고 색 표시만 span 으로 바꾼다"""
+    escaped = html.escape(text, quote=False)
+    return TONE.sub(lambda m: f'<span class="{TONES[m.group(1)]}">{m.group(2)}</span>', escaped) or " "
+
+
+def window(box: dict, kind: str) -> str:
+    lines = "\n".join(code_line(line) for line in box["lines"])
+    title = html.escape(box.get("title", ""))
+    return (f'<figure class="win {kind}"><figcaption><i></i><i></i><i></i><span>{title}</span></figcaption>'
+            f'<pre><code>{lines}</code></pre></figure>')
+
+
+def command(step: dict, index: int, c: dict) -> str:
+    tabs = step.get("tabs") or []
+    if not tabs:
+        return ""
+    name = f"tab{index}"
+    switch = ""
+    if len(tabs) > 1:
+        radios = "".join(
+            f'<label><input type="radio" name="{name}" value="{i}"{" checked" if i == 0 else ""}><span>{html.escape(t["label"])}</span></label>'
+            for i, t in enumerate(tabs))
+        switch = f'<div class="switch" role="group" aria-label="{html.escape(c["choose"])}">{radios}</div>'
+    codes = "".join(f'<code data-tab="{i}">{html.escape(t["code"])}</code>' for i, t in enumerate(tabs))
+    return (f'{switch}<div class="command">{codes}'
+            f'<button type="button" hidden>{html.escape(c["copy"])}</button></div><small role="status"></small>')
+
+
+def render(c: dict) -> str:
+    h = c["hero"]
+    links = c.get("links", [])
+    other = c.get("other")
+    other_link = (f'<a href="{other["href"]}" hreflang="{other["lang"]}" lang="{other["lang"]}">{other["name"]}</a>'
+                  if other else "")
+    alternates = "".join(f'<link rel="alternate" hreflang="{a["lang"]}" href="{a["href"]}">' for a in c.get("alternates", []))
+    nav = "".join(f'<a href="#{key}">{label}</a>' for key, label in c["nav"].items())
+    docs = c.get("docs")  # 문서나 위키: 상단 메뉴 끝과 첫 화면 버튼으로 바로 간다
+    if docs:
+        nav += f'<a href="{docs["href"]}">{docs["label"]} <span aria-hidden="true">↗</span></a>'
+    actions = (f'<a class="pill" href="{h["cta_href"]}">{h["cta"]} <span aria-hidden="true">↗</span></a>'
+               + (f'<a href="{h["second_href"]}">{h["second"]} <span aria-hidden="true">{"↓" if h["second_href"].startswith("#") else "↗"}</span></a>' if h.get("second") else ""))
+    stage = window(c["card"], "paper")
+    if c.get("output"):
+        stage += window(c["output"], "ink")
+    quote = (f'<section class="say"><div class="wrap quote"><span class="badge" aria-hidden="true">{c["mark"]}</span>'
+             f'<blockquote>{c["quote"]}</blockquote></div></section>' if c.get("quote") else "")
+    f = c["features"]
+    cards = "".join(f'<article class="card"><b aria-hidden="true">{i:02d}</b><h3>{it["h"]}</h3><p>{it["p"]}</p></article>'
+                    for i, it in enumerate(f["items"], 1))
+    s = c["start"]
+    steps = "".join(f'<li><h3>{st["h"]}</h3>{"<p>" + st["p"] + "</p>" if st.get("p") else ""}{command(st, i, c)}</li>'
+                    for i, st in enumerate(s["steps"]))
+    table = ""
+    if c.get("table"):
+        t = c["table"]
+        head = "".join(f'<th scope="col">{x}</th>' for x in t["head"])
+        rows = "".join(f'<tr><th scope="row">{r[0]}</th><td><span class="{r[2] if len(r) > 2 else "ok"}">{r[1]}</span></td></tr>'
+                       for r in t["rows"])
+        note = f'<p class="reads">{t["note"]}</p>' if t.get("note") else ""
+        table = (f'<section id="{t.get("id", "table")}" class="wrap chapter"><div><h2>{t["title"]}</h2><p class="lead">{t["lead"]}</p></div>'
+                 f'<div><table><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table>{note}</div></section>')
+    q = c["faq"]
+    faq = "".join(f'<details><summary>{it["q"]}</summary><p>{it["a"]}</p></details>' for it in q["items"])
+    foot = "".join(f'<a href="{l["href"]}">{l["label"]}</a>' for l in links)
+    og_image = f'<meta property="og:image" content="{c["og_image"]}">' if c.get("og_image") else ""  # 공유 미리보기 그림 (선택)
+    style = (f':root{{--accent:{c["accent"]};--accent-deep:{c["accent_deep"]};--tint:{c["tint"]};--ring:{c["ring"]}}}')
+    return f"""<!doctype html>
+<html lang="{c['lang']}">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{t['title']}</title>
-<meta name="description" content="{t['lead']}">
-<meta property="og:title" content="{t['title']}">
-<meta property="og:image" content="https://cassiiopeia.github.io/pro-codewave/assets/hero.{lang}.png">
-<style>{CSS}</style>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{c['title']}</title>
+<meta name="description" content="{html.escape(c['description'])}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{html.escape(c['title'])}">
+<meta property="og:description" content="{html.escape(c['description'])}">
+{og_image}
+{alternates}
+<link rel="icon" href="img/mark.svg">
+<link rel="preload" as="font" type="font/woff2" href="img/manrope-latin.woff2" crossorigin>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="style.css">
+<style>{style}</style>
 </head>
-<body>
-<div class="wrap">
-<nav><b>🌊 ProCodeWave</b><span><a href="#install">{t['install']}</a><a href="{REPO}">{t['github']}</a><a href="{href}">{label}</a></span></nav>
-<header>
-<h1>{t['tag']}</h1>
-<p>{t['lead']}</p>
-<a class="btn main" href="#install">{t['start']}</a><a class="btn" href="{readme}">{t['docs']}</a>
+<body id="top">
+<a class="skip" href="#main">{c['skip']}</a>
+<header class="wrap">
+  <a class="brand" href="#top"><img width="40" height="40" src="img/mark.svg" alt="">{c['brand']}</a>
+  <nav aria-label="{c['nav_label']}">{nav}</nav>
+  <nav aria-label="{c['links_label']}">{other_link}<a class="pill" href="{c['repo_url']}">GitHub <span aria-hidden="true">↗</span></a></nav>
 </header>
-<img src="assets/demo.gif" alt="review" width="900" height="460">
-<section><h2>{t['what']}</h2><img src="assets/impact.{lang}.png" alt="SQL → DAO → Controller → JSP" width="1100" height="250"></section>
-<section id="install"><h2>{t['install']}</h2>{steps}</section>
-<section><h2>{t['features']}</h2><div class="grid">{cards}</div></section>
-<section class="demo"><h2>{t['demo']}</h2>
-<img src="assets/config.png" alt="config set" width="900" height="330">{note}</section>
-<footer>MIT License · <a href="{REPO}">{t['github']}</a></footer>
-</div>
+<main id="main">
+  <section class="hero wrap">
+    <div class="pitch">
+      <p class="tag">{h['tag']}</p>
+      <h1>{h['h1_1']}<br><em>{h['h1_em']}{UNDERLINE}</em> {h.get('h1_3', '')}</h1>
+      <p class="lead">{h['lead']}</p>
+      <div class="actions">{actions}</div>
+    </div>
+    <div class="stage"><div class="tape"></div>{stage}{SPARKS}{RAYS}</div>
+  </section>
+  {quote}
+  <section id="features" class="wrap">
+    <div class="intro"><h2>{f['title']}</h2><p class="lead">{f['lead']}</p></div>
+    <div class="cards">{cards}</div>
+  </section>
+  <section id="start">
+    <div class="wrap chapter">
+      <div><h2>{s['title']}</h2><p class="lead">{s['lead']}</p></div>
+      <ol>{steps}</ol>
+    </div>
+  </section>
+  {table}
+  <section class="wrap chapter" id="faq">
+    <h2>{q['title']}</h2>
+    <div>{faq}</div>
+  </section>
+</main>
+<footer>
+  <div class="wrap">
+    <a class="brand" href="#top"><img width="40" height="40" src="img/mark.svg" alt="">{c['brand']}</a>
+    {foot}
+    <a href="#top">{c['back_top']} ↑</a>
+    <small>{c['footnote']}</small>
+  </div>
+</footer>
+<script>
+  // 고른 탭의 명령만 보이고, 복사도 보이는 그 명령만 한다.
+  for (const step of document.querySelectorAll('#start li')) {{
+    const button = step.querySelector('.command button');
+    if (!button) continue;
+    const status = step.querySelector('[role=status]');
+    const visible = () => {{
+      const picked = step.querySelector('input:checked');
+      return step.querySelector(`code[data-tab="${{picked ? picked.value : 0}}"]`);
+    }};
+    const show = () => step.querySelectorAll('code').forEach(code => code.hidden = code !== visible());
+    show();
+    step.addEventListener('change', () => {{ show(); status.textContent = ''; }});
+    button.hidden = false;
+    button.addEventListener('click', async () => {{
+      try {{ await navigator.clipboard.writeText(visible().innerText); status.textContent = {json.dumps(c['copied'], ensure_ascii=False)}; }}
+      catch {{ status.textContent = {json.dumps(c['copy_failed'], ensure_ascii=False)}; }}
+    }});
+  }}
+  // 글은 숨기지 않고, 카드가 처음 보일 때만 살짝 내려앉는다.
+  if ('IntersectionObserver' in window) {{
+    const land = new IntersectionObserver(entries => {{
+      for (const entry of entries) if (entry.isIntersecting) {{ entry.target.classList.add('land'); land.unobserve(entry.target); }}
+    }}, {{threshold: 0.25}});
+    document.querySelectorAll('.quote, .card').forEach(item => land.observe(item));
+  }}
+</script>
 </body>
 </html>
-'''
+"""
 
 
-def build(out: Path) -> None:
-    shutil.rmtree(out, ignore_errors=True)
-    (out / 'assets').mkdir(parents=True)
-    for image in list((ROOT / 'assets').glob('*.png')) + list((ROOT / 'assets').glob('*.gif')):
-        shutil.copy(image, out / 'assets')
-    for lang, text in PAGES.items():
-        (out / text['file']).write_text(render(lang, text), encoding='utf-8')
+def build(output: Path) -> None:
+    output = Path(output)
+    output.mkdir(parents=True, exist_ok=True)
+    pages = sorted(SITE.glob("content.*.json"))
+    if not pages:
+        raise SystemExit("site/content.<lang>.json 이 없습니다")
+    for path in pages:
+        content = json.loads(path.read_text(encoding="utf-8"))
+        lang = content["lang"]
+        name = content.get("page") or ("index.html" if lang == "ko" else f"{lang}.html")
+        with open(output / name, "w", encoding="utf-8", newline="\n") as f:  # Python 3.9 호환
+            f.write(render(content))
+    shutil.copy2(SITE / "style.css", output)
+    shutil.copytree(SITE / "img", output / "img", dirs_exist_ok=True)
+    for extra in SITE.glob("extra/*"):  # 페이지 말고 그대로 올릴 파일 (예: app-ads.txt)
+        shutil.copy2(extra, output)
+    (output / ".nojekyll").write_text("", encoding="utf-8")
 
 
-if __name__ == '__main__':
-    build(Path(sys.argv[1] if len(sys.argv) > 1 else '_site').resolve())
+def main() -> None:
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    build(Path(sys.argv[1]))
+
+
+if __name__ == "__main__":
+    main()
