@@ -182,10 +182,8 @@ def render(c: dict) -> str:
 """
 
 
-def main() -> None:
-    if len(sys.argv) != 2:
-        raise SystemExit(__doc__)
-    output = Path(sys.argv[1])
+def build(output: Path) -> None:
+    output = Path(output)
     output.mkdir(parents=True, exist_ok=True)
     pages = sorted(SITE.glob("content.*.json"))
     if not pages:
@@ -200,6 +198,12 @@ def main() -> None:
     for extra in SITE.glob("extra/*"):  # 페이지 말고 그대로 올릴 파일 (예: app-ads.txt)
         shutil.copy2(extra, output)
     (output / ".nojekyll").write_text("", encoding="utf-8")
+
+
+def main() -> None:
+    if len(sys.argv) != 2:
+        raise SystemExit(__doc__)
+    build(Path(sys.argv[1]))
 
 
 if __name__ == "__main__":
