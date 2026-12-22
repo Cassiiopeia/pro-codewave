@@ -63,7 +63,7 @@ def render(c: dict) -> str:
     docs = c.get("docs")  # 문서나 위키: 상단 메뉴 끝과 첫 화면 버튼으로 바로 간다
     if docs:
         nav += f'<a href="{docs["href"]}">{docs["label"]} <span aria-hidden="true">↗</span></a>'
-    actions = (f'<a class="pill" href="{h["cta_href"]}">{h["cta"]} <span aria-hidden="true">↗</span></a>'
+    actions = (f'<a class="pill" href="{h["cta_href"]}">{h["cta"]} <span aria-hidden="true">{"↓" if h["cta_href"].startswith("#") else "↗"}</span></a>'
                + (f'<a href="{h["second_href"]}">{h["second"]} <span aria-hidden="true">{"↓" if h["second_href"].startswith("#") else "↗"}</span></a>' if h.get("second") else ""))
     stage = window(c["card"], "paper")
     if c.get("output"):
@@ -160,7 +160,7 @@ def render(c: dict) -> str:
       const picked = step.querySelector('input:checked');
       return step.querySelector(`code[data-tab="${{picked ? picked.value : 0}}"]`);
     }};
-    const show = () => step.querySelectorAll('code').forEach(code => code.hidden = code !== visible());
+    const show = () => step.querySelectorAll('.command code').forEach(code => code.hidden = code !== visible());
     show();
     step.addEventListener('change', () => {{ show(); status.textContent = ''; }});
     button.hidden = false;
