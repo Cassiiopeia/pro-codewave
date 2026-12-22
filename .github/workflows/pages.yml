@@ -19,7 +19,12 @@ jobs:
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
-      - run: python site/build.py _site
+      - name: Build the site
+        run: |
+          python site/build.py _site
+          # README 와 예전 페이지가 쓰던 이미지 주소(/assets/*.png, *.gif)를 그대로 유지
+          mkdir -p _site/assets
+          cp assets/*.png assets/*.gif _site/assets/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

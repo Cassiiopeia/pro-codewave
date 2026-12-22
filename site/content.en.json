@@ -1,0 +1,230 @@
+{
+  "lang": "en",
+  "page": "index.html",
+  "title": "ProCodeWave: review a git diff before you commit",
+  "description": "Reads your git diff and finds risky patterns, missed sibling changes and SQL to Java to UI impact paths before you commit. CLI, GitHub Action and agent skill. No server, no API key.",
+  "og_image": "https://cassiiopeia.github.io/pro-codewave/assets/hero.en.png",
+  "brand": "ProCodeWave",
+  "mark": "CW",
+  "accent": "#0b7285",
+  "accent_deep": "#085866",
+  "tint": "#d8eff2",
+  "ring": "#c2e6eb",
+  "repo_url": "https://github.com/Cassiiopeia/pro-codewave",
+  "skip": "Skip to content",
+  "nav_label": "On this page",
+  "links_label": "Other pages",
+  "nav": {
+    "features": "Features",
+    "start": "Get started",
+    "languages": "Languages",
+    "faq": "FAQ"
+  },
+  "docs": {
+    "label": "Docs",
+    "href": "https://github.com/Cassiiopeia/pro-codewave#readme"
+  },
+  "other": {
+    "href": "ko.html",
+    "lang": "ko",
+    "name": "한국어"
+  },
+  "alternates": [
+    {
+      "lang": "en",
+      "href": "https://cassiiopeia.github.io/pro-codewave/"
+    },
+    {
+      "lang": "ko",
+      "href": "https://cassiiopeia.github.io/pro-codewave/ko.html"
+    }
+  ],
+  "hero": {
+    "tag": "CLI · GitHub Action · Agent skill",
+    "h1_1": "See how far",
+    "h1_em": "one line",
+    "h1_3": "spreads, before you commit",
+    "lead": "ProCodeWave reads your git diff and finds risky patterns, missed sibling changes and SQL → Java → UI impact paths. No server, no API key. Deepest on Java, Spring, MyBatis and JSP.",
+    "cta": "Get started",
+    "cta_href": "#start",
+    "second": "Read the docs",
+    "second_href": "https://github.com/Cassiiopeia/pro-codewave#readme"
+  },
+  "card": {
+    "title": "OrderMapper.xml",
+    "lines": [
+      "{m}<!-- one changed line -->{/m}",
+      "<select id=\"selectOrders\" resultType=\"Order\">",
+      "  SELECT ID, AMOUNT FROM TB_ORDER",
+      "{r}- ORDER BY ID{/r}",
+      "{g}+ ORDER BY ${sort}{/g}",
+      "</select>"
+    ]
+  },
+  "output": {
+    "title": "pro-codewave review --working",
+    "lines": [
+      "ProCodeWave {y}Check before merging: 1 finding{/y}",
+      "{m}High 1 · 1 file · working tree · java-web{/m}",
+      "",
+      "1. {r}High{/r} Unbound substitution ${sort} in SQL XML",
+      "   OrderMapper.xml:5",
+      "   {m}│{/m} ORDER BY ${sort}",
+      "   {m}java-web.sql-injection-hint{/m}"
+    ]
+  },
+  "features": {
+    "title": "One diff in, the risky parts out",
+    "lead": "It looks only at what you changed, so you see a short list instead of a full audit. Heuristics, not a replacement for a human review.",
+    "items": [
+      {
+        "h": "Risk patterns",
+        "p": "SQL injection, XSS, leaked secrets, shell execution, disabled TLS verification and missing null guards."
+      },
+      {
+        "h": "Impact paths",
+        "p": "Follows a changed SQL statement or method to the DAO, the controller and the screen (Java web)."
+      },
+      {
+        "h": "Sibling checks",
+        "p": "Flags a change that sibling handlers or files were expected to get too, reported as low severity."
+      },
+      {
+        "h": "Where you work",
+        "p": "CLI, pre-push hook, GitHub Action and agent skill for Claude Code, Codex, Cursor and others."
+      },
+      {
+        "h": "Your tools too",
+        "p": "Runs ruff, bandit, eslint, gosec, clippy, semgrep or your own command when they are installed."
+      },
+      {
+        "h": "Any output",
+        "p": "Terminal, Markdown, JSON, SARIF, PR comment, inline review or an issue. Options change with <code>config set</code>, no file editing."
+      }
+    ]
+  },
+  "start": {
+    "title": "Try it in one command",
+    "lead": "Run it inside the git repository you want to check. Nothing to install first (Node.js 18+, Python 3.9+). Release notes are on <a href=\"https://github.com/Cassiiopeia/pro-codewave/releases\">Releases</a>.",
+    "steps": [
+      {
+        "h": "Check your changes",
+        "p": "<code>review --working</code> checks what you have not committed yet. <code>review</code> checks the branch before a PR.",
+        "tabs": [
+          {
+            "label": "npx",
+            "code": "npx github:Cassiiopeia/pro-codewave review --working"
+          },
+          {
+            "label": "npm",
+            "code": "npm install -g pro-codewave\npro-codewave review --working"
+          },
+          {
+            "label": "Agent skill",
+            "code": "npx skills add Cassiiopeia/pro-codewave\n# then ask: \"review before I commit\""
+          }
+        ]
+      },
+      {
+        "h": "Check on every push or PR",
+        "p": "A pre-push hook stops on high findings. The GitHub Action comments on team PRs.",
+        "tabs": [
+          {
+            "label": "Hook",
+            "code": "pro-codewave hook install --fail-on high"
+          },
+          {
+            "label": "GitHub Action",
+            "code": "- uses: actions/checkout@v7\n  with: { fetch-depth: 0 }\n- uses: Cassiiopeia/pro-codewave@v1\n  with:\n    mode: comment"
+          }
+        ]
+      },
+      {
+        "h": "Change options with commands",
+        "p": "Every option is listed in <a href=\"https://github.com/Cassiiopeia/pro-codewave/blob/main/config.example.yml\">config.example.yml</a>.",
+        "tabs": [
+          {
+            "label": "config",
+            "code": "pro-codewave config keys\npro-codewave config set fail_on high\npro-codewave config set lang ko --global"
+          }
+        ]
+      }
+    ]
+  },
+  "table": {
+    "id": "languages",
+    "title": "Language support",
+    "lead": "A change that mixes languages runs every matching analyzer.",
+    "head": [
+      "Target",
+      "Level"
+    ],
+    "rows": [
+      [
+        "Java · Spring · MyBatis · JSP",
+        "Risk patterns and impact tracing",
+        "ok"
+      ],
+      [
+        "Python · JS/TS · Go · Rust",
+        "Secrets, risky APIs and installed linters",
+        "ac"
+      ],
+      [
+        "Kotlin · C/C++ · C# · Dart · PHP · Ruby · Swift · Shell and others",
+        "Secrets and common risk patterns",
+        "warn"
+      ]
+    ],
+    "note": "Java web analysis is picked for Java files, MyBatis or iBatis mapper XML, or repositories with <code>pom.xml</code> or a Gradle build file."
+  },
+  "faq": {
+    "title": "Frequently asked",
+    "items": [
+      {
+        "q": "Do I need a server or an API key?",
+        "a": "No. The review runs locally. LLM review is optional and can use an API key, a logged-in Claude Code or a logged-in Codex."
+      },
+      {
+        "q": "How accurate is it?",
+        "a": "These are heuristics, so expect false positives and misses. The scan of 4 public projects and the speed numbers are in the <a href=\"https://github.com/Cassiiopeia/pro-codewave#accuracy\">README</a>. Add a <code>pro-codewave:ignore</code> comment to skip an intended line."
+      },
+      {
+        "q": "Can I get the output in Korean?",
+        "a": "Yes. Run <code>pro-codewave config set lang ko --global</code>, or pass <code>--lang ko</code> for one command."
+      },
+      {
+        "q": "Can a repository I review run its own commands?",
+        "a": "No. Analyzer commands and most LLM settings in its <code>.pro-codewave.yml</code> are ignored with a warning unless you pass <code>--trust-repo-config</code>. See <a href=\"https://github.com/Cassiiopeia/pro-codewave#untrusted-repositories\">Untrusted repositories</a>."
+      },
+      {
+        "q": "Where is the full documentation?",
+        "a": "The <a href=\"https://github.com/Cassiiopeia/pro-codewave#readme\">README</a> covers install, settings, the GitHub Action and environment variables. Changes are in the <a href=\"https://github.com/Cassiiopeia/pro-codewave/blob/main/CHANGELOG.md\">CHANGELOG</a>."
+      }
+    ]
+  },
+  "links": [
+    {
+      "label": "Source",
+      "href": "https://github.com/Cassiiopeia/pro-codewave"
+    },
+    {
+      "label": "Docs",
+      "href": "https://github.com/Cassiiopeia/pro-codewave#readme"
+    },
+    {
+      "label": "Releases",
+      "href": "https://github.com/Cassiiopeia/pro-codewave/releases"
+    },
+    {
+      "label": "Issues",
+      "href": "https://github.com/Cassiiopeia/pro-codewave/issues"
+    }
+  ],
+  "back_top": "Back to top",
+  "footnote": "MIT License. Made by @Cassiiopeia.",
+  "choose": "Pick one",
+  "copy": "Copy",
+  "copied": "Copied.",
+  "copy_failed": "Could not copy. Please select it yourself."
+}
