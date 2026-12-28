@@ -8,7 +8,9 @@ from pathlib import Path
 from typing import Optional
 from procodewave.i18n import t
 from procodewave.endpoint_indexer import build_endpoint_mapping
-from procodewave.git_ops import get_diff_text, get_head_hash, get_range_diff_text, get_repo_cache_dir, resolve_repo_root, run_git
+from procodewave.diff_reader import get_diff_text, get_range_diff_text
+from procodewave.git_command import get_head_hash, run_git
+from procodewave.repository import get_repository_cache_dir, resolve_repository_root
 from procodewave.joern_indexer import build_joern_callgraph, resolve_java_home, resolve_joern_bin
 from procodewave.sql_indexer import build_sql_mapping
 from procodewave.analyzers.java_web.analyze import analyze_changes
@@ -50,8 +52,8 @@ def _check_index_staleness(repo_root: Path, cache_dir: Path) -> str:
 
 
 def cmd_init(args: argparse.Namespace) -> int:
-    repo_root = resolve_repo_root(args.repo_path)
-    cache_dir = get_repo_cache_dir(repo_root, args.index_dir)
+    repo_root = resolve_repository_root(args.repo_path)
+    cache_dir = get_repository_cache_dir(repo_root, args.index_dir)
     cache_dir.mkdir(parents=True, exist_ok=True)
 
     print(t("[*] Indexing repository: {path}", path=repo_root))
@@ -81,8 +83,8 @@ def cmd_init(args: argparse.Namespace) -> int:
 
 
 def cmd_check(args: argparse.Namespace) -> int:
-    repo_root = resolve_repo_root(args.repo_path)
-    cache_dir = get_repo_cache_dir(repo_root, args.index_dir)
+    repo_root = resolve_repository_root(args.repo_path)
+    cache_dir = get_repository_cache_dir(repo_root, args.index_dir)
 
     mode = "pre-commit"
     commit_hash: Optional[str] = None
@@ -129,8 +131,8 @@ def cmd_check(args: argparse.Namespace) -> int:
 
 
 def cmd_cache_dir(args: argparse.Namespace) -> int:
-    repo_root = resolve_repo_root(args.repo_path)
-    cache_dir = get_repo_cache_dir(repo_root, args.index_dir)
+    repo_root = resolve_repository_root(args.repo_path)
+    cache_dir = get_repository_cache_dir(repo_root, args.index_dir)
     print(str(cache_dir))
     return 0
 
@@ -152,8 +154,8 @@ def cmd_doctor(args: argparse.Namespace) -> int:
 
     if args.repo_path:
         try:
-            repo_root = resolve_repo_root(args.repo_path)
-            cache_dir = get_repo_cache_dir(repo_root, args.index_dir)
+            repo_root = resolve_repository_root(args.repo_path)
+            cache_dir = get_repository_cache_dir(repo_root, args.index_dir)
             print(f"- Repo     : {repo_root}")
             print(f"- Cache    : {cache_dir}")
             meta_file = cache_dir / "meta.json"

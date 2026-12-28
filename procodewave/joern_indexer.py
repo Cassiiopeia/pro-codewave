@@ -12,7 +12,8 @@ from typing import Dict, List, Optional, Tuple
 
 from procodewave.core.trust import is_from_repo
 from procodewave.i18n import t
-from procodewave.git_ops import SKIP_DIRS, get_procodewave_home
+from procodewave.repository import get_procodewave_home
+from procodewave.repository_files import SKIP_DIRS
 
 _KIT_ROOT = Path(__file__).resolve().parent.parent
 

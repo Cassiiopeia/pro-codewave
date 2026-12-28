@@ -93,9 +93,9 @@ class JavaWebAnalyzer(Analyzer):
         return any(f.lower().endswith(_JAVA_WEB_EXTS) for f in changed_files)
 
     def run(self, ctx: AnalyzerContext) -> List[Finding]:
-        from procodewave.git_ops import get_repo_cache_dir
+        from procodewave.repository import get_repository_cache_dir
 
-        cache_dir = Path(ctx.cache_dir) if ctx.cache_dir else get_repo_cache_dir(ctx.repo_root)
+        cache_dir = Path(ctx.cache_dir) if ctx.cache_dir else get_repository_cache_dir(ctx.repo_root)
         _refresh_index(ctx.repo_root, cache_dir)
         report = analyze_changes(ctx.repo_root, cache_dir, ctx.diff_text,
                                     ctx.target_label or 'review', ctx.commit_hash)

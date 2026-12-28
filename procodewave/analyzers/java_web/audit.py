@@ -1,7 +1,7 @@
 """Call asymmetry between sibling files, constant references, symbol outlines"""
 import re
 from pathlib import Path
-from procodewave.git_ops import read_repo_lines
+from procodewave.repository_files import read_repository_lines
 from typing import Any, Dict, List, Optional
 from .source import _git_grep_working_and_tracked
 
@@ -45,7 +45,7 @@ def _read_calls_by_file(repo_root: Path, files: List[str], commit_hash: Optional
     """File short name > set of `object.method(` calls (comments and noise objects skipped)"""
     file_calls: Dict[str, set] = {}
     for f in files:
-        lines = read_repo_lines(repo_root, f, commit_hash)
+        lines = read_repository_lines(repo_root, f, commit_hash)
         if not lines:
             continue
         calls = set()
@@ -129,7 +129,7 @@ def build_changed_outlines(repo_root: Path, changed_files: List[str], commit_has
     for rel in changed_files[:18]:
         if _SKIP_AUDIT_PATH_RE.search(rel):
             continue
-        lines = read_repo_lines(repo_root, rel, commit_hash)
+        lines = read_repository_lines(repo_root, rel, commit_hash)
         if not lines:
             continue
         syms = [f"{i + 1}: {ln.strip()[:120]}" for i, ln in enumerate(lines) if _OUTLINE_RE.search(ln)][:25]

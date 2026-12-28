@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import List, Optional, Tuple
 
 from procodewave.core.diffutil import parse_diff
-from procodewave.git_ops import read_repo_lines
+from procodewave.repository_files import read_repository_lines
 from procodewave.i18n import t
 
 RULE_PACK_PATH = Path(__file__).with_name('rules.json')
@@ -45,7 +45,7 @@ def lint_runtime_and_security(diff_text: str, repo_root: Optional[Path] = None,
     runtime_warnings: List[dict] = []
     security_warnings: List[dict] = []
     for diff_file in parse_diff(diff_text):
-        file_lines = read_repo_lines(repo_root, diff_file.path, commit_hash) if repo_root else None
+        file_lines = read_repository_lines(repo_root, diff_file.path, commit_hash) if repo_root else None
         file_rules = [rule for rule in rules
                       if _applies_to_file(rule, diff_file.path) and _has_required_content(rule, file_lines)]
         for number, text in diff_file.added:
