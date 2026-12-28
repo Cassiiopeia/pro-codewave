@@ -1,7 +1,8 @@
 """Java/XML source parsing: enclosing method, SQL id, diff change points"""
 import re
 from pathlib import Path
-from procodewave.git_ops import git_grep, read_repo_lines, run_git
+from procodewave.git_command import git_grep, run_git
+from procodewave.repository_files import read_repository_lines
 from typing import Dict, List, Optional, Tuple
 
 JAVA_CONTROL_KEYWORDS = {
@@ -58,7 +59,7 @@ def find_enclosing_method(file_lines: List[str], line_no: int, file_path: str = 
 
 
 def get_sql_id_for_line(repo_root: Path, xml_rel: str, line_no: int, commit_hash: Optional[str]) -> str:
-    lines = read_repo_lines(repo_root, xml_rel, commit_hash)
+    lines = read_repository_lines(repo_root, xml_rel, commit_hash)
     if not lines:
         return ""
     tag_re = re.compile(r'<(?:select|insert|update|delete|statement)[^>]+id=["\']([^"\']+)["\']', re.IGNORECASE)
@@ -89,7 +90,7 @@ def _record_changed_line(changes: List[dict], seen_keys: set, repo_root: Path, c
     elif current_file.endswith(JAVA_LIKE_EXTENSIONS):
         if code_str and not code_str.startswith(NON_CODE_LINE_PREFIXES):
             if current_file not in line_cache:
-                line_cache[current_file] = read_repo_lines(repo_root, current_file, revision)
+                line_cache[current_file] = read_repository_lines(repo_root, current_file, revision)
             method_name = find_enclosing_method(line_cache[current_file], line_number, current_file)
             key = f"code:{current_file}:{method_name}"
             if method_name and method_name not in JAVA_CONTROL_KEYWORDS and key not in seen_keys:

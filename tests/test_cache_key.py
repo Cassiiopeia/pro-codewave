@@ -10,9 +10,7 @@ PKG_ROOT = Path(__file__).resolve().parent.parent
 if str(PKG_ROOT) not in sys.path:
     sys.path.insert(0, str(PKG_ROOT))
 
-from procodewave.git_ops import (
-    normalize_origin_url,
-)
+from procodewave.repository import normalize_origin_url
 
 
 class TestCacheKeyAndCli(unittest.TestCase):

@@ -11,7 +11,7 @@ from typing import Dict, Iterator, List, Set
 
 from procodewave.i18n import t
 from procodewave.core.file_cache import parse_with_cache
-from procodewave.git_ops import iter_repo_files
+from procodewave.repository_files import iter_repository_files
 
 _IGNORED_XML_NAMES = ("pom.xml", "web.xml", "decorators.xml", "sitemesh.xml", "logback.xml", "log4j")
 _TAG_TYPES = ("select", "insert", "update", "delete", "statement")
@@ -126,7 +126,7 @@ def _parse_sql_xml(content: str, rel: str) -> Dict[str, dict]:
 
 
 def parse_sql_xml_files(repo_root: Path, cache_file: Path) -> Dict[str, dict]:
-    xml_paths = [p for p in iter_repo_files(repo_root, (".xml",))
+    xml_paths = [p for p in iter_repository_files(repo_root, (".xml",))
                  if not any(ign in p.relative_to(repo_root).as_posix().lower() for ign in _IGNORED_XML_NAMES)]
     xml_queries: Dict[str, dict] = {}
     for _, queries in parse_with_cache(cache_file, xml_paths,
@@ -160,7 +160,7 @@ def _parse_java_dao(content: str, rel: str) -> Dict[str, List[dict]]:
 
 
 def parse_java_dao_files(repo_root: Path, cache_file: Path) -> Dict[str, List[dict]]:
-    dao_paths = [p for p in iter_repo_files(repo_root, (".java",)) if "dao" in p.name.lower()]
+    dao_paths = [p for p in iter_repository_files(repo_root, (".java",)) if "dao" in p.name.lower()]
     dao_calls: Dict[str, List[dict]] = {}
     for _, calls in parse_with_cache(cache_file, dao_paths,
                                      lambda p, text: _parse_java_dao(text, p.relative_to(repo_root).as_posix())):

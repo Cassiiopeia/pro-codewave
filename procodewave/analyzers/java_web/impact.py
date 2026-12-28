@@ -1,7 +1,8 @@
 """Impact path tracing: callers, endpoints, parent view guards"""
 import re
 from pathlib import Path
-from procodewave.git_ops import git_grep, find_webapp_dirs, read_repo_lines, run_git
+from procodewave.git_command import git_grep, run_git
+from procodewave.repository_files import find_webapp_dirs, read_repository_lines
 from typing import List, Optional, Set, Tuple
 from .source import JAVA_CONTROL_KEYWORDS, find_enclosing_method
 
@@ -22,7 +23,7 @@ def find_parent_jsp_guard_conditions(repo_root: Path, target_fragment_name: str,
         sroot = vdir if vdir.exists() else wdir
         for jf in sroot.glob("**/*.jsp"):
             rel_path = str(jf.relative_to(repo_root)).replace("\\", "/")
-            lines = read_repo_lines(repo_root, rel_path, commit_hash)
+            lines = read_repository_lines(repo_root, rel_path, commit_hash)
             for idx, ln in enumerate(lines, 1):
                 if frag_name in ln and ("c:import" in ln or "jsp:include" in ln or "<%@ include" in ln):
                     guard_cond, guard_line, depth = None, None, 0
@@ -83,7 +84,7 @@ class _CallerSearch:
             if not matched:
                 continue
             rel_path, line_no = matched
-            lines = read_repo_lines(self._repo_root, rel_path, self._commit_hash)
+            lines = read_repository_lines(self._repo_root, rel_path, self._commit_hash)
             if rel_path != own_file and self._is_other_class(method, class_name, lines):
                 continue
             caller = find_enclosing_method(lines, line_no, rel_path)

@@ -5,7 +5,7 @@ from pathlib import Path
 from procodewave.i18n import t
 from procodewave.joern_indexer import load_joern_callers
 from .lints import lint_runtime_and_security
-from procodewave.git_ops import read_repo_lines
+from procodewave.repository_files import read_repository_lines
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from .source import _git_grep_working_and_tracked, find_enclosing_method, parse_diff_changes
 from .audit import build_changed_outlines, run_sibling_and_constant_audit
@@ -87,7 +87,7 @@ def _trace_sql(item: dict, sql_id: str, sql_map: dict, repo_root: Path, commit_h
         return
     # no index entry: search Java sources for the id
     for jf_rel, _content in _git_grep_working_and_tracked(repo_root, re.escape(sql_id), ["*.java"], commit_hash):
-        flines = read_repo_lines(repo_root, jf_rel, commit_hash)
+        flines = read_repository_lines(repo_root, jf_rel, commit_hash)
         for idx, ln in enumerate(flines, 1):
             if sql_id in ln:
                 dao_method = find_enclosing_method(flines, idx, jf_rel)

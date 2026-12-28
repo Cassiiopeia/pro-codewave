@@ -1,7 +1,7 @@
 """Missed-change checks: companion calls, unused DTO getters"""
 import re
 from pathlib import Path
-from procodewave.git_ops import read_repo_lines
+from procodewave.repository_files import read_repository_lines
 from procodewave.i18n import t
 from typing import Dict, List, Optional, Set, Tuple
 from .source import _git_grep_working_and_tracked
@@ -112,7 +112,7 @@ def _find_companion_rules(diff_text: str, repo_root: Path, commit_hash: Optional
                 companion = _companion_call_in(code_line)
                 if companion:
                     if current_file not in file_cache:
-                        file_cache[current_file] = read_repo_lines(repo_root, current_file, commit_hash)
+                        file_cache[current_file] = read_repository_lines(repo_root, current_file, commit_hash)
                     for core_name, core_call in _core_calls_above(
                             file_cache[current_file], current_line_no - 1, companion.split(".", 1)[1]):
                         rules.append((current_file, core_name, companion, core_call))
@@ -245,7 +245,7 @@ def _sibling_methods_in(repo_root: Path, commit_hash: Optional[str], reader_file
     siblings = []
     for reader in reader_files:
         if reader.endswith(".java"):
-            source = "\n".join(read_repo_lines(repo_root, reader, commit_hash))
+            source = "\n".join(read_repository_lines(repo_root, reader, commit_hash))
             siblings += [{"file": reader, "method": name, "line": ln} for name, ln in _sibling_methods_missing(source, getter_name)]
     return siblings
 

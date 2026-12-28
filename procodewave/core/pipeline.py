@@ -79,7 +79,7 @@ class ReviewResult:
 # Scope (diff and file selection)
 
 def _git(repo_root: Path, *args: str) -> str:
-    from procodewave.git_ops import run_git
+    from procodewave.git_command import run_git
     r = run_git(repo_root, list(args))
     return r.stdout.strip() if r.returncode == 0 else ''
 
@@ -136,7 +136,7 @@ def dedup(findings: List[Finding]) -> List[Finding]:
 def _collect_diff(repo_root: Path, base: Optional[str], head: str, staged: bool, working: bool,
                   data: Dict[str, Any]) -> Tuple[str, str, Optional[str], Optional[str]]:
     """Review target > (diff, label, base, commit)"""
-    from procodewave.git_ops import get_diff_text, get_range_diff_text
+    from procodewave.diff_reader import get_diff_text, get_range_diff_text
 
     if staged:
         return get_diff_text(repo_root, 'staged'), 'staged', base, None
@@ -166,7 +166,7 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
                llm_opts: Optional[dict] = None, meta: Optional[dict] = None, link_base: str = '',
                trust_repo_config: bool = False) -> ReviewResult:
     """Review a git range (base...head), the staged changes, or the working tree (uncommitted vs HEAD)."""
-    from procodewave.git_ops import get_repo_cache_dir
+    from procodewave.repository import get_repository_cache_dir
 
     # settings, diff, changed files
     repo_root = Path(repo_root)
@@ -184,7 +184,7 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
     notes = profile.notes
 
     try:
-        cache_dir: Optional[Path] = get_repo_cache_dir(repo_root)
+        cache_dir: Optional[Path] = get_repository_cache_dir(repo_root)
     except Exception:  # noqa: BLE001 - cache location is optional
         cache_dir = None
 

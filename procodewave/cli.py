@@ -11,7 +11,7 @@ from procodewave import __version__, i18n
 from procodewave.i18n import t
 from procodewave.core.profile import ProfileError
 from procodewave.core.settings import resolve_language
-from procodewave.git_ops import resolve_repo_root
+from procodewave.repository import resolve_repository_root
 from procodewave.cli_index import _write_meta, _check_index_staleness, cmd_init, cmd_check, cmd_cache_dir, cmd_doctor  # noqa: F401
 from procodewave.cli_profile import _detect_profile, _init_from_example, cmd_profile, cmd_config, cmd_hook  # noqa: F401
 from procodewave.core.languages import DEFAULT_ANALYZERS
@@ -23,7 +23,7 @@ def _run_review(*args, **kwargs):
 
 
 def cmd_review(args: argparse.Namespace) -> int:
-    repo_root = resolve_repo_root(args.repo_path)
+    repo_root = resolve_repository_root(args.repo_path)
     llm_opts = {k: v for k, v in (
         ("engine", args.llm_engine), ("provider", args.llm_provider), ("model", args.llm_model), ("base_url", args.llm_base_url),
     ) if v}
@@ -216,7 +216,7 @@ def _normalize_argv(argv):
 
 def _language(args: argparse.Namespace) -> str:
     try:
-        repo_root = resolve_repo_root(getattr(args, "repo_path", None))
+        repo_root = resolve_repository_root(getattr(args, "repo_path", None))
     except (RuntimeError, OSError):
         repo_root = None
     # `profile init --profile` is a profile name, not a config file

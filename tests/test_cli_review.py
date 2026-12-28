@@ -49,7 +49,7 @@ def run_cli(argv, result):
 
     out, err = io.StringIO(), io.StringIO()
     with mock.patch("procodewave.cli._run_review", fake), \
-            mock.patch("procodewave.cli.resolve_repo_root", lambda p=None: Path(".")), \
+            mock.patch("procodewave.cli.resolve_repository_root", lambda p=None: Path(".")), \
             redirect_stdout(out), redirect_stderr(err):
         rc = cli.main(argv)
     return rc, out.getvalue(), calls

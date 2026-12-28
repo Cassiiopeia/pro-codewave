@@ -7,7 +7,8 @@ from procodewave import config_store
 from procodewave.i18n import t
 from procodewave.core.settings import load_effective_settings, load_user_config, user_config_path
 from procodewave.core.languages import DEFAULT_ANALYZERS, EXTENSION_PROFILES
-from procodewave.git_ops import resolve_repo_root, run_git
+from procodewave.git_command import run_git
+from procodewave.repository import resolve_repository_root
 from procodewave.core.profile import ProfileError
 
 def _scaffold_analyzers(name: str) -> list:
@@ -57,7 +58,7 @@ def _init_from_example(repo_root: Path, is_overwrite: bool) -> int:
 
 
 def cmd_profile(args: argparse.Namespace) -> int:
-    repo_root = resolve_repo_root(args.repo_path)
+    repo_root = resolve_repository_root(args.repo_path)
     if args.profile_cmd == "init" and args.from_example:
         return _init_from_example(repo_root, args.force)
     if args.profile_cmd == "detect":
@@ -100,7 +101,7 @@ def cmd_profile(args: argparse.Namespace) -> int:
 def _cmd_config_key(args: argparse.Namespace) -> int:
     key = config_store.spec(args.key)
     # writing with --global also works outside a git repository
-    repo_root = None if args.is_global else resolve_repo_root(args.repo_path)
+    repo_root = None if args.is_global else resolve_repository_root(args.repo_path)
     path = config_store.target_path(repo_root, args.is_global)
     value = key.parse(args.value) if args.config_cmd == "set" else None
     if args.config_cmd == "set":
@@ -123,7 +124,7 @@ def _cmd_config_get(args: argparse.Namespace) -> int:
     if args.is_global:
         settings, _source = load_user_config()
     else:
-        settings, _sources, _notes = load_effective_settings(resolve_repo_root(args.repo_path))
+        settings, _sources, _notes = load_effective_settings(resolve_repository_root(args.repo_path))
     value = config_store.lookup(settings, args.key)
     is_default = value is None
     shown = key.default if is_default else value
@@ -147,7 +148,7 @@ def cmd_config(args: argparse.Namespace) -> int:
             shown = t("default: {value}", value=json.dumps(default, ensure_ascii=False))
             print(f"{name:20} {t(key.help)} ({shown})")
         return 0
-    repo_root = resolve_repo_root(args.repo_path)
+    repo_root = resolve_repository_root(args.repo_path)
     data, sources, notes = load_effective_settings(repo_root)
     # never print secrets
     if isinstance(data.get("llm"), dict) and data["llm"].get("api_key"):
@@ -159,7 +160,7 @@ def cmd_config(args: argparse.Namespace) -> int:
 
 def cmd_hook(args: argparse.Namespace) -> int:
     from procodewave import hooks_install
-    repo_root = resolve_repo_root(args.repo_path)
+    repo_root = resolve_repository_root(args.repo_path)
     if args.hook_cmd == "install":
         path, note = hooks_install.install_hook(repo_root, args.fail_on, args.trust_repo_config)
     else:

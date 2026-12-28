@@ -23,7 +23,7 @@ def run_review(root: str, base: str, head: str, md: str, meta: Dict[str, Any],
     if not key:
         return {"markdown": md, "defect_count": count, "security_count": 0, "llm_used": False}
     from pathlib import Path
-    from procodewave.git_ops import get_range_diff_text
+    from procodewave.diff_reader import get_range_diff_text
     from procodewave.llm_review import review_commit
     diff = get_range_diff_text(Path(root), base, head)
     return review_commit(diff, md, meta, provider=provider, model=model, api_key=key,
@@ -94,7 +94,7 @@ def _publish_extras(a, api, repo: str, res, head: str, pr_number: Optional[int],
             print(f"[procodewave] {sinks.upload_sarif(api, repo, sha, ref, res.to_sarif())}")
         if pr_number and a.inline == "true" and res.findings:
             from pathlib import Path
-            from procodewave.git_ops import get_range_diff_text
+            from procodewave.diff_reader import get_range_diff_text
             diff = get_range_diff_text(Path(root), base, head)
             r = sinks.post_pr_review(api, repo, pr_number, head, res.findings, diff,
                                      t("ProCodeWave inline review (findings: {count})", count=len(res.findings)))

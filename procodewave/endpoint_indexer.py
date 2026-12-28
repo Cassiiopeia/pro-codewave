@@ -10,7 +10,7 @@ from typing import Dict, List
 
 from procodewave.core.file_cache import parse_with_cache
 from procodewave.core.trust import is_outside_repo
-from procodewave.git_ops import SKIP_DIRS, find_webapp_dirs, iter_repo_files
+from procodewave.repository_files import SKIP_DIRS, find_webapp_dirs, iter_repository_files
 
 _CLASS_RM_RE = re.compile(
     r'@RequestMapping\s*\(\s*(?:value\s*=\s*)?(?:\{([^}]+)\}|["\']([^"\']+)["\'])',
@@ -101,7 +101,7 @@ def _parse_controller(content: str, rel: str) -> Dict[str, List[dict]]:
 
 
 def parse_controllers(repo_root: Path, cache_file: Path) -> Dict[str, List[dict]]:
-    paths = [p for p in iter_repo_files(repo_root, (".java",)) if "controller" in p.name.lower()]
+    paths = [p for p in iter_repository_files(repo_root, (".java",)) if "controller" in p.name.lower()]
     controllers: Dict[str, List[dict]] = {}
     for _, found in parse_with_cache(cache_file, paths,
                                      lambda p, text: _parse_controller(text, p.relative_to(repo_root).as_posix())):

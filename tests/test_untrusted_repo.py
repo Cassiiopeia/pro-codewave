@@ -166,9 +166,9 @@ class SymlinkTest(RepoCase):
         secret = self.base / 'secret.java'
         secret.write_text('class TopSecret {}\n', encoding='utf-8')
         (self.repo / 'Leak.java').symlink_to(secret)
-        from procodewave.git_ops import iter_repo_files, read_repo_lines
-        self.assertEqual(read_repo_lines(self.repo, 'Leak.java'), [])
-        self.assertEqual(iter_repo_files(self.repo, ('.java',)), [])
+        from procodewave.repository_files import iter_repository_files, read_repository_lines
+        self.assertEqual(read_repository_lines(self.repo, 'Leak.java'), [])
+        self.assertEqual(iter_repository_files(self.repo, ('.java',)), [])
         self.assertNotIn('Leak.java', self.review()['changed_files'])
 
     def test_config_is_not_written_through_a_link(self):
