@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from procodewave.core.trust import is_from_repo
+from procodewave.core.trust import is_from_repository
 from procodewave.i18n import t
 from procodewave.repository import get_procodewave_home
 from procodewave.repository_files import SKIP_DIRS
@@ -194,7 +194,7 @@ def build_joern_callgraph(
     out_file = cache_dir / "joern_callgraph.json"
     joern_bin = resolve_joern_bin()
     # Windows may find joern.bat of the current (scanned) directory first
-    if not joern_bin or is_from_repo(str(joern_bin), repo_root):
+    if not joern_bin or is_from_repository(str(joern_bin), repo_root):
         return _not_built(out_file, t("Joern CLI not found. (optional; if installed, set PROCODEWAVE_JOERN_BIN)"))
 
     script_file = resolve_joern_script()

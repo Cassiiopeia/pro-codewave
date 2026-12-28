@@ -29,9 +29,9 @@ def cmd_review(args: argparse.Namespace) -> int:
     ) if v}
     result = _run_review(
         repo_root, args.base, args.head or "HEAD",
-        staged=args.staged, working=args.working, profile_path=args.profile,
-        use_llm=args.llm, llm_opts=llm_opts or None, meta=None,
-        trust_repo_config=args.trust_repo_config,
+        is_staged=args.staged, is_working_tree=args.working, profile_path=args.profile,
+        should_use_llm=args.llm, llm_opts=llm_opts or None, meta=None,
+        is_config_trusted=args.trust_repo_config,
     )
     if args.format == "json":
         text = json.dumps({

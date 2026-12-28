@@ -69,10 +69,10 @@ def _has_review_issue(api, repo: str, sha: str) -> bool:
     return False
 
 
-def _review_commit(a, api, check, repo, root, base: str, sha: str, meta, core: bool):
+def _review_commit(a, api, check, repo, root, base: str, sha: str, meta, is_core_engine: bool):
     """Review the commit and write the step outputs: (review dict, finding total)"""
     res = None
-    if core:
+    if is_core_engine:
         res = _core_run(a, root, base, sha, meta)
         _append_file("GITHUB_STEP_SUMMARY", res.report_md)
         review = _core_review_dict(res)
@@ -140,7 +140,7 @@ def _create_issue(api, repo: str, title: str, body: str, login: str, has_finding
     return 0
 
 
-def _run_review_issue(a, api, check, payload, repo, root, token, core: bool = False) -> int:
+def _run_review_issue(a, api, check, payload, repo, root, token, is_core_engine: bool = False) -> int:
     """Pushed commit > duplicate check > review > code review issue"""
     base, sha = _issue_range(a, payload, root)
     if api is None and token and repo and not a.dry_run:
@@ -148,7 +148,7 @@ def _run_review_issue(a, api, check, payload, repo, root, token, core: bool = Fa
     meta = _commit_meta(root, repo, sha, payload, api)
     if api is not None and _has_review_issue(api, repo, sha):
         return 0
-    review, n = _review_commit(a, api, check, repo, root, base, sha, meta, core)
+    review, n = _review_commit(a, api, check, repo, root, base, sha, meta, is_core_engine)
     if n == 0 and a.issue_when == "findings":
         print(t("[procodewave] No defects: no issue created"))
         return 0

@@ -105,7 +105,7 @@ def cmd_check(args: argparse.Namespace) -> int:
             repo_root,
             mode=mode,
             commit_hash=commit_hash,
-            include_untracked=not args.no_untracked,
+            should_include_untracked=not args.no_untracked,
         )
     if not diff_text.strip():
         if args.json:

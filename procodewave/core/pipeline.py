@@ -14,7 +14,7 @@ from procodewave.core.finding import SEVERITY_ORDER, Finding, severity_rank, low
 from procodewave.core.report_view import build_report_md, render_terminal
 from procodewave.core.profile import Profile, resolve_profile
 from procodewave.core.settings import load_effective_settings
-from procodewave.core.trust import is_outside_repo
+from procodewave.core.trust import is_outside_repository
 
 _SARIF_LEVEL = {'critical': 'error', 'high': 'error', 'medium': 'warning', 'low': 'note', 'info': 'note'}
 _SECURITY_SCORE = {'critical': '9.5', 'high': '8.0', 'medium': '5.5', 'low': '3.0', 'info': '0.1'}
@@ -133,14 +133,14 @@ def dedup(findings: List[Finding]) -> List[Finding]:
 
 # Run (the review pipeline)
 
-def _collect_diff(repo_root: Path, base: Optional[str], head: str, staged: bool, working: bool,
+def _collect_diff(repo_root: Path, base: Optional[str], head: str, is_staged: bool, is_working_tree: bool,
                   data: Dict[str, Any]) -> Tuple[str, str, Optional[str], Optional[str]]:
     """Review target > (diff, label, base, commit)"""
     from procodewave.diff_reader import get_diff_text, get_range_diff_text
 
-    if staged:
+    if is_staged:
         return get_diff_text(repo_root, 'staged'), 'staged', base, None
-    if working:
+    if is_working_tree:
         return get_diff_text(repo_root, 'pre-commit'), 'working tree', base, None
     base = base or (str(data['base']) if data.get('base') else '') or default_base(repo_root, head)
     return get_range_diff_text(repo_root, base, head), f'{base}...{head}', base, head
@@ -161,23 +161,23 @@ def _group_by_profile(profile: Profile, changed: List[str]) -> List[Tuple[Profil
     return groups
 
 
-def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, staged: bool = False,
-               working: bool = False, profile_path: Optional[str] = None, use_llm: bool = False,
+def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, is_staged: bool = False,
+               is_working_tree: bool = False, profile_path: Optional[str] = None, should_use_llm: bool = False,
                llm_opts: Optional[dict] = None, meta: Optional[dict] = None, link_base: str = '',
-               trust_repo_config: bool = False) -> ReviewResult:
+               is_config_trusted: bool = False) -> ReviewResult:
     """Review a git range (base...head), the staged changes, or the working tree (uncommitted vs HEAD)."""
     from procodewave.repository import get_repository_cache_dir
 
     # settings, diff, changed files
     repo_root = Path(repo_root)
-    data, sources, notes = load_effective_settings(repo_root, profile_path, trust_repo_config)
+    data, sources, notes = load_effective_settings(repo_root, profile_path, is_config_trusted)
     source = sources[-1] if sources else ''
-    diff, label, base, commit_hash = _collect_diff(repo_root, base, head, staged, working, data)
+    diff, label, base, commit_hash = _collect_diff(repo_root, base, head, is_staged, is_working_tree, data)
 
     all_files = parse_diff(diff)
     excluded = make_excluder(data.get('exclude') or ([data['exclude']] if isinstance(data.get('exclude'), str) else []))
-    live: List[DiffFile] = [f for f in all_files if not f.deleted and not excluded(f.path)
-                            and not is_outside_repo(repo_root / f.path, repo_root)]
+    live: List[DiffFile] = [f for f in all_files if not f.is_deleted and not excluded(f.path)
+                            and not is_outside_repository(repo_root / f.path, repo_root)]
     changed = [f.path for f in live]
     diff = ''.join(f.text for f in all_files if not excluded(f.path))
     profile: Profile = resolve_profile(repo_root, changed, data=data, source=source, notes=notes)
@@ -190,9 +190,9 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
 
     # static analyzers
     extras: Dict[str, str] = {}
-    is_range = not (staged or working)
+    is_range = not (is_staged or is_working_tree)
     context = dict(repo_root=repo_root, base=base if is_range else None, head=head if is_range else None,
-                   cache_dir=cache_dir, is_trusted=trust_repo_config, commit_hash=commit_hash,
+                   cache_dir=cache_dir, is_trusted=is_config_trusted, commit_hash=commit_hash,
                    target_label=label, extras=extras)
     found, used_names, failed = run_analyzers(_group_by_profile(profile, changed), diff, all_files, context, notes)
     findings = lower_test_findings(dedup(found))
@@ -204,7 +204,7 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, stag
 
     report_md = render()
     llm: Optional[dict] = None
-    if use_llm:
+    if should_use_llm:
         opts = {**profile.llm, **(llm_opts or {})}
         llm, report_md = _add_llm_review(repo_root, head, diff, changed, meta, opts, notes, render)
 
