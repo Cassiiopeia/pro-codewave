@@ -68,8 +68,8 @@ def _core_run(a, root: str, base: str, head: str, meta: Dict[str, Any]):
     key = _llm_key(a.llm_provider)
     opts = {"provider": a.llm_provider, "model": a.llm_model, "api_key": key,
             "base_url": a.llm_base_url} if key else None
-    return core_review(Path(root), base, head, profile_path=a.profile or None, trust_repo_config=a.trust_repo_config == "true",
-                       use_llm=bool(key), llm_opts=opts, meta=meta, link_base=_link_base(meta, head))
+    return core_review(Path(root), base, head, profile_path=a.profile or None, is_config_trusted=a.trust_repo_config == "true",
+                       should_use_llm=bool(key), llm_opts=opts, meta=meta, link_base=_link_base(meta, head))
 
 
 def _core_review_dict(res) -> Dict[str, Any]:

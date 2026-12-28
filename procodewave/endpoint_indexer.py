@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Dict, List
 
 from procodewave.core.file_cache import parse_with_cache
-from procodewave.core.trust import is_outside_repo
+from procodewave.core.trust import is_outside_repository
 from procodewave.repository_files import SKIP_DIRS, find_webapp_dirs, iter_repository_files
 
 _CLASS_RM_RE = re.compile(
@@ -143,7 +143,7 @@ def _frontend_paths(repo_root: Path, webapp_dirs: List[Path]):
                 path = Path(root) / name
                 low = path.relative_to(repo_root).as_posix().lower()
                 if name.endswith((".js", ".jsp")) and not any(word in low for word in ignored) \
-                        and not is_outside_repo(path, repo_root):
+                        and not is_outside_repository(path, repo_root):
                     yield path
 
 

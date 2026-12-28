@@ -84,7 +84,7 @@ def get_diff_text(
     repo_root: Path,
     mode: str = "pre-commit",
     commit_hash: Optional[str] = None,
-    include_untracked: bool = True,
+    should_include_untracked: bool = True,
 ) -> str:
     if commit_hash:
         base = _diff_base_rev(repo_root, commit_hash)
@@ -99,7 +99,7 @@ def get_diff_text(
 
     if mode == "working":
         diff_txt = run_git(repo_root, ["diff", *DIFF_EXCLUDE_ARGS]).stdout or ""
-        if include_untracked:
+        if should_include_untracked:
             extra = _synthetic_untracked_diff(repo_root)
             if extra:
                 diff_txt = f"{diff_txt}\n{extra}" if diff_txt else extra
@@ -111,7 +111,7 @@ def get_diff_text(
     else:
         diff_txt = run_git(repo_root, ["diff", "--cached", *DIFF_EXCLUDE_ARGS]).stdout or ""
 
-    if include_untracked:
+    if should_include_untracked:
         extra = _synthetic_untracked_diff(repo_root)
         if extra:
             diff_txt = f"{diff_txt}\n{extra}" if diff_txt else extra

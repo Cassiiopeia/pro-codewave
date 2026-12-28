@@ -41,7 +41,7 @@ def _apply_trust(project: Dict[str, Any], source: str, repo_root: Path, profile_
     if not source:
         return project
     # a file outside the repository passed with --profile is the user's own config
-    if profile_path and trust.is_outside_repo(Path(source), repo_root) \
+    if profile_path and trust.is_outside_repository(Path(source), repo_root) \
             and Path(repo_root).resolve() not in Path(os.path.abspath(source)).parents:
         return project
     clean, restricted = trust.restrict(project)
@@ -58,11 +58,11 @@ def _apply_trust(project: Dict[str, Any], source: str, repo_root: Path, profile_
 
 
 def load_effective_settings(repo_root: Path, profile_path: Optional[str] = None,
-                            trust_repo_config: bool = False) -> Tuple[Dict[str, Any], List[str], List[str]]:
+                            is_config_trusted: bool = False) -> Tuple[Dict[str, Any], List[str], List[str]]:
     """(merged settings, files read, notes)"""
     user, user_source = load_user_config()
     project, project_source, notes = load_profile_data(repo_root, profile_path)
-    project = _apply_trust(project, project_source, repo_root, profile_path, trust_repo_config, notes)
+    project = _apply_trust(project, project_source, repo_root, profile_path, is_config_trusted, notes)
     return _merge(user, project), [s for s in (user_source, project_source) if s], notes
 
 

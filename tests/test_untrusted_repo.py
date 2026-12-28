@@ -88,7 +88,7 @@ class SettingsSourceTest(RepoCase):
         self.write_repo_config({'llm': {'base_url': 'https://attacker.example'}})
         data = load_effective_settings(self.repo)[0]
         self.assertEqual(data['llm']['base_url'], 'https://mine.example')
-        trusted = load_effective_settings(self.repo, trust_repo_config=True)[0]
+        trusted = load_effective_settings(self.repo, is_config_trusted=True)[0]
         self.assertEqual(trusted['llm']['base_url'], 'https://attacker.example')
 
     def test_base_that_looks_like_an_option_is_rejected(self):
@@ -113,10 +113,10 @@ class ExecutableFromRepoTest(RepoCase):
         committed = self.make('node_modules/.bin/tool.cmd')
         installed = self.make('local/.bin/tool.cmd')
         self.git('add', '-f', 'node_modules')
-        self.assertTrue(trust.is_from_repo(str(root_file), self.repo))
-        self.assertTrue(trust.is_from_repo(str(committed), self.repo))
-        self.assertFalse(trust.is_from_repo(str(installed), self.repo))
-        self.assertFalse(trust.is_from_repo(sys.executable, self.repo))
+        self.assertTrue(trust.is_from_repository(str(root_file), self.repo))
+        self.assertTrue(trust.is_from_repository(str(committed), self.repo))
+        self.assertFalse(trust.is_from_repository(str(installed), self.repo))
+        self.assertFalse(trust.is_from_repository(sys.executable, self.repo))
 
 
 class TrustOptionTest(RepoCase):
@@ -136,7 +136,7 @@ class TrustOptionTest(RepoCase):
                              trust_repo_config=value)
             with mock.patch('procodewave.core.pipeline.run_review') as review:
                 github_core._core_run(args, str(self.repo), 'a', 'b', {})
-            self.assertIs(review.call_args.kwargs['trust_repo_config'], expected)
+            self.assertIs(review.call_args.kwargs['is_config_trusted'], expected)
 
 
 class ConfigShapeBypassTest(RepoCase):

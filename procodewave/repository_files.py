@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from procodewave.core.trust import is_outside_repo
+from procodewave.core.trust import is_outside_repository
 from procodewave.git_command import run_git
 
 SKIP_DIRS = {".git", "node_modules", "target", "build", "dist", ".gradle", ".idea", "__pycache__"}
@@ -29,7 +29,7 @@ def read_repository_lines(repo_root: Path, rel_path: str, commit_hash: Optional[
             return lines
 
     full_path = repo_root / norm_rel
-    if full_path.exists() and full_path.is_file() and not is_outside_repo(full_path, repo_root):
+    if full_path.exists() and full_path.is_file() and not is_outside_repository(full_path, repo_root):
         try:
             lines = full_path.read_text(encoding="utf-8", errors="ignore").splitlines()
             _file_lines_cache[cache_key] = lines
@@ -44,7 +44,7 @@ def iter_repository_files(repo_root: Path, suffixes: tuple) -> List[Path]:
     for root, dirs, files in os.walk(repo_root):
         dirs[:] = [d for d in dirs if d not in SKIP_DIRS]
         for fname in files:
-            if fname.endswith(suffixes) and not is_outside_repo(Path(root) / fname, repo_root):
+            if fname.endswith(suffixes) and not is_outside_repository(Path(root) / fname, repo_root):
                 matched.append(Path(root) / fname)
     return matched
 

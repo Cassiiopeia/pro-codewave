@@ -66,7 +66,7 @@ def restrict(data: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
     return clean, sorted(set(found))
 
 
-def is_outside_repo(path: Path, repo_root: Path) -> bool:
+def is_outside_repository(path: Path, repo_root: Path) -> bool:
     """A file that leaves the repository through a link (could expose files of the runner)."""
     return not _is_inside(str(path), repo_root)
 
@@ -87,7 +87,7 @@ def _is_planted(path: Path, repo_root: Path) -> bool:
     return done.returncode == 0
 
 
-def is_from_repo(executable: str, repo_root: Path) -> bool:
+def is_from_repository(executable: str, repo_root: Path) -> bool:
     """An executable committed to the repository or placed at its root (the scanned code could plant it)."""
     root = Path(repo_root).resolve()
     literal = Path(os.path.abspath(executable))
@@ -99,7 +99,7 @@ def is_from_repo(executable: str, repo_root: Path) -> bool:
 
 def safe_which(name: str, repo_root: Optional[Path], path: Optional[str] = None) -> Optional[str]:
     found = shutil.which(name, path=path)
-    if not found or (repo_root and is_from_repo(found, Path(repo_root))):
+    if not found or (repo_root and is_from_repository(found, Path(repo_root))):
         return None
     # relative PATH entry: the tool runs with the repository as cwd, so pin the absolute path
     return os.path.abspath(found)

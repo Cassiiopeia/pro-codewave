@@ -136,9 +136,9 @@ def _report(a, api, check: Callable, root: str) -> int:
     if mode == "auto":
         mode = "comment" if event in PR_EVENTS else "issue"
     token = a.token or os.environ.get("GITHUB_TOKEN", "")
-    core = a.format != "legacy" and (a.engine == "core" or (a.engine == "auto" and _core_available()))
+    is_core_engine = a.format != "legacy" and (a.engine == "core" or (a.engine == "auto" and _core_available()))
     if mode == "issue" and a.format == "review-issue":
-        return _run_review_issue(a, api, check, payload, repo, root, token, core)
+        return _run_review_issue(a, api, check, payload, repo, root, token, is_core_engine)
 
     base, head = resolve_range(event, payload, root, a.base, a.head)
     print(f"[procodewave] event={event or '-'} range={base}..{head}")
@@ -146,7 +146,7 @@ def _report(a, api, check: Callable, root: str) -> int:
         print(t("[procodewave] No changes: nothing posted"))
         _append_file("GITHUB_OUTPUT", "finding_count=0")
         return 0
-    if core and mode == "comment":
+    if is_core_engine and mode == "comment":
         return _run_core_pr(a, api, payload, repo, root, token, base, head)
     return _post_check_report(a, api, check, mode, payload, repo, root, token, base, head)
 

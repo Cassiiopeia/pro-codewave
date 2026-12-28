@@ -56,7 +56,7 @@ class GenericAnalyzer(Analyzer):
     def run(self, ctx: AnalyzerContext) -> List[Finding]:
         out: List[Finding] = []
         for df in parse_diff(ctx.diff_text):
-            if df.deleted or df.path.lower().endswith(_SKIP_SUFFIX):
+            if df.is_deleted or df.path.lower().endswith(_SKIP_SUFFIX):
                 continue
             is_document = df.path.lower().endswith(_DOCUMENT_SUFFIX)
             for no, text in df.added:

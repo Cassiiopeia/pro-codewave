@@ -12,7 +12,7 @@ _HUNK_RE = re.compile(r'^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@')
 @dataclass
 class DiffFile:
     path: str
-    deleted: bool = False
+    is_deleted: bool = False
     text: str = ''
     added: List[Tuple[int, str]] = field(default_factory=list)  # (new line number, text)
 
@@ -45,7 +45,7 @@ def parse_diff(diff_text: str) -> List[DiffFile]:
             if line.startswith('+++ '):
                 tgt = line[4:].strip()
                 if tgt == '/dev/null':
-                    cur.deleted = True
+                    cur.is_deleted = True
                 elif tgt.startswith('b/'):
                     cur.path = tgt[2:]
                 continue
