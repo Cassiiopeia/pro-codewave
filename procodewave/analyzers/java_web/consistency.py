@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 from procodewave.git_ops import read_repo_lines
 from procodewave.i18n import t
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 from .source import _git_grep_working_and_tracked
 
 _JAVA_SIMPLE_METHOD_RE = re.compile(r"^\s*(?:public|private|protected)\s[^;=()]*?\b(\w+)\s*\([^;]*$")
@@ -21,6 +21,9 @@ def _is_query_builder(receiver: str, name: str) -> bool:
     return name == "createCriteria" or receiver.lower().endswith(("example", "criteria"))
 
 
+_GETTER_DECL_RE = re.compile(r"public\s+[\w<>\[\],\s]+\s+(get[A-Z][a-zA-Z0-9_]*)\s*\(\s*\)")
+_DTO_FILE_ENDINGS = ("Command.java", "Dto.java", "DTO.java", "VO.java", "Vo.java", "Bean.java")
+_NAMES_PER_GREP = 60
 _METHOD_CALL_RE = re.compile(r"\b([a-zA-Z0-9_]+\s*\.\s*[a-zA-Z0-9_]+)\s*\(")
 _IGNORED_RECEIVERS = {
     "logger", "log", "system", "e", "ex", "err", "throwable", "commonutil", "string",
@@ -205,73 +208,77 @@ def _sibling_methods_missing(java_src: str, getter_name: str, min_shared: int = 
     return [(name, line) for name, line, g in methods if getter_name not in g and len(g & shared) >= max(min_shared, ratio * len(shared))]
 
 
-def check_unused_dto_getters(
-    diff_text: str, repo_root: Path, commit_hash: Optional[str], readers_out: Optional[List[dict]] = None
-) -> List[dict]:
-    unread_getters: List[dict] = []
+def _field_name(getter_name: str) -> str:
+    return getter_name[3:4].lower() + getter_name[4:]
+
+
+def _added_dto_getters(diff_text: str) -> List[Tuple[str, str]]:
+    """(DTO file, getter name) of every getter the diff adds"""
     current_file = None
-    getter_re = re.compile(r"public\s+[\w<>\[\],\s]+\s+(get[A-Z][a-zA-Z0-9_]*)\s*\(\s*\)")
-    dto_keywords = ("Command.java", "Dto.java", "DTO.java", "VO.java", "Vo.java", "Bean.java")
-    dto_getters = []
+    added = set()
     for line in diff_text.splitlines():
         if line.startswith("diff --git"):
             current_file = line.split()[-1].lstrip("b/")
         elif line.startswith("+") and not line.startswith("+++"):
-            if current_file and any(k in current_file for k in dto_keywords):
-                m = getter_re.search(line)
+            if current_file and any(k in current_file for k in _DTO_FILE_ENDINGS):
+                m = _GETTER_DECL_RE.search(line)
                 if m:
-                    dto_getters.append((current_file, m.group(1)))
-    if not dto_getters:
-        return unread_getters
+                    added.add((current_file, m.group(1)))
+    return sorted(added)
 
-    unique_getters = sorted(set(dto_getters))
-    getter_names = sorted({g for _, g in unique_getters})
-    matched_by_getter: Dict[str, set] = {g: set() for g in getter_names}
 
-    for i in range(0, len(getter_names), 60):
-        batch = getter_names[i : i + 60]
-        pat = "(" + "|".join(re.escape(g) for g in batch) + r")\("
-        call_re = re.compile(pat)
-        for f_part, content in _git_grep_working_and_tracked(repo_root, pat, ["*.java", "*.jsp", "*.js", "*.xml"], commit_hash):
-            for m in call_re.finditer(content):
-                matched_by_getter[m.group(1)].add(f_part)
+def _files_by_name(
+    repo_root: Path, commit_hash: Optional[str], names: List[str], pattern: str, pathspecs: List[str]
+) -> Dict[str, Set[str]]:
+    """Files whose lines match `pattern` for each name; `pattern` holds the names in its first group at {names}"""
+    files: Dict[str, Set[str]] = {name: set() for name in names}
+    for i in range(0, len(names), _NAMES_PER_GREP):
+        batch_pattern = pattern.replace("{names}", "|".join(re.escape(name) for name in names[i : i + _NAMES_PER_GREP]))
+        batch_re = re.compile(batch_pattern)
+        for file_path, content in _git_grep_working_and_tracked(repo_root, batch_pattern, pathspecs, commit_hash):
+            for m in batch_re.finditer(content):
+                files[m.group(1)].add(file_path)
+    return files
 
-    zero_fields = {}
-    for dto_file, gname in unique_getters:
-        readers = [mf for mf in matched_by_getter[gname] if mf != dto_file]
-        if not readers:
-            zero_fields[gname[3:4].lower() + gname[4:]] = True
 
-    matched_by_field: Dict[str, set] = {fn: set() for fn in zero_fields}
-    flist = sorted(zero_fields.keys())
-    for i in range(0, len(flist), 60):
-        batch = flist[i : i + 60]
-        pat = rf'[#\$]\{{[^\}}]*\b({"|".join(re.escape(fn) for fn in batch)})\b'
-        prop_re = re.compile(pat)
-        for f_part, content in _git_grep_working_and_tracked(repo_root, pat, ["*.xml", "*.jsp", "*.js"], commit_hash):
-            for m in prop_re.finditer(content):
-                matched_by_field[m.group(1)].add(f_part)
+def _sibling_methods_in(repo_root: Path, commit_hash: Optional[str], reader_files: List[str], getter_name: str) -> List[dict]:
+    siblings = []
+    for reader in reader_files:
+        if reader.endswith(".java"):
+            source = "\n".join(read_repo_lines(repo_root, reader, commit_hash))
+            siblings += [{"file": reader, "method": name, "line": ln} for name, ln in _sibling_methods_missing(source, getter_name)]
+    return siblings
 
-    for dto_file, gname in unique_getters:
-        field_name = gname[3:4].lower() + gname[4:]
-        reader_files = sorted(mf for mf in matched_by_getter[gname] if mf != dto_file)
+
+def check_unused_dto_getters(
+    diff_text: str, repo_root: Path, commit_hash: Optional[str], readers_out: Optional[List[dict]] = None
+) -> List[dict]:
+    added = _added_dto_getters(diff_text)
+    if not added:
+        return []
+
+    files_by_getter = _files_by_name(
+        repo_root, commit_hash, sorted({getter for _, getter in added}), r"({names})\(", ["*.java", "*.jsp", "*.js", "*.xml"])
+    readers = {(dto_file, getter): sorted(files_by_getter[getter] - {dto_file}) for dto_file, getter in added}
+    unread_fields = sorted({_field_name(getter) for (_, getter), files in readers.items() if not files})
+    # a view or SQL mapping reads the field by name: ${command.field}, #{field}
+    files_by_field = _files_by_name(
+        repo_root, commit_hash, unread_fields, r"[#\$]\{[^\}]*\b({names})\b", ["*.xml", "*.jsp", "*.js"])
+
+    unread_getters: List[dict] = []
+    for (dto_file, getter), reader_files in readers.items():
         if readers_out is not None:
-            siblings = []
-            for rf in reader_files:
-                if rf.endswith(".java"):
-                    src = "\n".join(read_repo_lines(repo_root, rf, commit_hash))
-                    siblings += [{"file": rf, "method": name, "line": ln} for name, ln in _sibling_methods_missing(src, gname)]
-            readers_out.append({"dto_file": dto_file, "getter_name": gname, "readers": reader_files, "siblings_missing": siblings})
-
-        count = len(reader_files) or len(matched_by_field.get(field_name, set()))
-        if count == 0:
+            siblings = _sibling_methods_in(repo_root, commit_hash, reader_files, getter)
+            readers_out.append({"dto_file": dto_file, "getter_name": getter, "readers": reader_files, "siblings_missing": siblings})
+        field = _field_name(getter)
+        if not reader_files and not files_by_field.get(field):
             unread_getters.append(
                 {
                     "dto_file": dto_file,
-                    "getter_name": gname,
-                    "field_name": field_name,
+                    "getter_name": getter,
+                    "field_name": field,
                     "message": t("New DTO field '{field}' ({getter}) has no caller (no read, export etc.).",
-                                 field=field_name, getter=gname),
+                                 field=field, getter=getter),
                 }
             )
     return unread_getters
