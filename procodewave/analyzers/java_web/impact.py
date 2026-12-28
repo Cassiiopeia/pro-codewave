@@ -2,8 +2,17 @@
 import re
 from pathlib import Path
 from procodewave.git_ops import git_grep, find_webapp_dirs, read_repo_lines, run_git
-from typing import Dict, List, Optional, Tuple
+from typing import List, Optional, Set, Tuple
 from .source import JAVA_CONTROL_KEYWORDS, find_enclosing_method
+
+_CODE_PATHSPECS = ["*.java", "*.c", "*.cpp", "*.cc", "*.h", "*.hpp", ":(exclude)**/node_modules/**"]
+_VERY_COMMON_METHODS = {
+    "getConnection", "closeConnection", "executeUpdate", "executeQuery",
+    "run", "init", "start", "stop", "main", "toString", "getProperties",
+}
+_DECLARATION_START_RE = re.compile(
+    r"^(?:public|protected|private|static|abstract|synchronized|final|void|boolean|int|long|String)\b")
+
 
 def find_parent_jsp_guard_conditions(repo_root: Path, target_fragment_name: str, commit_hash: Optional[str]) -> List[dict]:
     frag_name = target_fragment_name.split("/")[-1]
@@ -32,75 +41,79 @@ def find_parent_jsp_guard_conditions(repo_root: Path, target_fragment_name: str,
     return guards
 
 
+def _matched_call(raw_line: str, revision_prefix: str, call_re: "re.Pattern[str]") -> Optional[Tuple[str, int]]:
+    """(file, line number) of a `git grep` line that calls the method; None for a comment, a string or a declaration"""
+    line = raw_line[len(revision_prefix):] if raw_line.startswith(revision_prefix) else raw_line
+    parts = line.split(":", 2)
+    if len(parts) < 3 or not parts[1].isdigit():
+        return None
+    snippet = parts[2].strip()
+    if snippet.startswith(("//", "*", "/*")):
+        return None
+    code = re.sub(r'"(?:\\.|[^"\\])*"', '""', re.sub(r"//.*$", "", snippet))
+    is_declaration = _DECLARATION_START_RE.match(code) and "." not in code.split("(")[0]
+    if is_declaration or not call_re.search(code):
+        return None
+    return parts[0], int(parts[1])
+
+
+class _CallerSearch:
+    """Methods that call a method, one hop at a time. A caller found once is not reported again"""
+
+    def __init__(self, repo_root: Path, commit_hash: Optional[str]):
+        self._repo_root = repo_root
+        self._commit_hash = commit_hash
+        self._seen: Set[str] = set()
+
+    def _is_other_class(self, method: str, class_name: str, lines: List[str]) -> bool:
+        # a very common name counts only in a file that mentions the class near its top (import, field)
+        return method in _VERY_COMMON_METHODS and bool(class_name) and class_name not in "\n".join(lines[:120])
+
+    def callers_of(self, method: str, own_file: str, class_name: str) -> List[Tuple[str, str, str]]:
+        """(text, calling method, file), at most 20"""
+        pattern = rf"\b{re.escape(method)}\s*\("
+        res = git_grep(self._repo_root, ["-n", "-I"], pattern, self._commit_hash, _CODE_PATHSPECS)
+        if res.returncode != 0:
+            return []
+        call_re = re.compile(pattern)
+        revision_prefix = f"{self._commit_hash}:" if self._commit_hash else ""
+        callers: List[Tuple[str, str, str]] = []
+        for raw_line in res.stdout.splitlines():
+            matched = _matched_call(raw_line, revision_prefix, call_re)
+            if not matched:
+                continue
+            rel_path, line_no = matched
+            lines = read_repo_lines(self._repo_root, rel_path, self._commit_hash)
+            if rel_path != own_file and self._is_other_class(method, class_name, lines):
+                continue
+            caller = find_enclosing_method(lines, line_no, rel_path)
+            if not caller or (rel_path == own_file and caller == method) or f"{rel_path}::{caller}" in self._seen:
+                continue
+            self._seen.add(f"{rel_path}::{caller}")
+            callers.append((f"{Path(rel_path).name} :: {caller} (line {line_no})", caller, rel_path))
+            if len(callers) >= 20:
+                break
+        return callers
+
+
 def find_dynamic_callers(
     method_name: str, origin_file: str, repo_root: Path, commit_hash: Optional[str] = None, max_hops: int = 2
 ) -> List[str]:
     if not method_name or method_name in JAVA_CONTROL_KEYWORDS or len(method_name) < 3:
         return []
-    very_common = {
-        "getConnection", "closeConnection", "executeUpdate", "executeQuery",
-        "run", "init", "start", "stop", "main", "toString", "getProperties",
-    }
-    callers: List[str] = []
-    seen = set()
-    file_cache: Dict[str, List[str]] = {}
+    search = _CallerSearch(repo_root, commit_hash)
     origin_class = Path(origin_file).stem if origin_file and origin_file != "user_specified" else ""
-
-    def search_hop(target_m: str, cur_file: str, cur_class: str) -> List[Tuple[str, str, str]]:
-        hop_res: List[Tuple[str, str, str]] = []
-        pattern = rf"\b{re.escape(target_m)}\s*\("
-        res = git_grep(repo_root, ["-n", "-I"], pattern, commit_hash,
-                       ["*.java", "*.c", "*.cpp", "*.cc", "*.h", "*.hpp", ":(exclude)**/node_modules/**"])
-        if res.returncode != 0:
-            return hop_res
-        call_re = re.compile(pattern)
-        prefix = f"{commit_hash}:" if commit_hash else ""
-        for raw_line in res.stdout.splitlines():
-            line = raw_line[len(prefix):] if prefix and raw_line.startswith(prefix) else raw_line
-            parts = line.split(":", 2)
-            if len(parts) < 3:
-                continue
-            rel_path, line_str, snippet = parts[0], parts[1], parts[2].strip()
-            if snippet.startswith(("//", "*", "/*")):
-                continue
-            clean_snip = re.sub(r'"(?:\\.|[^"\\])*"', '""', re.sub(r"//.*$", "", snippet))
-            if not call_re.search(clean_snip):
-                continue
-            if re.match(r"^(?:public|protected|private|static|abstract|synchronized|final|void|boolean|int|long|String)\b", clean_snip) and "." not in clean_snip.split("(")[0]:
-                continue
-            try:
-                line_no = int(line_str)
-            except ValueError:
-                continue
-            if rel_path not in file_cache:
-                file_cache[rel_path] = read_repo_lines(repo_root, rel_path, commit_hash)
-            flines = file_cache[rel_path]
-            if target_m in very_common and cur_class and rel_path != cur_file:
-                if cur_class not in "\n".join(flines[:120]):
-                    continue
-            enc = find_enclosing_method(flines, line_no, rel_path)
-            if not enc or (rel_path == cur_file and enc == target_m):
-                continue
-            dedup_key = f"{rel_path}::{enc}"
-            if dedup_key not in seen:
-                seen.add(dedup_key)
-                entry = f"{Path(rel_path).name} :: {enc} (line {line_no})"
-                hop_res.append((entry, enc, rel_path))
-                if len(hop_res) >= 20:
-                    break
-        return hop_res
-
-    hop1 = search_hop(method_name, origin_file, origin_class)
-    for c_entry, _, _ in hop1:
-        callers.append(c_entry)
-    if max_hops >= 2:
-        for c_entry, c_method, c_file in hop1[:6]:
-            if c_method not in very_common:
-                hop2 = search_hop(c_method, c_file, Path(c_file).stem)
-                for h2_entry, _, _ in hop2[:4]:
-                    chained = f"{c_entry} -> {h2_entry}"
-                    if chained not in callers:
-                        callers.append(chained)
+    direct = search.callers_of(method_name, origin_file, origin_class)
+    callers = [text for text, _, _ in direct]
+    if max_hops < 2:
+        return callers
+    for text, method, file_path in direct[:6]:
+        if method in _VERY_COMMON_METHODS:
+            continue
+        for next_text, _, _ in search.callers_of(method, file_path, Path(file_path).stem)[:4]:
+            chained = f"{text} -> {next_text}"
+            if chained not in callers:
+                callers.append(chained)
     return callers
 
 

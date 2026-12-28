@@ -6,7 +6,7 @@ import json
 import re
 import warnings
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, Iterator, List, Set
 
 
 from procodewave.i18n import t
@@ -15,6 +15,9 @@ from procodewave.git_ops import iter_repo_files
 
 _IGNORED_XML_NAMES = ("pom.xml", "web.xml", "decorators.xml", "sitemesh.xml", "logback.xml", "log4j")
 _TAG_TYPES = ("select", "insert", "update", "delete", "statement")
+_TABLE_KEYWORDS = ("FROM", "JOIN", "INNER JOIN", "LEFT JOIN", "RIGHT JOIN", "FULL JOIN", "INTO", "UPDATE")
+_CLAUSE_KEYWORDS = ("WHERE", "GROUP BY", "HAVING", "ORDER BY", "LIMIT", "SET", "VALUES")
+_NOT_TABLES = ("SELECT", "WHERE", "SET", "VALUES", "DUAL")
 _SQL_CALL_RE = re.compile(
     r'(?:dao\(\)|sqlSession|sqlMapClient|getSqlMapClientTemplate\(\))\s*\.\s*'
     r'(?:queryForObject|queryForList|selectOne|selectList|insert|update|delete)\s*\(\s*["\']([^"\']+)["\']'
@@ -24,70 +27,67 @@ _METHOD_DECL_RE = re.compile(
 )
 
 
-def extract_tables_from_sql(sql_text: str) -> List[str]:
-    # optional dependency: other commands work without it (npx run)
-    try:
-        import sqlparse
-        from sqlparse.sql import Identifier, IdentifierList
-    except ImportError:
-        sqlparse = None
+def _blank_placeholders(sql_text: str) -> str:
+    """Replace MyBatis/iBatis parameters with a literal and unwrap CDATA so the text parses as SQL"""
     clean_sql = re.sub(r'#\[?[\w\.]+\]?#', '1', sql_text)
     clean_sql = re.sub(r'\$[\w\.]+\$', '1', clean_sql)
     clean_sql = re.sub(r'#\{[\w\.]+\}', '1', clean_sql)
     clean_sql = re.sub(r'\$\{[\w\.]+\}', '1', clean_sql)
-    clean_sql = re.sub(r'<!\[CDATA\[(.*?)\]\]>', r'\1', clean_sql, flags=re.DOTALL)
+    return re.sub(r'<!\[CDATA\[(.*?)\]\]>', r'\1', clean_sql, flags=re.DOTALL)
 
-    tables = set()
+
+def _table_names_of(item) -> Iterator[str]:
+    """Names in one sqlparse token that follows FROM, JOIN, INTO or UPDATE"""
+    from sqlparse.sql import Identifier, IdentifierList
+
+    if isinstance(item, IdentifierList):
+        for identifier in item.get_identifiers():
+            yield identifier.get_real_name() or ""
+    elif isinstance(item, Identifier):
+        yield item.get_real_name() or ""
+    elif item.ttype is None and not item.is_group:
+        word = item.value.strip().strip(",").split()[0]
+        if not word.startswith("(") and word.isidentifier():
+            yield word
+
+
+def _add_parsed_tables(clean_sql: str, tables: Set[str]) -> None:
+    # optional dependency: other commands work without it (npx run)
     try:
-        for stmt in (sqlparse.parse(clean_sql) if sqlparse else []):
-            from_seen = False
-            into_seen = False
-            update_seen = False
+        import sqlparse
+    except ImportError:
+        return
+    try:
+        for stmt in sqlparse.parse(clean_sql):
+            is_table_expected = False
             for item in stmt.tokens:
                 if item.is_whitespace:
                     continue
-                val = item.value.upper()
-                if val in ("FROM", "JOIN", "INNER JOIN", "LEFT JOIN", "RIGHT JOIN", "FULL JOIN"):
-                    from_seen, into_seen, update_seen = True, False, False
-                    continue
-                if val == "INTO":
-                    into_seen, from_seen, update_seen = True, False, False
-                    continue
-                if val == "UPDATE":
-                    update_seen, from_seen, into_seen = True, False, False
-                    continue
-                if val in ("WHERE", "GROUP BY", "HAVING", "ORDER BY", "LIMIT", "SET", "VALUES"):
-                    from_seen = into_seen = update_seen = False
-                    continue
-
-                if from_seen or into_seen or update_seen:
-                    if isinstance(item, IdentifierList):
-                        for ident in item.get_identifiers():
-                            tname = ident.get_real_name()
-                            if tname:
-                                tables.add(tname.upper())
-                    elif isinstance(item, Identifier):
-                        tname = item.get_real_name()
-                        if tname:
-                            tables.add(tname.upper())
-                    elif item.ttype is None and not item.is_group:
-                        tbl = item.value.strip().strip(",").split()[0]
-                        if tbl and not tbl.startswith("(") and tbl.isidentifier():
-                            tables.add(tbl.upper())
-    except Exception:  # sqlparse could not read the statement: the regex scan below still finds the tables
+                keyword = item.value.upper()
+                if keyword in _TABLE_KEYWORDS:
+                    is_table_expected = True
+                elif keyword in _CLAUSE_KEYWORDS:
+                    is_table_expected = False
+                elif is_table_expected:
+                    tables.update(name.upper() for name in _table_names_of(item) if name)
+    except Exception:  # sqlparse could not read the statement: the regex scan still finds the tables
         pass
 
-    for t in re.findall(r'\b(?:FROM|JOIN|INTO|UPDATE)\s+([a-zA-Z0-9_\.]+)', clean_sql, flags=re.IGNORECASE):
-        t_clean = t.strip().split(".")[-1].upper()
-        if t_clean not in ("SELECT", "DUAL", "WHERE", "SET", "VALUES", "ON") and len(t_clean) > 1:
-            tables.add(t_clean)
 
-    cleaned = set()
-    for t in tables:
-        pure = t.split(".")[-1].replace("`", "").replace('"', "").replace("'", "")
-        if pure.isidentifier() and pure not in ("SELECT", "WHERE", "SET", "VALUES", "DUAL"):
-            cleaned.add(pure)
-    return sorted(cleaned)
+def _add_scanned_tables(clean_sql: str, tables: Set[str]) -> None:
+    for name in re.findall(r'\b(?:FROM|JOIN|INTO|UPDATE)\s+([a-zA-Z0-9_\.]+)', clean_sql, flags=re.IGNORECASE):
+        table = name.strip().split(".")[-1].upper()
+        if table not in ("SELECT", "DUAL", "WHERE", "SET", "VALUES", "ON") and len(table) > 1:
+            tables.add(table)
+
+
+def extract_tables_from_sql(sql_text: str) -> List[str]:
+    clean_sql = _blank_placeholders(sql_text)
+    tables: Set[str] = set()
+    _add_parsed_tables(clean_sql, tables)
+    _add_scanned_tables(clean_sql, tables)
+    bare_names = (table.split(".")[-1].replace("`", "").replace('"', "").replace("'", "") for table in tables)
+    return sorted({name for name in bare_names if name.isidentifier() and name not in _NOT_TABLES})
 
 
 def _parse_sql_xml(content: str, rel: str) -> Dict[str, dict]:

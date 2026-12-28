@@ -139,32 +139,11 @@ def stage_source_roots(repo_root: Path, stage_dir: Path) -> Tuple[Path, str, int
     return repo_root, "none", 0
 
 
-def build_joern_callgraph(
-    repo_root: Path,
-    cache_dir: Path,
-    java_opts: str = "-Xmx4g",
-) -> Dict[str, object]:
-    out_file = cache_dir / "joern_callgraph.json"
-    joern_bin = resolve_joern_bin()
-    # Windows may find joern.bat of the current (scanned) directory first
-    if not joern_bin or is_from_repo(str(joern_bin), repo_root):
-        return {
-            "ok": False,
-            "skipped": True,
-            "reason": t("Joern CLI not found. (optional; if installed, set PROCODEWAVE_JOERN_BIN)"),
-            "out_file": str(out_file),
-        }
+def _not_built(out_file: Path, reason: str, is_skipped: bool = True) -> Dict[str, object]:
+    return {"ok": False, "skipped": is_skipped, "reason": reason, "out_file": str(out_file)}
 
-    script_file = resolve_joern_script()
-    if not script_file.exists():
-        return {"ok": False, "skipped": True, "reason": t("Joern script not found: {path}", path=script_file), "out_file": str(out_file)}
 
-    stage_dir = cache_dir / "joern_stage"
-    input_dir, lang, linked = stage_source_roots(repo_root, stage_dir)
-    if lang == "none" or linked == 0:
-        _remove_stage_dir(stage_dir)
-        return {"ok": False, "skipped": True, "reason": t("No Java or C/C++ source root; skipping Joern indexing."), "out_file": str(out_file)}
-
+def _joern_environment(cache_dir: Path, input_dir: Path, out_file: Path, lang: str, java_opts: str) -> Dict[str, str]:
     env = os.environ.copy()
     java_home = resolve_java_home()
     if java_home:
@@ -175,32 +154,24 @@ def build_joern_callgraph(
     env["JOERN_OUT"] = str(out_file).replace("\\", "/")
     env["JOERN_PROJECT"] = f"cb_{cache_dir.name}"
     env["JOERN_LANG"] = lang
+    return env
 
+
+def _run_joern(joern_bin: Path, script_file: Path, cache_dir: Path, env: Dict[str, str]) -> subprocess.CompletedProcess:
     joern_workdir = cache_dir / "joern_workspace"
     joern_workdir.mkdir(parents=True, exist_ok=True)
+    return subprocess.run(
+        [str(joern_bin), "--script", str(script_file)],
+        cwd=str(joern_workdir),
+        env=env,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="ignore",
+    )
 
-    try:
-        res = subprocess.run(
-            [str(joern_bin), "--script", str(script_file)],
-            cwd=str(joern_workdir),
-            env=env,
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="ignore",
-        )
-    finally:
-        _remove_stage_dir(stage_dir)
 
-    if res.returncode != 0 or not out_file.exists():
-        err_tail = (res.stderr or res.stdout or "").strip()[-800:]
-        return {
-            "ok": False,
-            "skipped": False,
-            "reason": t("Joern failed (exit={code}): {detail}", code=res.returncode, detail=err_tail),
-            "out_file": str(out_file),
-        }
-
+def _summarize_callgraph(out_file: Path) -> Dict[str, object]:
     try:
         data = json.loads(out_file.read_text(encoding="utf-8"))
         return {
@@ -211,7 +182,39 @@ def build_joern_callgraph(
             "out_file": str(out_file),
         }
     except Exception as exc:
-        return {"ok": False, "skipped": False, "reason": t("Could not parse the Joern result: {error}", error=exc), "out_file": str(out_file)}
+        return _not_built(out_file, t("Could not parse the Joern result: {error}", error=exc), is_skipped=False)
+
+
+def build_joern_callgraph(
+    repo_root: Path,
+    cache_dir: Path,
+    java_opts: str = "-Xmx4g",
+) -> Dict[str, object]:
+    out_file = cache_dir / "joern_callgraph.json"
+    joern_bin = resolve_joern_bin()
+    # Windows may find joern.bat of the current (scanned) directory first
+    if not joern_bin or is_from_repo(str(joern_bin), repo_root):
+        return _not_built(out_file, t("Joern CLI not found. (optional; if installed, set PROCODEWAVE_JOERN_BIN)"))
+
+    script_file = resolve_joern_script()
+    if not script_file.exists():
+        return _not_built(out_file, t("Joern script not found: {path}", path=script_file))
+
+    stage_dir = cache_dir / "joern_stage"
+    input_dir, lang, linked = stage_source_roots(repo_root, stage_dir)
+    if lang == "none" or linked == 0:
+        _remove_stage_dir(stage_dir)
+        return _not_built(out_file, t("No Java or C/C++ source root; skipping Joern indexing."))
+
+    try:
+        res = _run_joern(joern_bin, script_file, cache_dir, _joern_environment(cache_dir, input_dir, out_file, lang, java_opts))
+    finally:
+        _remove_stage_dir(stage_dir)
+
+    if res.returncode != 0 or not out_file.exists():
+        err_tail = (res.stderr or res.stdout or "").strip()[-800:]
+        return _not_built(out_file, t("Joern failed (exit={code}): {detail}", code=res.returncode, detail=err_tail), is_skipped=False)
+    return _summarize_callgraph(out_file)
 
 
 def load_joern_callers(cache_dir: Path) -> Dict[str, List[str]]:
