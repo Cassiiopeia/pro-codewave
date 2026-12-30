@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from procodewave.core.callgraph import ONE_OF, CallGraph, Function
+from procodewave.engines import joern
 from procodewave.repository_files import read_repository_lines
 from procodewave.secret_files import is_secret_path
 
@@ -241,7 +242,7 @@ class Material:
 def collect(repo_root: Path, diff_text: str, graph: CallGraph, depth: int, budget: int,
             base: str = '', head: str = 'HEAD') -> Material:
     changes = parse_changes(diff_text)
-    old = read_base(Path(repo_root), base, head, changes, graph.language) if base else None
+    old = read_base(Path(repo_root), base, head, changes, graph.language) if base and graph.language in joern.LANGUAGES else None
     material = Material(repo_root, graph, budget, old, changes)
     for message in graph.not_checked + (old.graph.not_checked if old else []):
         material.left_out[message] = 'tracing'
