@@ -45,6 +45,8 @@ class DartServer:
     def _read(self) -> None:
         try:
             self._read_messages()
+        except ValueError:  # a message cut short because the server was stopped
+            pass
         finally:  # end of stream or a broken message: wake whoever waits
             for waiter in list(self._waiting.values()):
                 waiter.put(None)
