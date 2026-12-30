@@ -50,7 +50,7 @@ npx github:Cassiiopeia/pro-codewave review --working
 | 위험 패턴 | SQL 주입, XSS, 비밀키 노출, 셸 실행, TLS 검증 해제, null 가드 누락 |
 | 형제 검사 | 형제 핸들러·파일에 함께 들어갔어야 할 변경이 빠졌는지 확인 (낮음으로 표시) |
 | 영향 경로 | 바뀐 SQL·메서드를 DAO, Controller, 화면까지 추적 |
-| 버전 규칙 (Python) | 규칙 6개: 저장소가 쓰는 라이브러리·서버 버전에서 깨지는 호출을 공식 문서 주소와 함께 지적. 같은 파일에서 만든 객체만 봄 |
+| 버전 규칙 (Python) | 규칙 6개: 저장소가 쓰는 라이브러리·서버 버전에서 깨지는 호출을 공식 문서 주소와 함께 지적. 함수 인자로 받은 객체는 따라가지 않음 |
 | 외부 분석기 | ruff · bandit · eslint · gosec · clippy · semgrep, 직접 지정한 명령을 설치돼 있으면 실행 |
 | 출력 | 터미널, Markdown, JSON, SARIF, PR 코멘트, 인라인 리뷰, Issue |
 | 명령으로 설정 | `pro-codewave config set <키> <값>`, 파일 편집 불필요 |
@@ -65,7 +65,8 @@ npx github:Cassiiopeia/pro-codewave review --working
 | Python · JS/TS · Go · Rust | 비밀키 노출, 위험 API, TLS 검증 해제 + 설치된 린터 |
 | JavaScript · TypeScript | 파일을 넘는 두 가지: async 함수를 조건으로 씀, 감싼 `catch` 가 오류를 받지 못하는 호출 (`await` 를 빠뜨린 두 가지뿐). Node.js 필요, 없으면 이 검사만 건너뜀. 첫 실행 때 npm 저장소에서 TypeScript 5.9.3 (약 20MB)을 받음. 실제 레포 3곳에서 2건(둘 다 진짜)이라 정밀도는 아직 못 잼. 요청 값이 HTML 로 써지는 규칙은 기본 꺼짐 |
 | Kotlin (Android) | 외부 입력을 위험한 호출로 넘기는 exported 컴포넌트, 안전하지 않은 WebView 설정, 화면 누수, 메인 스레드의 `runBlocking`, 아무도 취소하지 않는 코루틴. `AndroidManifest.xml` 이 있어야 하며 누락률은 미측정 |
-| C/C++ · C# · Dart · PHP · Ruby · Swift · Shell · 그 외 | 비밀키 노출, 공통 위험 패턴 (전용 분석은 없음) |
+| C# | 해제하지 않는 프레임워크 객체, async 코드가 그냥 지나가는 `async void`, 바뀐 함수의 호출자·ASP.NET 경로·Unity 메시지. 소스만 읽음(복원·빌드 없음). .NET SDK 8 이상 필요: `python -m procodewave.engines.dotnet_sdk` |
+| C/C++ · Dart · PHP · Ruby · Swift · Shell · 그 외 | 비밀키 노출, 공통 위험 패턴 (전용 분석은 없음) |
 
 여러 언어가 섞인 변경은 언어별 분석기를 모두 돌립니다. Java 웹 분석은 Java 파일, MyBatis/iBatis 매퍼 XML, 또는 `pom.xml`·Gradle 빌드 파일이 있는 저장소에서 선택됩니다.
 

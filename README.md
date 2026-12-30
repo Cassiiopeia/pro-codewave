@@ -52,7 +52,7 @@ Set `NO_COLOR` to any value to turn colors off in the text view, for example `NO
 | Risk patterns | SQL injection, XSS, leaked secrets, shell execution, disabled TLS verification, missing null guards |
 | Sibling checks | Flags a change that sibling handlers or files were expected to get too (reported as low severity) |
 | Impact paths | Follows a changed SQL statement or method to DAO, controller and screen |
-| Version rules (Python) | Six rules: a call that breaks on the library or server version your repository uses, with the official page. Only objects created in the same file are followed |
+| Version rules (Python) | Six rules: a call that breaks on the library or server version your repository uses, with the official page. Objects passed in as arguments are not followed |
 | Extra analyzers | Runs ruff, bandit, eslint, gosec, clippy, semgrep or your own command when installed |
 | Outputs | Terminal, Markdown, JSON, SARIF, PR comment, inline review, issue |
 | Options by command | `pro-codewave config set <key> <value>`, no file editing |
@@ -67,7 +67,8 @@ Set `NO_COLOR` to any value to turn colors off in the text view, for example `NO
 | Python · JS/TS · Go · Rust | Secrets, risky APIs, TLS verification off, plus installed linters |
 | JavaScript · TypeScript | An async function used as a condition, and a call whose error the surrounding `catch` cannot see, across files (two cases of a missing `await`, nothing else). Needs Node.js; without it only this check is skipped. The first run downloads TypeScript 5.9.3 (about 20 MB) from the npm registry. On three real projects it reported 2 findings, both real: too few to state a precision. Request values written as HTML: off by default |
 | Kotlin (Android) | Exported components passing outside input to a dangerous call, unsafe WebView settings, leaked screens, `runBlocking` on the main thread, coroutines nothing cancels. Needs an `AndroidManifest.xml`; miss rate not measured |
-| C/C++ · C# · Dart · PHP · Ruby · Swift · Shell · others | Secrets and common risk patterns (no dedicated analysis) |
+| C# | Disposable framework objects that are never disposed and `async void` that a caller moves past; callers, ASP.NET routes and Unity messages of changed functions. Reads source only (no restore or build). Needs a .NET SDK 8+: `python -m procodewave.engines.dotnet_sdk` |
+| C/C++ · Dart · PHP · Ruby · Swift · Shell · others | Secrets and common risk patterns (no dedicated analysis) |
 
 A change that mixes languages runs every matching analyzer. Java web analysis is picked for Java files, MyBatis/iBatis mapper XML, or repositories with `pom.xml` / a Gradle build file.
 
