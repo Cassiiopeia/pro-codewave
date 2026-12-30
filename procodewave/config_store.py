@@ -13,7 +13,7 @@ from .core import trust
 from .core.profile import FAIL_ON_VALUES, PROFILE_FILENAMES, ProfileError
 from .core.settings import user_config_path
 
-LLM_ENGINES = ('api', 'claude-cli', 'codex-cli')
+LLM_ENGINES = ('api', 'claude-cli', 'codex-cli', 'copilot-cli')
 LLM_PROVIDERS = ('anthropic', 'openai', 'none')
 
 

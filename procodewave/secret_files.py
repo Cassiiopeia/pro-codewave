@@ -2,6 +2,8 @@
 import re
 from typing import List, Set, Tuple
 
+from procodewave.core.lines import split_lines
+
 _SECRET_PATH = re.compile(
     r'(?:^|/)(?:\.env(?:\.[^/]*)?|\.npmrc|\.pypirc|\.netrc|\.htpasswd|id_(?:rsa|dsa|ecdsa|ed25519)|'
     r'(?:credentials|service[-_]?account|secrets?)[^/]*\.(?:json|ya?ml|toml|properties|ini|txt)|[^/]*\.tfvars|'
@@ -29,7 +31,7 @@ def _split_secret_chunks(diff_text: str) -> Tuple[str, List[str], Set[str]]:
     paths: List[str] = []
     values: Set[str] = set()
     is_secret = False
-    for line in diff_text.splitlines(keepends=True):
+    for line in split_lines(diff_text, keepends=True):
         if line.startswith('diff --git '):
             secret_path = _secret_path_in_header(line.rstrip('\r\n'))
             is_secret = bool(secret_path)

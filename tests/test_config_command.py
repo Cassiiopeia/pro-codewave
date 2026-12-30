@@ -89,21 +89,20 @@ class SetGetUnsetTest(ConfigCommandBase):
                     self.assertFalse(list(self.repo.glob('.pro-codewave.*')))
 
 
-    def test_invalid_value_writes_nothing(self):
-        code, _out, err = self.config('set', 'fail_on', 'severe')
-        self.assertEqual(code, 2)
-        self.assertIn('severe', err)
-        self.assertFalse(list(self.repo.glob('.pro-codewave.*')))
-
-
-    def test_without_pyyaml_existing_yaml_is_left_alone(self):
-        path = self.repo / '.pro-codewave.yml'
-        path.write_text('version: 1\n', encoding='utf-8')
-        with mock.patch.object(config_store, '_yaml', return_value=None):
-            code, _out, err = self.config('set', 'fail_on', 'high')
-        self.assertEqual(code, 2)
-        self.assertIn('pyyaml', err)
-        self.assertEqual(path.read_text(encoding='utf-8'), 'version: 1\n')
+    def test_refused_set_writes_nothing(self):
+        with self.subTest('invalid value'):
+            code, _out, err = self.config('set', 'fail_on', 'severe')
+            self.assertEqual(code, 2)
+            self.assertIn('severe', err)
+            self.assertFalse(list(self.repo.glob('.pro-codewave.*')))
+        with self.subTest('without pyyaml'):
+            path = self.repo / '.pro-codewave.yml'
+            path.write_text('version: 1\n', encoding='utf-8')
+            with mock.patch.object(config_store, '_yaml', return_value=None):
+                code, _out, err = self.config('set', 'fail_on', 'high')
+            self.assertEqual(code, 2)
+            self.assertIn('pyyaml', err)
+            self.assertEqual(path.read_text(encoding='utf-8'), 'version: 1\n')
 
 
 @unittest.skipIf(yaml is None, 'pyyaml 필요')

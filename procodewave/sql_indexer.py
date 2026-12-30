@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Dict, Iterator, List, Set
 
 
+from procodewave.core.lines import split_lines
 from procodewave.i18n import t
 from procodewave.core.file_cache import parse_with_cache
 from procodewave.repository_files import iter_repository_files
@@ -137,7 +138,7 @@ def parse_sql_xml_files(repo_root: Path, cache_file: Path) -> Dict[str, dict]:
 
 def _parse_java_dao(content: str, rel: str) -> Dict[str, List[dict]]:
     dao_calls: Dict[str, List[dict]] = {}
-    lines = content.splitlines()
+    lines = split_lines(content)
     current_method = None
     current_method_line = 1
     for idx, line in enumerate(lines, 1):

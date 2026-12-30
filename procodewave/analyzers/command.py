@@ -7,6 +7,7 @@ import re
 import shlex
 from typing import Any, Dict, List, Optional, Sequence
 
+from procodewave.core.lines import split_lines
 from procodewave.core.finding import SEVERITY_ORDER, Finding
 from procodewave.core.trust import TRUST_FLAG
 from procodewave.i18n import t
@@ -95,7 +96,7 @@ def parse_json_lines(text: str, repo_root, analyzer: str, *, severity: str = '',
                      category: str = '') -> List[Finding]:
     """One JSON object per line: file|path, line, message, rule|rule_id|code, severity|level, end_line."""
     out: List[Finding] = []
-    for raw in text.splitlines():
+    for raw in split_lines(text):
         raw = raw.strip()
         if not raw.startswith('{'):
             continue
@@ -120,7 +121,7 @@ def parse_text_regex(text: str, regex: str, repo_root, analyzer: str, *, severit
     """regex named groups: file, line (required); message, rule, severity (optional)."""
     rx = re.compile(regex)
     out: List[Finding] = []
-    for raw in text.splitlines():
+    for raw in split_lines(text):
         m = rx.search(raw.rstrip('\r'))
         if not m:
             continue
