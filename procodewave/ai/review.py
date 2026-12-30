@@ -6,10 +6,14 @@ from procodewave.core.diffutil import parse_diff
 from procodewave.core.finding import Finding
 from procodewave.diff_reader import get_range_diff_text
 from procodewave.engines import joern
+from procodewave.repository import get_procodewave_home
 from procodewave.secret_files import withhold_secret_files
 
+from .deep import find_bugs_deeply
 from .judge import Session, find_bugs
-from .material import collect
+from .library import Libraries
+from .lookup import answer, uses_of
+from .material import changed_functions, collect, is_test_file
 
 MODES = ('diff', 'context', 'deep')
 _MAXIMUM_DIFF_CHARS = 60_000
@@ -35,30 +39,38 @@ def run_ai_review(repo_root: Path, base: str, head: str, mode: str, model: str =
         notes.append(f'AI review: the diff was cut at {_MAXIMUM_DIFF_CHARS} characters')
         diff = diff[:_MAXIMUM_DIFF_CHARS]
     paths = [f.path for f in parse_diff(diff) if not f.is_deleted]
-    material, fetch, traced = None, None, {}
+    material, fetch, libraries, traced = None, None, None, {}
     language = _language_of(paths)
     if mode != 'diff' and language:
         graph = joern.build_call_graph(Path(repo_root), language)
         notes += graph.not_checked
         is_deep = mode == 'deep'
         material = collect(repo_root, diff, graph, _DEEP_DEPTH if is_deep else 1,
-                           _DEEP_BUDGET_CHARS if is_deep else _CONTEXT_BUDGET_CHARS)
+                           _DEEP_BUDGET_CHARS if is_deep else _CONTEXT_BUDGET_CHARS, has_tests=not is_deep)
         traced = {'functions': len(graph.functions), 'graph_calls': len(graph.calls),
                   'followed_calls': sum(c.certainty != 'uncertain' for c in graph.calls)}
         if is_deep:
-            def fetch(names: List[str]) -> str:
-                before = len(material.parts)
-                for name in names:
-                    for function in material.find(name):
-                        material.add_function(function, 'requested')
-                        material.add_neighbors(function, 1)
-                return '\n'.join(material.parts[before:])
+            libraries = Libraries(Path(repo_root), get_procodewave_home() / 'cache' / 'libraries')
+            for function in changed_functions(diff, graph):  # places that pass a changed function as a value
+                if not is_test_file(function.file) and not function.name.startswith('__'):
+                    material.parts.append(uses_of(material, function.name))
+
+            def fetch(requests: List[str]) -> str:
+                return answer(material, libraries, requests)
     session = Session(engine, model)
-    found = find_bugs(session, diff, material.text() if material else '', fetch) if paths else []
+    text = material.text() if material else ''
+    if not paths:
+        found = []
+    elif mode == 'deep':
+        found = find_bugs_deeply(session, diff, text, fetch or (lambda requests: ''))
+    else:
+        found = find_bugs(session, diff, text)
+    notes += sorted(libraries.failures) if libraries else []
     findings = [Finding(rule_id='ai.logic-bug', severity=item.get('severity', 'medium'), category='defect',
                         file=item.get('file', ''), line=int(item.get('line') or 0), analyzer='ai',
                         message=f"{item['failing_input']} > {item['actual']} (expected: {item['expected']})")
                 for item in found if item.get('file') in paths or (material and item.get('file') in
                                                                   {material.graph.functions[i].file for i in material.shown})]
-    usage = {**session.usage, **traced, 'material_chars': material.used if material else 0}
+    usage = {**session.usage, **traced, 'material_chars': material.used if material else 0,
+             'log': session.log}
     return findings, usage, notes
