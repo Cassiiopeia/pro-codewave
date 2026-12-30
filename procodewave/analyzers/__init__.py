@@ -12,12 +12,14 @@ def _builtin() -> Dict[str, Callable[[], Any]]:
     from .java_web import JavaWebAnalyzer
     from .presets import PRESETS
     from .semgrep import SemgrepAnalyzer
+    from .versions import VersionRulesAnalyzer
 
     reg: Dict[str, Callable[[], Any]] = {
         'java-web': JavaWebAnalyzer,
         'generic': GenericAnalyzer,
         'semgrep': SemgrepAnalyzer,
         'command': CommandAnalyzer,
+        'version-rules': VersionRulesAnalyzer,
     }
     for pname, preset in PRESETS.items():
         reg[pname] = (lambda n=pname, p=preset: CommandAnalyzer(n, p))

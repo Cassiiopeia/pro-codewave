@@ -1,0 +1,153 @@
+{
+ "comment": "Each rule needs an official page, a sentence copied from it, and the day it was checked.",
+ "rules": [
+  {
+   "id": "elasticsearch.destructive-wildcard",
+   "check": "elasticsearch_wildcard_delete",
+   "changed_in": "8.0",
+   "severity": "high",
+   "message": "action.destructive_requires_name now defaults to true, so this wildcard or _all delete is rejected and no index is removed. Resolve the index names first, or set the option to false.",
+   "url": "https://www.elastic.co/guide/en/elasticsearch/reference/8.0/migrating-8.0.html",
+   "quote": "The default for the action.destructive_requires_name setting changes from false to true in Elasticsearch 8.0.0.",
+   "checked": "2026-12-30",
+   "image": "elasticsearch",
+   "setting": "action.destructive_requires_name",
+   "samples": {
+    "catches": {
+     "docker-compose.yml": "services:\n  search:\n    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0\n",
+     "app.py": "from elasticsearch import Elasticsearch\n\nes = Elasticsearch(\"http://search:9200\")\n\n\ndef drop_logs():\n    es.indices.delete(index=\"logs-*\")\n"
+    },
+    "allows": {
+     "docker-compose.yml": "services:\n  search:\n    image: docker.elastic.co/elasticsearch/elasticsearch:8.11.0\n",
+     "app.py": "from elasticsearch import Elasticsearch\n\nes = Elasticsearch(\"http://search:9200\")\n\n\ndef drop_logs():\n    es.indices.delete(index=\"logs-2026\")\n"
+    }
+   }
+  },
+  {
+   "id": "pandas.append-removed",
+   "check": "pandas_append",
+   "changed_in": "2.0",
+   "severity": "high",
+   "message": "DataFrame.append and Series.append were removed, so this raises AttributeError. Use pandas.concat.",
+   "url": "https://pandas.pydata.org/docs/whatsnew/v2.0.0.html",
+   "quote": "Removed deprecated Series.append() , DataFrame.append() , use concat() instead",
+   "checked": "2026-12-30",
+   "package": "pandas",
+   "samples": {
+    "catches": {
+     "requirements.txt": "pandas==2.1.0\n",
+     "app.py": "import pandas as pd\n\ndf = pd.DataFrame({\"a\": [1]})\ndf = df.append({\"a\": 2}, ignore_index=True)\n"
+    },
+    "allows": {
+     "requirements.txt": "pandas==2.1.0\n",
+     "app.py": "import pandas as pd\n\nrows = []\nrows.append({\"a\": 2})\ndf = pd.concat([pd.DataFrame(rows)])\n"
+    }
+   }
+  },
+  {
+   "id": "pandas.numeric-only-default",
+   "check": "pandas_numeric_only",
+   "changed_in": "2.0",
+   "severity": "high",
+   "message": "numeric_only now defaults to False, so this reduction raises on the text column. Pass numeric_only=True.",
+   "url": "https://pandas.pydata.org/docs/whatsnew/v2.0.0.html",
+   "quote": "numeric_only now defaults to False",
+   "checked": "2026-12-30",
+   "package": "pandas",
+   "samples": {
+    "catches": {
+     "requirements.txt": "pandas==2.1.0\n",
+     "app.py": "import pandas as pd\n\ndf = pd.DataFrame({\"name\": [\"a\"], \"score\": [1]})\nprint(df.mean())\n"
+    },
+    "allows": {
+     "requirements.txt": "pandas==2.1.0\n",
+     "app.py": "import pandas as pd\n\ndf = pd.DataFrame({\"name\": [\"a\"], \"score\": [1]})\nprint(df.mean(numeric_only=True))\n"
+    }
+   }
+  },
+  {
+   "id": "pydantic.optional-required",
+   "check": "pydantic_optional_required",
+   "changed_in": "2.0",
+   "severity": "high",
+   "message": "an Optional field without a default is required, and this call leaves it out, so it raises ValidationError. Add \"= None\" to the field.",
+   "url": "https://docs.pydantic.dev/latest/migration/",
+   "quote": "A field annotated as typing.Optional[T] will be required, and will allow for a value of None",
+   "checked": "2026-12-30",
+   "package": "pydantic",
+   "samples": {
+    "catches": {
+     "requirements.txt": "pydantic==2.5.0\n",
+     "app.py": "from typing import Optional\n\nfrom pydantic import BaseModel\n\n\nclass User(BaseModel):\n    name: str\n    note: Optional[str]\n\n\nuser = User(name=\"a\")\n"
+    },
+    "allows": {
+     "requirements.txt": "pydantic==2.5.0\n",
+     "app.py": "from typing import Optional\n\nfrom pydantic import BaseModel\n\n\nclass User(BaseModel):\n    name: str\n    note: Optional[str] = None\n\n\nuser = User(name=\"a\")\n"
+    }
+   }
+  },
+  {
+   "id": "sqlalchemy.engine-execute",
+   "check": "sqlalchemy_engine_execute",
+   "changed_in": "2.0",
+   "severity": "high",
+   "message": "implicit and connectionless execution was removed, so Engine.execute raises AttributeError. Open a connection and execute on it.",
+   "url": "https://docs.sqlalchemy.org/en/20/changelog/migration_20.html",
+   "quote": "“Implicit” and “Connectionless” execution, “bound metadata” removed",
+   "checked": "2026-12-30",
+   "package": "sqlalchemy",
+   "samples": {
+    "catches": {
+     "requirements.txt": "SQLAlchemy==2.0.25\n",
+     "app.py": "from sqlalchemy import create_engine\n\nengine = create_engine(\"sqlite://\")\nengine.execute(\"select 1\")\n"
+    },
+    "allows": {
+     "requirements.txt": "SQLAlchemy==2.0.25\n",
+     "app.py": "from sqlalchemy import create_engine, text\n\nengine = create_engine(\"sqlite://\")\nwith engine.connect() as conn:\n    conn.execute(text(\"select 1\"))\n"
+    }
+   }
+  },
+  {
+   "id": "pyyaml.load-without-loader",
+   "check": "yaml_load_without_loader",
+   "changed_in": "6.0",
+   "severity": "high",
+   "message": "yaml.load now requires the Loader argument, so this raises TypeError. Use yaml.safe_load.",
+   "url": "https://github.com/yaml/pyyaml/blob/6.0/CHANGES",
+   "quote": "always require `Loader` arg to `yaml.load()`",
+   "checked": "2026-12-30",
+   "package": "pyyaml",
+   "samples": {
+    "catches": {
+     "requirements.txt": "PyYAML==6.0.1\n",
+     "app.py": "import yaml\n\nconfig = yaml.load(open(\"a.yml\"))\n"
+    },
+    "allows": {
+     "requirements.txt": "PyYAML==6.0.1\n",
+     "app.py": "import yaml\n\nconfig = yaml.safe_load(open(\"a.yml\"))\n"
+    }
+   }
+  },
+  {
+   "id": "httpx.removed-arguments",
+   "check": "httpx_removed_arguments",
+   "changed_in": "0.28",
+   "severity": "high",
+   "message": "the app and proxies arguments were removed, so this raises TypeError. Use proxy or a transport.",
+   "url": "https://github.com/encode/httpx/releases/tag/0.28.0",
+   "quote": "The deprecated proxies argument has now been removed.",
+   "checked": "2026-12-30",
+   "package": "httpx",
+   "samples": {
+    "catches": {
+     "requirements.txt": "httpx==0.28.1\n",
+     "app.py": "import httpx\n\nclient = httpx.Client(proxies=\"http://proxy:3128\")\n"
+    },
+    "allows": {
+     "requirements.txt": "httpx==0.28.1\n",
+     "app.py": "import httpx\n\nclient = httpx.Client(proxy=\"http://proxy:3128\")\n"
+    }
+   }
+  }
+ ]
+}

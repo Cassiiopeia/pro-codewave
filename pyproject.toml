@@ -32,6 +32,7 @@ include = ["procodewave*"]
 "procodewave" = ["locales/*.json"]
 "procodewave.analyzers.java_web" = ["rules.json"]
 "procodewave.analyzers" = ["generic_rules.json"]
+"procodewave.analyzers.versions" = ["catalog.json"]
 "procodewave.core" = ["languages.json"]
 
 # Joern export script ships outside the package tree; installed under share/.

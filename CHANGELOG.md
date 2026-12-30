@@ -3,6 +3,8 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+### Added
+- Version rules for Python (`version-rules`): a call is reported only when the version in use is known from the repository (lock file, pinned requirement, compose image), the change is stated on an official page, and the call matches. Elasticsearch 8 wildcard delete, pandas 2.0, Pydantic 2, SQLAlchemy 2.0, PyYAML 6, httpx 0.28 (#140).
 
 ## [1.6.1] - 2026-12-30
 ### Security
