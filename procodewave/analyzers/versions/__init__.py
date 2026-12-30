@@ -6,14 +6,14 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 from procodewave.analyzers.base import Analyzer, AnalyzerContext
 from procodewave.core.diffutil import parse_diff
 from procodewave.core.finding import Finding
 from procodewave.i18n import t
 
-from .python_calls import Module, find_broken_calls
+from .python_calls import Loader, Module, find_broken_calls
 from .resolve import Version, Versions
 
 CATALOG_PATH = Path(__file__).with_name('catalog.json')
@@ -22,6 +22,16 @@ _MAX_SOURCE_CHARS = 1_000_000
 
 def load_catalog() -> List[dict]:
     return json.loads(CATALOG_PATH.read_text(encoding='utf-8'))['rules']
+
+
+def _parse(versions: Versions, path: str, load: Loader) -> Optional[Module]:
+    source = '\n'.join(versions.read(path))
+    if not source or len(source) > _MAX_SOURCE_CHARS:
+        return None
+    try:
+        return Module(source, path, load)
+    except (SyntaxError, ValueError, RecursionError):
+        return None
 
 
 def _find_version(versions: Versions, rule: dict, source_file: str) -> Optional[Version]:
@@ -38,22 +48,26 @@ class VersionRulesAnalyzer(Analyzer):
     def run(self, ctx: AnalyzerContext) -> List[Finding]:
         rules = load_catalog()
         versions = Versions(ctx.repo_root, ctx.commit_hash)
+        parsed: Dict[str, Optional[Module]] = {}
+
+        def load(path: str) -> Optional[Module]:
+            if path not in parsed:
+                parsed[path] = _parse(versions, path, load)
+            return parsed[path]
+
         findings: List[Finding] = []
         for changed in parse_diff(ctx.diff_text):
             if changed.is_deleted or not changed.path.endswith('.py') or not changed.added:
                 continue
-            findings += self._check_file(versions, rules, changed.path, {number for number, _ in changed.added})
+            findings += self._check_file(versions, rules, changed.path, {number for number, _ in changed.added}, load)
         return findings
 
-    def _check_file(self, versions: Versions, rules: List[dict], path: str, added: set) -> List[Finding]:
+    def _check_file(self, versions: Versions, rules: List[dict], path: str, added: set,
+                    load: Loader) -> List[Finding]:
+        module = load(path)
+        if module is None:
+            return []
         lines = versions.read(path)
-        source = '\n'.join(lines)
-        if len(source) > _MAX_SOURCE_CHARS:
-            return []
-        try:
-            module = Module(source)
-        except (SyntaxError, ValueError, RecursionError):
-            return []
         findings: List[Finding] = []
         for rule in rules:
             spans = [span for span in find_broken_calls(module, rule['check'])

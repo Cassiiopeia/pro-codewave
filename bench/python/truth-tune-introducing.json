@@ -23,34 +23,16 @@
   "failing_input": "a markup message with very many backslashes takes quadratic time",
   "scope": "local"
  },
- "marshmallow-2902": {
-  "file": "src/marshmallow/fields.py",
-  "function": "_deserialize",
-  "failing_input": "Enum field loading by name with \"__doc__\" or another non-member attribute name returns that attribute",
-  "scope": "local"
- },
- "paperless-ngx-15105": {
-  "file": "src/documents/search/_fields.py",
-  "function": "PUBLIC_FIELDS",
-  "failing_input": "searching ORD-2003: without multitoken=AND the split parts are OR-ed, so any document containing \"ord\" matches",
-  "scope": "library"
- },
  "pytest-15566": {
   "file": "src/_pytest/config/__init__.py",
-  "function": "_getini_value",
+  "function": "_getini_ini",
   "failing_input": "a string ini option given a non-string value: one shared warning instance is raised or recorded again and again",
   "scope": "cross-file"
- },
- "scrapy-7663": {
-  "file": "scrapy/utils/datatypes.py",
-  "function": "__setitem__",
-  "failing_input": "LocalCache(limit=0): items are kept although the limit is zero",
-  "scope": "local"
  },
  "scrapy-8296": {
   "file": "scrapy/core/downloader/__init__.py",
   "function": "_wait_for_download",
-  "failing_input": "asyncio reactor, fast stop with a download in flight: CancelledError is not an Exception, the queue Deferred never fires and shutdown hangs",
+  "failing_input": "asyncio reactor, the download raises asyncio.CancelledError (a cancelled coroutine download handler): it is not an Exception, so the queue Deferred never fires",
   "scope": "library"
  },
  "tox-4164": {

@@ -5,6 +5,10 @@
 ## [Unreleased]
 ### Added
 - C# analyzer (`csharp`, #134): calls traced by Roslyn from source only (no restore, build or MSBuild), entry points (ASP.NET controllers and minimal API, Unity messages), and two rules on by default: a framework disposable that is never disposed, and `async void` that async code moves past or a web request runs. `blocking-wait` and `sql-from-string` exist but are off (too few or wrong findings on real code); enable them with the analyzer option `rules`. Needs a .NET SDK 8 or later, installed only on request with `python -m procodewave.engines.dotnet_sdk`.
+
+### Changed
+- Version rules follow an imported name to the repository file that creates it (engine, client, Pydantic model), and know Flask-SQLAlchemy `db.engine` (#140).
+
 ### Fixed
 - C and C++ call graph: a call no longer links to whichever same-named body came first. Platform builds are `one_of`; unqualified calls inside a namespace, `.c` bodies hidden by a header declaration and virtual overrides are no longer lost (#135).
 - Java, Kotlin, JavaScript and C/C++ tracing skipped `test` and `tests` folders (Java `src/test/java` included); they are traced now (#135).
