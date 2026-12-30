@@ -5,10 +5,10 @@
 ## [Unreleased]
 ### Added
 - `copilot-cli` LLM engine (#128): AI review with GitHub Copilot, in GitHub Actions with the workflow's own token (`llm-engine: copilot-cli`, `copilot-requests: write`). Off by default. No tools for the model; fork pull requests are skipped, organization repositories too unless `copilot-organization-billing: 'true'`; a spent allowance leaves the rules result with a note.
+- C/C++ analyzer (`c-cpp`, #135): `cppcheck` results for leaks, double free, use after free, out-of-bounds and format argument count, and two rules across functions and files (use after another function freed it, returned allocation never freed) that are off unless `cross_file` is set: they have no hit on a public project yet. Ignored failure returns and unbounded copies across functions are not checked.
 
 ### Fixed
 - An analyzer that prints JSON lines no longer loses a record whose text holds U+2028 or U+2029.
-
 
 ## [1.9.0] - 2026-12-30
 Calls are now traced across files for C#, JavaScript/TypeScript and (engine only) C/C++. C# and JavaScript/TypeScript have their first rules; C/C++ has none yet, so a review of C/C++ code reports nothing new.
