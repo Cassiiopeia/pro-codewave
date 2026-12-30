@@ -9,8 +9,8 @@ SKIP_JOERN=0
 SKIP_VENV=0
 JDK_URL=""
 OFFLINE=0
-DEFAULT_JOERN_URL="https://github.com/joernio/joern/releases/latest/download/joern-cli.zip"
-JOERN_URL="$DEFAULT_JOERN_URL"
+# Empty: the pinned release for this OS and CPU (procodewave/joern_install.py)
+JOERN_URL=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -81,7 +81,7 @@ detect_jdk_url() {
 }
 
 # 내부망(--offline): 미러 주소를 직접 준 경우에만 JDK/Joern 다운로드
-if [ "$OFFLINE" -eq 1 ] && { [ -z "$JDK_URL" ] || [ "$JOERN_URL" = "$DEFAULT_JOERN_URL" ]; }; then
+if [ "$OFFLINE" -eq 1 ] && { [ -z "$JDK_URL" ] || [ -z "$JOERN_URL" ]; }; then
     echo "[*] Offline: skipping JDK/Joern download (pass --jdk-url and --joern-url to use a mirror)"
     SKIP_JOERN=1
 fi
@@ -102,12 +102,8 @@ if [ "$SKIP_JOERN" -eq 0 ]; then
             fi
         done
     fi
-    if [ ! -f "$HOME_DIR/tools/joern-cli/joern" ]; then
-        echo "[*] Downloading Joern CLI..."
-        download_tool "$JOERN_URL" "$HOME_DIR/tools/joern-cli.zip"
-        unzip -oq "$HOME_DIR/tools/joern-cli.zip" -d "$HOME_DIR/tools"
-        rm -f "$HOME_DIR/tools/joern-cli.zip"
-    fi
+    INSTALL_PY="${VENV_PY:-$(command -v python3 || command -v python)}"
+    PYTHONPATH="$SCRIPT_DIR" "$INSTALL_PY" -m procodewave.joern_install --dest "$HOME_DIR/tools" --url "$JOERN_URL"
 fi
 
 if [ "$INSTALL_HOOKS" -eq 1 ]; then

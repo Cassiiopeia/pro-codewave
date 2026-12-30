@@ -218,7 +218,7 @@ jobs:
 | `label` | 생성 Issue 라벨 |
 | `base` / `head` | 비교 범위 (미지정 시 이벤트에서 추론) |
 | `fail-on` | 이 심각도 이상이면 job 실패 |
-| `install-joern` | 콜그래프 정확도 향상, 느림 |
+| `install-joern` | 콜그래프 정확도 향상, 느림. Joern(약 1.8GB)을 받아 캐시 |
 
 전체 입력은 [action.yml](action.yml). Joern 이 없으면 `git grep` 폴백으로 동작합니다. LLM 리뷰는 secret 을 `llm-api-key` 로 전달하세요.
 
@@ -239,7 +239,7 @@ python -m unittest discover -s tests
 ```
 
 <!-- version-section -->
-## 최신 버전 : v1.6.1 (2026-12-30)
+## 최신 버전 : v1.6.2 (2026-12-30)
 
 [버전 기록](CHANGELOG.md)
 
