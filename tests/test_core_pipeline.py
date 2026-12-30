@@ -2,6 +2,8 @@ import subprocess
 import tempfile
 import unittest
 
+from procodewave.analyzers.c_cpp import ownership
+from procodewave.analyzers.c_cpp.source import Source as CSource
 from procodewave.analyzers.kotlin_android.mainthread import blocking_chains
 from procodewave.analyzers.kotlin_android.project import Project
 from procodewave.analyzers.kotlin_android.rules import run_rules
@@ -175,6 +177,33 @@ class CFamilyLinking(unittest.TestCase):
         staged = test_folders.staged_path("src/test/java/A.java")
         self.assertNotIn("test", staged.rpartition("/")[0])
         self.assertEqual("src/test/java/A.java", test_folders.original_paths(staged))
+
+
+class COwnershipRules(unittest.TestCase):
+    """A pointer freed by another function, read from source and a hand-made graph"""
+
+    def hits(self, caller_body):
+        text = ("void drop(int *p) {\n    free(p);\n}\n"
+                "void use(int *a, int stop) {\n" + caller_body + "}\n")
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "a.c").write_text(text)
+            functions = {"drop": Function("drop", "drop", "a.c", 1, 3),
+                         "use": Function("use", "use", "a.c", 4, text.count("\n"))}
+            line = next(n for n, t in enumerate(text.split("\n"), 1) if "drop(a)" in t)
+            graph = CallGraph("hand", "c", functions, [Call("use", "drop", "a.c", line)])
+            return ownership.use_after_free(ownership.Program(graph, CSource(Path(folder))))
+
+    def test_use_after_the_call_is_reported(self):
+        self.assertEqual(1, len(self.hits("    drop(a);\n    a[0] = 1;\n")))
+
+    def test_correct_code_is_silent(self):
+        for body in ("    drop(a);\n    a = 0;\n    a[0] = 1;\n",
+                     "    if (stop)\n        drop(a);\n    else\n        a[0] = 1;\n",
+                     "    if (stop) {\n        drop(a);\n        return;\n    }\n    a[0] = 1;\n",
+                     "    drop(a);\n    RESET(a);\n    a[0] = 1;\n",
+                     "    drop(a);\n    if (a != 0)\n        stop = 1;\n"):
+            with self.subTest(body=body):
+                self.assertEqual([], self.hits(body))
 
 
 if __name__ == "__main__":

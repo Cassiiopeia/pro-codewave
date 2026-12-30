@@ -64,7 +64,8 @@ npx github:Cassiiopeia/pro-codewave review --working
 | Java · Spring · MyBatis · JSP | SQL 주입, XSS, null 가드, 형제 파일 호출 비대칭, SQL ↔ DAO ↔ Controller ↔ 화면 추적 |
 | Python · JS/TS · Go · Rust | 비밀키 노출, 위험 API, TLS 검증 해제 + 설치된 린터 |
 | Kotlin (Android) | 외부 입력을 위험한 호출로 넘기는 exported 컴포넌트, 안전하지 않은 WebView 설정, 화면 누수, 메인 스레드의 `runBlocking`, 아무도 취소하지 않는 코루틴. `AndroidManifest.xml` 이 있어야 하며 누락률은 미측정 |
-| C/C++ · C# · Dart · PHP · Ruby · Swift · Shell · 그 외 | 비밀키 노출, 공통 위험 패턴 (전용 분석은 없음) |
+| C/C++ | 함수 안의 누수·이중 해제·해제 뒤 사용·범위 밖 접근·형식 인자 개수(`cppcheck` 필요), 다른 파일 함수가 해제한 포인터를 다시 씀·다른 함수가 준 메모리를 해제하지 않음(Joern 필요). 파일을 잇는 두 규칙은 공개 저장소에서 확인된 적중이 아직 없어 대부분 `low` |
+| C# · Dart · PHP · Ruby · Swift · Shell · 그 외 | 비밀키 노출, 공통 위험 패턴 (전용 분석은 없음) |
 
 여러 언어가 섞인 변경은 언어별 분석기를 모두 돌립니다. Java 웹 분석은 Java 파일, MyBatis/iBatis 매퍼 XML, 또는 `pom.xml`·Gradle 빌드 파일이 있는 저장소에서 선택됩니다.
 

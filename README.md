@@ -66,7 +66,8 @@ Set `NO_COLOR` to any value to turn colors off in the text view, for example `NO
 | Java · Spring · MyBatis · JSP | SQL injection, XSS, null guards, sibling call asymmetry, SQL ↔ DAO ↔ Controller ↔ screen tracing |
 | Python · JS/TS · Go · Rust | Secrets, risky APIs, TLS verification off, plus installed linters |
 | Kotlin (Android) | Exported components passing outside input to a dangerous call, unsafe WebView settings, leaked screens, `runBlocking` on the main thread, coroutines nothing cancels. Needs an `AndroidManifest.xml`; miss rate not measured |
-| C/C++ · C# · Dart · PHP · Ruby · Swift · Shell · others | Secrets and common risk patterns (no dedicated analysis) |
+| C/C++ | Leaks, double free, use after free, out-of-bounds access and format argument count inside one function (needs `cppcheck`); a pointer used after another file's function freed it, and memory from another function never freed (needs Joern). No true hit of the two cross-file rules on a public project yet, so most findings are `low` |
+| C# · Dart · PHP · Ruby · Swift · Shell · others | Secrets and common risk patterns (no dedicated analysis) |
 
 A change that mixes languages runs every matching analyzer. Java web analysis is picked for Java files, MyBatis/iBatis mapper XML, or repositories with `pom.xml` / a Gradle build file.
 

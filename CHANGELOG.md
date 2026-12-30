@@ -3,6 +3,9 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+### Added
+- C/C++ analyzer (`c-cpp`, #135): `cppcheck` results for leaks, double free, use after free, out-of-bounds and format argument count, and two rules across functions and files (use after another function freed it, returned allocation never freed). Ignored failure returns and unbounded copies across functions are not checked.
+
 ### Fixed
 - C and C++ call graph: a call no longer links to whichever same-named body came first. Platform builds are `one_of`; unqualified calls inside a namespace, `.c` bodies hidden by a header declaration and virtual overrides are no longer lost (#135).
 - Java, Kotlin, JavaScript and C/C++ tracing skipped `test` and `tests` folders (Java `src/test/java` included); they are traced now (#135).
