@@ -7,7 +7,7 @@ from pathlib import Path
 
 from procodewave.analyzers.versions import load_catalog
 from procodewave.core import pipeline
-from procodewave.engines import joern
+from procodewave.engines import installer, joern
 
 
 def _git(root, *a):
@@ -87,6 +87,13 @@ class CallGraphLinking(unittest.TestCase):
         self.assertEqual(['.main'], [e.function for e in graph.entry_points_reaching('Child.run')])
         self.assertEqual(['Base.run'], [f.id for f in graph.functions_at('a.py', [3])])
         self.assertEqual(graph, CallGraph.from_dict(graph.to_dict()))
+
+
+class EngineDownload(unittest.TestCase):
+    def test_archive_is_found_by_pattern_not_by_name(self):
+        names = ['joern-cli_4.9_darwin_aarch64.zip', 'joern-cli-windows-x86_64.zip', 'joern-cli-linux-x86_64.zip.sha512']
+        self.assertEqual(names[0], installer.pick_asset(names, ('joern', 'cli'), 'macos', 'arm64'))
+        self.assertIsNone(installer.pick_asset(names, ('joern', 'cli'), 'linux', 'x86_64'))
 
 
 class JoernExport(unittest.TestCase):

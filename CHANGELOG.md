@@ -4,9 +4,15 @@
 
 ## [Unreleased]
 ### Added
-- Version rules for Python (`version-rules`): a call is reported only when the version in use is known from the repository (lock file, pinned requirement, compose image), the change is stated on an official page, and the call matches. Elasticsearch 8 wildcard delete, pandas 2.0 `append`, Pydantic 2, SQLAlchemy 2.0, PyYAML 6, httpx 0.28 (#140).
+- Six version rules for Python (`version-rules`): Elasticsearch 8 wildcard delete, pandas 2.0 `append`, Pydantic 2 required `Optional`, SQLAlchemy 2.0 `engine.execute`, PyYAML 6 `yaml.load`, httpx 0.28 `app`/`proxies`. A call is reported only when the version in use is known from the repository, the change is stated on an official page and the call matches. Limit: an object is recognized only when the same file creates it, so one passed in or imported from another file is not reported (#140).
+
+## [1.7.0] - 2026-12-30
+### Fixed
+- The shared call graph trace never ran on Windows: `joern.bat` split the script parameters at `=` (#139).
+
 ### Changed
 - Call graph format 2: `one_of` between certain and uncertain, unit dependencies, C# line numbers counted from 1 (#130).
+- Joern is no longer tied to one version or file name: the installer reads the releases from GitHub, picks the archive for your OS and CPU by pattern, verifies the published checksums, and traces a small Java and Python sample. A release that fails steps back to earlier ones and then to the tested version. Only releases at least 3 days old are used, and a working install is kept (#139).
 
 ## [1.6.3] - 2026-12-30
 ### Security
