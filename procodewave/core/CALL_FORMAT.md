@@ -33,3 +33,8 @@ engine (Joern, Dart analysis server, ...) > functions, raw calls, class parents 
 
 Uncertain calls are never evidence for a finding and never part of a path to an entry point.
 When a part could not be traced, add a sentence to `not_checked`; do not fall back to text search silently.
+
+## Using the Joern engine
+`procodewave.engines.joern.build_call_graph(repo_root, language)` with `python`, `java`, `kotlin`, `c`, `javascript`, `csharp`.
+Set `PROCODEWAVE_JOERN_BIN` to use a Joern outside `~/.pro-codewave/tools`. Source files are copied (links skipped), never run.
+A failure returns an empty graph with `not_checked`.

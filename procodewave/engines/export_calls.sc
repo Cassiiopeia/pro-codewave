@@ -1,0 +1,53 @@
+// CPG > tab separated records keyed by FULL name (never the short name)
+//   F id name file line endLine owner      (definition)
+//   C caller name file line receiver ids   (call; receiver: "-" none, "" unknown type)
+//   P class parent                         (direct base class or interface)
+import io.shiftleft.codepropertygraph.generated.nodes.{Call, Method}
+
+@main def main(cpgFile: String, out: String): Unit = {
+  importCpg(cpgFile)
+
+  def clean(s: String): String = Option(s).getOrElse("").replaceAll("[\\t\\r\\n]+", " ")
+  // synthetic methods of the frontends (operators, meta class adapters) are not definitions
+  def isDefinition(m: Method): Boolean =
+    !m.isExternal && !m.name.startsWith("<operator") && m.name != "<body>" &&
+      !m.fullName.contains("<meta") && !m.fullName.contains("<fake")
+  def isClassName(name: String): Boolean = name.nonEmpty && !name.startsWith("<") && !name.contains("<module>:")
+  def ownerOf(m: Method): String =
+    m.typeDecl.filter(t => isClassName(t.name)).fullName.headOption.getOrElse("")
+  def shortName(m: Method): String =
+    if (m.name == "<init>") m.typeDecl.name.headOption.getOrElse(m.name) else m.name
+
+  // None: not a member call. "": member call on a receiver of unknown or built-in type
+  def receiverOf(c: Call): Option[String] = {
+    val isMember = c.name != "<init>" &&
+      java.util.regex.Pattern.compile("(\\.|->|::)\\s*" + java.util.regex.Pattern.quote(c.name) + "\\b").matcher(c.code).find()
+    if (!isMember) None
+    else {
+      val kind = c.argument.argumentIndex(0).l.headOption
+        .map(a => a.propertyOption[String]("TYPE_FULL_NAME").getOrElse("")).getOrElse("")
+      val isUnknown = kind.isEmpty || kind == "ANY" || kind.startsWith("<unknown") || kind.startsWith("__builtin") ||
+        kind.startsWith("__ecma") || kind.contains("<returnValue>") || kind.contains("<member>")
+      Some(if (isUnknown) "" else kind)
+    }
+  }
+
+  val writer = new java.io.PrintWriter(out, "UTF-8")
+  def record(fields: String*): Unit = writer.println(fields.map(clean).mkString("\t"))
+  try {
+    cpg.method.filter(isDefinition).foreach { m =>
+      val line = m.lineNumber.getOrElse(0)
+      record("F", m.fullName, shortName(m), m.filename, line.toString, m.lineNumberEnd.getOrElse(line).toString, ownerOf(m))
+    }
+    cpg.call.filterNot(_.name.startsWith("<operator")).foreach { c =>
+      val targets = c.callee(NoResolve).filter(isDefinition).fullName.l.distinct
+      if (targets.nonEmpty && isDefinition(c.method)) {
+        val receiver = receiverOf(c).getOrElse("-")
+        record((Seq("C", c.method.fullName, c.name, c.method.filename, c.lineNumber.getOrElse(0).toString, receiver) ++ targets): _*)
+      }
+    }
+    cpg.typeDecl.filterNot(_.isExternal).foreach { t =>
+      t.inheritsFromTypeFullName.foreach(parent => record("P", t.fullName, parent))
+    }
+  } finally writer.close()
+}

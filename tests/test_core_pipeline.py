@@ -6,6 +6,7 @@ from procodewave.core.callgraph import CallGraph, EntryPoint, Function, RawCall,
 from pathlib import Path
 
 from procodewave.core import pipeline
+from procodewave.engines import joern
 
 
 def _git(root, *a):
@@ -69,6 +70,25 @@ class CallGraphLinking(unittest.TestCase):
         self.assertEqual(['.main'], [e.function for e in graph.entry_points_reaching('Child.run')])
         self.assertEqual(['Base.run'], [f.id for f in graph.functions_at('a.py', [3])])
         self.assertEqual(graph, CallGraph.from_dict(graph.to_dict()))
+
+
+class JoernExport(unittest.TestCase):
+    def test_records_load_and_links_are_not_staged(self):
+        rows = [['F', 'a.run', 'run', 'a.py', '1', '3', ''], ['F', 'a.helper', 'helper', 'a.py', '5', '6', ''],
+                ['C', 'a.run', 'helper', 'a.py', '2', '-', 'a.helper'], ['C', 'a.run', 'helper', 'a.py', '3', '', 'a.helper']]
+        graph = joern.load_export('\n'.join('\t'.join(row) for row in rows), 'python')
+        self.assertEqual(['certain', 'uncertain'], [c.certainty for c in graph.calls])
+
+        with tempfile.TemporaryDirectory() as folder:
+            outside, repo, stage = Path(folder) / 'outside.py', Path(folder) / 'repo', Path(folder) / 'stage'
+            repo.mkdir()
+            outside.write_text('secret = 1\n', encoding='utf-8')
+            (repo / 'a.py').write_text('x = 1\n', encoding='utf-8')
+            try:
+                (repo / 'link.py').symlink_to(outside)
+            except OSError:
+                self.skipTest('symbolic links are not available')
+            self.assertEqual(1, joern._stage(repo, stage, ('.py',)))
 
 
 if __name__ == "__main__":
