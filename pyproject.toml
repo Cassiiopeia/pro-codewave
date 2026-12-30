@@ -34,7 +34,7 @@ include = ["procodewave*"]
 "procodewave.analyzers" = ["generic_rules.json"]
 "procodewave.analyzers.versions" = ["catalog.json"]
 "procodewave.core" = ["languages.json"]
-"procodewave.engines" = ["export_calls.sc"]
+"procodewave.engines" = ["export_calls.sc", "tsc_calls.js"]
 
 # Joern export script ships outside the package tree; installed under share/.
 [tool.setuptools.data-files]
