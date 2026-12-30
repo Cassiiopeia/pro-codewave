@@ -26,6 +26,7 @@ class Mirror:
     missing_packages: List[str] = field(default_factory=list)
     has_flutter_sdk: bool = False
     needs_flutter: bool = False
+    required_dart: str = ''  # highest lower bound of `environment: sdk:` in the repository
     fetched_packages: int = 0
     # unit (repository relative package folder, '.' for the root) > (package name, declared dependencies)
     repository_packages: Dict[str, tuple] = field(default_factory=dict)
@@ -82,6 +83,10 @@ def declared_dependencies(pubspec_text: str) -> Set[str]:
     return found
 
 
+def version_key(version: str) -> List[int]:
+    return [int(part) for part in re.findall(r'\d+', version)[:2]]
+
+
 def _own_packages(repo: Path, mirror: Mirror) -> Dict[str, Dict[str, str]]:
     packages = {}
     for pubspec in sorted(_walk(repo, lambda n: n == 'pubspec.yaml'), key=lambda p: len(p.parts)):
@@ -89,6 +94,7 @@ def _own_packages(repo: Path, mirror: Mirror) -> Dict[str, Dict[str, str]]:
         name = re.search(r'^name:\s*([A-Za-z0-9_]+)', text, re.M)
         if re.search(r'^\s+flutter:\s*\n\s+sdk:\s*flutter', text, re.M):
             mirror.needs_flutter = True
+        mirror.required_dart = max(mirror.required_dart, _language_of(text), key=version_key)
         if name:
             folder = pubspec.parent.relative_to(repo).as_posix()
             mirror.repository_packages[folder] = (name[1], declared_dependencies(text))

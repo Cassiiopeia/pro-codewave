@@ -5,6 +5,7 @@ import queue
 import subprocess
 import threading
 import time
+from contextlib import contextmanager
 from typing import Any, Dict, Optional
 
 # the server is idle when no analysis started again for this long
@@ -66,6 +67,18 @@ class DartServer:
             if kind in ('begin', 'end'):
                 self._running_analyses += 1 if kind == 'begin' else -1
                 self._last_analysis_change = time.monotonic()
+
+    @contextmanager
+    def opened(self, file: pathlib.Path):
+        """An open file stays resolved: without this every question about it resolves the file again"""
+        uri = file.as_uri()
+        text = file.read_text(encoding='utf-8', errors='replace')
+        self._send({'method': 'textDocument/didOpen',
+                    'params': {'textDocument': {'uri': uri, 'languageId': 'dart', 'version': 1, 'text': text}}})
+        try:
+            yield
+        finally:
+            self._send({'method': 'textDocument/didClose', 'params': {'textDocument': {'uri': uri}}})
 
     def request(self, method: str, params: Dict[str, Any]) -> Any:
         """None when the server answers with an error for this one request"""

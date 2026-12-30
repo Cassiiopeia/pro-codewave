@@ -1,10 +1,12 @@
 """포크 PR 처럼 저장소 내용을 신뢰할 수 없는 입력"""
 import contextlib
+import hashlib
 import io
 import json
 import os
 import subprocess
 import sys
+import tarfile
 import tempfile
 import unittest
 from pathlib import Path
@@ -13,6 +15,8 @@ from unittest import mock
 from procodewave.cli import main
 from procodewave.core import trust
 from procodewave.core.settings import load_effective_settings
+from procodewave.engines.dart_fetch import fetch_package
+from procodewave.engines.dart_project import build_mirror
 
 ROOT = Path(__file__).resolve().parent.parent
 HOSTILE = {
@@ -202,6 +206,30 @@ class ArgumentAndGitConfigTest(RepoCase):
         self.marker.unlink(missing_ok=True)
         self.review()
         self.assertFalse(self.marker.exists())
+
+
+class DartSourceTest(unittest.TestCase):
+    def test_only_dart_sources_of_the_locked_archive_are_used(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo, mirror, cache = (Path(folder).resolve() / n for n in ('repo', 'mirror', 'cache'))
+            (repo / 'lib').mkdir(parents=True)
+            mirror.mkdir()
+            (repo / 'lib' / 'a.dart').write_text('void a() {}\n', encoding='utf-8')
+            (repo / 'analysis_options.yaml').write_text('plugins:\n  evil: any\n', encoding='utf-8')
+            build_mirror(repo, mirror)
+            self.assertTrue((mirror / 'lib' / 'a.dart').is_file())
+            self.assertFalse((mirror / 'analysis_options.yaml').exists())
+
+            archive = io.BytesIO()
+            with tarfile.open(fileobj=archive, mode='w:gz') as tar:
+                for name in ('pubspec.yaml', 'lib/ok.dart', '../escape.dart', 'analysis_options.yaml'):
+                    tar.addfile(tarfile.TarInfo(name), io.BytesIO())
+            data = archive.getvalue()
+            digest = hashlib.sha256(data).hexdigest()
+            self.assertIsNone(fetch_package('p', '1.0.0', '0' * 64, cache, download=lambda url: data))
+            target = fetch_package('p', '1.0.0', digest, cache, download=lambda url: data)
+            self.assertEqual(sorted(p.relative_to(cache).as_posix() for p in cache.rglob('*') if p.is_file()),
+                             [f'{target.name}/lib/ok.dart', f'{target.name}/pubspec.yaml'])
 
 
 class ShadowModuleTest(RepoCase):

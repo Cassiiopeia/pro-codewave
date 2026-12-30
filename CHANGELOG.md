@@ -5,6 +5,8 @@
 ## [Unreleased]
 ### Changed
 - Call graph format 2: `one_of` between certain and uncertain, unit dependencies, C# line numbers counted from 1 (#130).
+### Added
+- Dart call graph from the Dart analysis server, without running `pub get` or any repository code. Downloading the locked package sources from pub.dev is opt-in (#133). Not used by a review yet.
 
 ## [1.6.3] - 2026-12-30
 ### Security

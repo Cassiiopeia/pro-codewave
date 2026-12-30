@@ -1,5 +1,6 @@
 """Dart / Flutter > common call graph, from the call hierarchy of the Dart analysis server.
 What it does not report is asked one by one and stays uncertain when unresolved. The repository is only read."""
+import os
 import re
 import shutil
 import subprocess
@@ -12,11 +13,15 @@ from urllib.parse import unquote, urlparse
 from procodewave.core.callgraph import CallGraph, Function, RawCall, link_calls
 from procodewave.core.trust import is_from_repository
 from procodewave.engines.dart_lsp import DartServer, DartServerError
-from procodewave.engines.dart_project import Mirror, build_mirror, flutter_root, unit_dependencies, unit_of
+from procodewave.engines.dart_project import (Mirror, build_mirror, flutter_root, unit_dependencies, unit_of,
+                                             version_key)
 from procodewave.engines.dart_source import call_sites, is_code, is_on_this, is_super_call, mask
 from procodewave.repository import get_procodewave_home
 
 GENERATED_FILE = re.compile(r'\.(g|freezed|gr|mocks|config|pb|pbenum|pbjson)\.dart$')
+# generators that keep a plain name (gen-l10n, slang, bridges) say so at the top of the file
+_GENERATED_HEADER = re.compile(r'generated (file|code)|do not (edit|modify)|ignore_for_file:\s*type=lint', re.I)
+_HEADER_LINES = 12
 _TEST_DIRS = frozenset(('test', 'integration_test', 'test_driver'))
 
 # LSP SymbolKind
@@ -46,8 +51,9 @@ def _is_source(file: str) -> bool:
 def find_dart(repo: Path) -> Optional[str]:
     """Never an executable that lives inside the repository being reviewed"""
     root = flutter_root()
-    bundled = str(root / 'bin' / 'dart') if root else None
-    found = shutil.which('dart') or (shutil.which(bundled) if bundled else None)
+    bundled = shutil.which(str(root / 'bin' / 'dart')) if root else None
+    # FLUTTER_ROOT is an explicit choice: its Dart wins over the one on PATH
+    found = bundled if bundled and os.environ.get('FLUTTER_ROOT') else shutil.which('dart') or bundled
     return found if found and not is_from_repository(found, repo) else None
 
 
@@ -57,8 +63,11 @@ class _DartGraph:
         self.mirror = mirror
         self.symbols = _Symbols()
         # comments and strings blanked, see dart_source.mask
-        self.lines = {f: mask((mirror.root / f).read_text(encoding='utf-8', errors='replace')).split('\n')
-                      for f in mirror.files if _is_source(f)}
+        self.lines = {}
+        for file in filter(_is_source, mirror.files):
+            text = (mirror.root / file).read_text(encoding='utf-8', errors='replace')
+            if not _GENERATED_HEADER.search('\n'.join(text.split('\n')[:_HEADER_LINES])):
+                self.lines[file] = mask(text).split('\n')
         self.sites = {f: list(call_sites(lines)) for f, lines in self.lines.items()}
         self._overrides: Dict[str, List[str]] = {}
         self._by_name: Dict[str, List[str]] = {}
@@ -161,11 +170,15 @@ class _DartGraph:
     def raw_calls(self) -> List[RawCall]:
         calls: List[RawCall] = []
         covered: Dict[str, Dict[int, List[Tuple[int, int]]]] = {}
-        for caller, function in self.symbols.functions.items():
-            if caller not in self.symbols.variables:
-                self._from_hierarchy(caller, function, calls, covered)
+        by_file: Dict[str, List[Function]] = {}
+        for function in self.symbols.functions.values():
+            by_file.setdefault(function.file, []).append(function)
         for file, sites in self.sites.items():
-            self._from_sites(file, sites, covered.get(file, {}), calls)
+            with self.server.opened(self.mirror.root / file):
+                for function in by_file.get(file, []):
+                    if function.id not in self.symbols.variables:
+                        self._from_hierarchy(function.id, function, calls, covered)
+                self._from_sites(file, sites, covered.get(file, {}), calls)
         return calls
 
     def _from_hierarchy(self, caller: str, function: Function, calls: List[RawCall], covered: Dict) -> None:
@@ -228,8 +241,11 @@ class _DartGraph:
         self.parents = found
 
 
-def _coverage_notes(mirror: Mirror) -> List[str]:
+def _coverage_notes(mirror: Mirror, engine: str) -> List[str]:
     notes = []
+    if version_key(mirror.required_dart) > version_key(engine):
+        notes.append(f'This repository needs Dart {mirror.required_dart} but {engine} was used: files with newer '
+                     'syntax are only partly traced. Point FLUTTER_ROOT at a newer SDK.')
     if mirror.needs_flutter and not mirror.has_flutter_sdk:
         notes.append('No Flutter SDK on this computer: calls through Flutter types were not resolved.')
     if mirror.missing_packages:
@@ -260,7 +276,7 @@ def build_call_graph(repo_dir: Path, fetch_packages: bool = False) -> CallGraph:
             (work / 'source').mkdir()
             cache = get_procodewave_home() / 'pub' if fetch_packages else None
             mirror = build_mirror(repo, work / 'source', cache)
-            graph.not_checked.extend(_coverage_notes(mirror))
+            graph.not_checked.extend(_coverage_notes(mirror, graph.engine))
             # the cache goes away with the folder instead of growing the user's ~/.dartServer
             server = DartServer(dart, mirror.root, work / 'cache')
             server.wait_until_analyzed()
