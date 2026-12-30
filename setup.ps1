@@ -93,6 +93,7 @@ if (-not $SkipJoern) {
         $installPy = Join-Path $resolvedHome "venv\Scripts\python.exe"
         if (-not (Test-Path $installPy)) { $installPy = "python" }
         $env:PYTHONPATH = $pkgRoot
+        $env:PROCODEWAVE_HOME = $resolvedHome
         $installArgs = @("-m", "procodewave.joern_install", "--dest", $toolsDir)
         if ($JoernUrl) { $installArgs += @("--url", $JoernUrl) }
         & $installPy @installArgs
