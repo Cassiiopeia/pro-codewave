@@ -3,6 +3,8 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+### Changed
+- Call graph format 2: `one_of` between certain and uncertain, unit dependencies, C# line numbers counted from 1 (#130).
 
 ## [1.6.3] - 2026-12-30
 ### Security

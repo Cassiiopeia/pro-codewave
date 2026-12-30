@@ -16,6 +16,7 @@ _SCRIPT = Path(__file__).with_name('export_calls.sc')
 _DEFAULT_TIMEOUT_SECONDS = 1800
 _MAXIMUM_FILE_BYTES = 1_000_000
 _DEFAULT_JAVA_OPTIONS = '-Xmx4g'
+_LINE_OFFSETS = {'csharp': 1}  # the C# frontend counts lines from 0
 
 # language > (joern-parse frontend, source suffixes)
 LANGUAGES = {
@@ -49,14 +50,15 @@ def load_export(text: str, language: str) -> CallGraph:
     functions: Dict[str, Function] = {}
     raw_calls: List[RawCall] = []
     parents: Dict[str, List[str]] = {}
+    offset = _LINE_OFFSETS.get(language, 0)
     for record in text.splitlines():
         kind, *fields = record.split('\t')
         if kind == 'F':
             identifier, name, file, line, end_line, owner = fields
-            functions[identifier] = Function(identifier, name, file.replace('\\', '/'), int(line), int(end_line), owner)
+            functions[identifier] = Function(identifier, name, file.replace('\\', '/'), int(line) + offset, int(end_line) + offset, owner)
         elif kind == 'C':
             caller, name, file, line, receiver, *candidates = fields
-            raw_calls.append(RawCall(caller, name, file.replace('\\', '/'), int(line), candidates,
+            raw_calls.append(RawCall(caller, name, file.replace('\\', '/'), int(line) + offset, candidates,
                                      None if receiver == '-' else receiver))
         elif kind == 'P':
             parents.setdefault(fields[0], []).append(fields[1])
