@@ -108,3 +108,17 @@ def safe_which(name: str, repo_root: Optional[Path], path: Optional[str] = None)
 def harden_process_environment() -> None:
     """Stop Windows from running git.exe and the like from the current directory (the scanned repository) first."""
     os.environ.setdefault('NoDefaultCurrentDirectoryInExePath', '1')
+
+
+def environment_for_tools(repo_root: Path, extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+    """Environment of a tool started inside the reviewed repository.
+
+    PYTHONPATH entries that are empty, relative or inside the repository are dropped, so a
+    Python based tool never imports modules from the code under review.
+    """
+    environment = {**os.environ, **(extra or {})}
+    kept = [entry for entry in environment.pop('PYTHONPATH', '').split(os.pathsep)
+            if os.path.isabs(entry) and is_outside_repository(Path(entry), repo_root)]
+    if kept:
+        environment['PYTHONPATH'] = os.pathsep.join(kept)
+    return environment
