@@ -297,5 +297,7 @@
   "Calls across JavaScript files were not traced: the reviewed commit is not checked out": "JavaScript 파일 사이의 호출을 추적하지 않았습니다: 검토하는 커밋이 체크아웃되어 있지 않습니다",
   "`{name}` is async ({target}), so this condition tests a Promise and is always true. Add `await`": "async 함수 `{name}`({target})의 결과를 `await` 없이 조건으로 검사합니다. Promise 라서 항상 참입니다. `await` 를 붙이세요",
   "`{name}` is async ({target}) and is not awaited, so the `catch` around it never sees its error. Add `await`": "async 함수 `{name}`({target}) 호출에 `await` 가 없어, 감싼 `catch` 가 그 오류를 받지 못합니다. `await` 를 붙이세요",
-  "A value from the request or URL is written as HTML by `{name}` ({target}, parameter `{parameter}`). Escape or sanitize it": "요청이나 URL 에서 온 값이 `{name}`({target}, 매개변수 `{parameter}`)에서 HTML 로 써집니다. 이스케이프하거나 정화하세요"
+  "A value from the request or URL is written as HTML by `{name}` ({target}, parameter `{parameter}`). Escape or sanitize it": "요청이나 URL 에서 온 값이 `{name}`({target}, 매개변수 `{parameter}`)에서 HTML 로 써집니다. 이스케이프하거나 정화하세요",
+  "_Reviewed with {engine}, model: {model}, effort: {effort}_": "_리뷰 엔진: {engine}, 모델: {model}, effort: {effort}_",
+  "engine default": "엔진 기본값"
 }

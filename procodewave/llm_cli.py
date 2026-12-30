@@ -16,6 +16,9 @@ CLI_TIMEOUT_SECONDS = 900
 CLI_REASONING_EFFORT = 'high'
 CLAUDE_DEFAULT_MODEL = 'claude-sonnet-5-6'  # used when no model is configured
 _CLAUDE_LANGUAGES = {'en': 'english', 'ko': 'korean'}
+# a model name of ours means nothing to these, so their own default stays
+_CLAUDE_OTHER_PROVIDERS = ('CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY',
+                           'ANTHROPIC_BASE_URL')
 # codex: every feature that reads files, runs commands or reaches outside. An unknown flag stops codex (no review),
 # so a version that does not know one of these never runs unrestricted
 _CODEX_DISABLED_FEATURES = ('shell_tool', 'unified_exec', 'shell_snapshot', 'view_image', 'apps', 'plugins',
@@ -30,6 +33,40 @@ class CliFailure(RuntimeError):
         self.error_output = error_output
 
 
+def _claude_user_environment() -> dict:
+    folder = os.environ.get('CLAUDE_CONFIG_DIR') or str(Path.home() / '.claude')
+    try:
+        env = json.loads((Path(folder) / 'settings.json').read_text(encoding='utf-8')).get('env')
+    except (OSError, ValueError, AttributeError):
+        return {}
+    return env if isinstance(env, dict) else {}
+
+
+def used_model(engine: str, model: str) -> str:
+    """The model the engine is asked for; empty when the engine picks it"""
+    if engine == llm_copilot.COPILOT_ENGINE:
+        return ''
+    if model or engine != 'claude-cli':
+        return model
+    env = {**_claude_user_environment(), **os.environ}
+    is_other = any(str(env.get(name) or '').lower() not in ('', '0', 'false') for name in _CLAUDE_OTHER_PROVIDERS)
+    return '' if is_other else CLAUDE_DEFAULT_MODEL
+
+
+def used_effort(engine: str) -> str:
+    """Empty when the engine offers no such setting"""
+    return CLI_REASONING_EFFORT if engine in ('claude-cli', 'codex-cli') else ''
+
+
+def _claude_settings_file(folder: str) -> str:
+    # a file, not an argument: claude.cmd passes arguments through cmd.exe, which breaks the quotes of JSON
+    language = get_language()
+    path = Path(folder) / 'settings.json'
+    path.write_text(json.dumps({'language': _CLAUDE_LANGUAGES.get(language, language), 'outputStyle': 'default',
+                                'env': _claude_environment()}), encoding='utf-8')
+    return str(path)
+
+
 def build_command(engine: str, executable: str, model: str) -> List[str]:
     if engine == llm_copilot.COPILOT_ENGINE:
         # the model setting is ignored: automatic selection only
@@ -40,11 +77,8 @@ def build_command(engine: str, executable: str, model: str) -> List[str]:
         args = [executable, '-p', '--safe-mode', '--strict-mcp-config', '--no-session-persistence',
                 '--tools=', '--setting-sources', 'user', '--output-format', 'text']
         # user settings are still read for the login, so what would change the answer is overridden
-        language = get_language()
-        args += ['--effort', CLI_REASONING_EFFORT, '--settings', json.dumps({
-            'language': _CLAUDE_LANGUAGES.get(language, language), 'outputStyle': 'default',
-            'env': _claude_environment()})]
-        model = model or CLAUDE_DEFAULT_MODEL
+        args += ['--effort', CLI_REASONING_EFFORT]
+        model = used_model(engine, model)
     elif engine == 'codex-cli':
         # same for codex: tools off, on top of the read-only sandbox
         args = [executable, 'exec', '--sandbox', 'read-only', '--skip-git-repo-check', '--color', 'never',
@@ -97,4 +131,7 @@ def call_cli(engine: str, model: str, system: str, user: str, cwd: Optional[str]
     # long prompts go to stdin, not argv (Windows command line limit)
     # empty folder, not the repository: no project settings or instruction files are picked up
     with tempfile.TemporaryDirectory(prefix='procodewave-llm-') as empty_dir:
-        return (runner or _run)(build_command(engine, executable, model), system + '\n\n' + user, empty_dir)
+        args = build_command(engine, executable, model)
+        if engine == 'claude-cli':
+            args += ['--settings', _claude_settings_file(empty_dir)]
+        return (runner or _run)(args, system + '\n\n' + user, empty_dir)

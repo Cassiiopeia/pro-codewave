@@ -11,7 +11,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 from procodewave.core.lines import split_lines
 from procodewave.i18n import N_, t
 from procodewave.core.redact import Redactor
-from procodewave.llm_cli import call_cli
+from procodewave.llm_cli import call_cli, used_effort, used_model
 from procodewave.secret_files import withhold_secret_files
 
 ANTHROPIC_DEFAULT_URL = "https://api.anthropic.com"
@@ -246,6 +246,18 @@ def _fallback_markdown(static_report_md: str, meta: dict, reason: str) -> str:
     ])
 
 
+def _reviewed_with(engine: str, provider: str, model: str) -> str:
+    """Which engine, model and effort answered"""
+    if engine == "api":
+        provider = (provider or "anthropic").lower()
+        name = model or (OPENAI_DEFAULT_MODEL if provider == "openai" else ANTHROPIC_DEFAULT_MODEL)
+        effort = ""
+    else:
+        name, effort = used_model(engine, model), used_effort(engine)
+    return t("_Reviewed with {engine}, model: {model}, effort: {effort}_", engine=engine,
+             model=name or t("engine default"), effort=effort or t("engine default"))
+
+
 def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
                   provider: str = "anthropic", model: str = "", api_key: str = "",
                   base_url: str = "", max_diff_chars: int = 120000,
@@ -275,6 +287,7 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
         else:
             text = call_cli(engine, model, system_prompt(), user, repo_root, cli_runner)
         md = redactor.clean(_normalize_markdown(text))
+        md += "\n" + _reviewed_with(engine, provider, model) + "\n"
     except Exception as e:  # noqa: BLE001 - contract: never raise
         reason = t("LLM call failed: {error}", error=type(e).__name__)
         return {

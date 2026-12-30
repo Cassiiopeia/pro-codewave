@@ -4,7 +4,7 @@
 
 ## [Unreleased]
 ### Fixed
-- CLI review engines no longer take the reviewer's own settings: `claude-cli` runs with a fixed effort (high), default model (claude-sonnet-5-6, when none is configured), report language and output style, with auto memory off; `codex-cli` runs with a fixed effort. `copilot-cli` still chooses the model itself and offers no effort setting here (#190).
+- CLI review engines no longer take the reviewer's own settings: `claude-cli` runs with a fixed effort (high), default model (claude-sonnet-5-6, when none is configured), report language and output style, with auto memory off; `codex-cli` runs with a fixed effort. `copilot-cli` still chooses the model itself and offers no effort setting here (#190). The report ends with the engine, model and effort used. If you relied on the default model of your own Claude settings (for example Opus), set it here: `pro-codewave config set llm.model <name>` or `--llm-model <name>`. With Bedrock, Vertex, Foundry or a custom base URL no model is forced.
 
 ## [1.10.0] - 2026-12-30
 ### Added
