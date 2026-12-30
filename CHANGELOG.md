@@ -4,10 +4,22 @@
 
 ## [Unreleased]
 ### Added
-- `copilot-cli` LLM engine (#128): AI review with GitHub Copilot, in GitHub Actions with the workflow's own token (`llm-engine: copilot-cli`, `copilot-requests: write`). Off by default. No tools for the model, fork pull requests skipped, and a spent allowance leaves the rules result with a note.
+- `copilot-cli` LLM engine (#128): AI review with GitHub Copilot, in GitHub Actions with the workflow's own token (`llm-engine: copilot-cli`, `copilot-requests: write`). Off by default. No tools for the model; fork pull requests are skipped, organization repositories too unless `copilot-organization-billing: 'true'`; a spent allowance leaves the rules result with a note.
+
+### Fixed
+- An analyzer that prints JSON lines no longer loses a record whose text holds U+2028 or U+2029.
+
+
+## [1.9.0] - 2026-12-30
+Calls are now traced across files for C#, JavaScript/TypeScript and (engine only) C/C++. C# and JavaScript/TypeScript have their first rules; C/C++ has none yet, so a review of C/C++ code reports nothing new.
+
+### Added
+- JavaScript and TypeScript: call graph on the TypeScript language service with Express, Next.js and React entry points (#136). Needs Node.js; without it only this check is skipped. TypeScript is downloaded once, on the first run.
+- JavaScript and TypeScript rules that need two files: an async function used as a condition, and a call whose error the surrounding `catch` cannot see. A third (request values written as HTML) is off by default (#136).
 - C# analyzer (`csharp`, #134): calls traced by Roslyn from source only (no restore, build or MSBuild), entry points (ASP.NET controllers and minimal API, Unity messages), and two rules on by default: a framework disposable that is never disposed, and `async void` that async code moves past or a web request runs. `blocking-wait` and `sql-from-string` exist but are off (too few or wrong findings on real code); enable them with the analyzer option `rules`. Needs a .NET SDK 8 or later, installed only on request with `python -m procodewave.engines.dotnet_sdk`.
 
 ### Changed
+- Call links across units (C#): a target is dropped only when no unit contains both the caller and the target, so an implementation wired by dependency injection is kept. Such calls through an interface are `one_of`, not `certain` (#130).
 - Version rules follow an imported name to the repository file that creates it (engine, client, Pydantic model), and know Flask-SQLAlchemy `db.engine` (#140).
 
 ### Fixed
@@ -36,10 +48,6 @@ Rules alone do not find logic bugs. On the holdout half of the Python test set (
 ### Known limits
 - Python 2 code is reported as a syntax error.
 - `bandit` 1.7.9 and 1.8.0 on Python 3.14 cannot scan files; the report says `could not scan`.
-
-### Added
-- JavaScript and TypeScript: call graph on the TypeScript language service with Express, Next.js and React entry points (#136). Needs Node.js; TypeScript is downloaded once.
-- Two rules that need two files: an async function used as a condition, and a call whose error the surrounding `catch` cannot see. A third (request values written as HTML) is off by default (#136).
 
 ## [1.7.0] - 2026-12-30
 ### Fixed
