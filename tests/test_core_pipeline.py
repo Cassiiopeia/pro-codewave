@@ -39,7 +39,7 @@ class Repo(unittest.TestCase):
     def commit_file(self, rel, text):
         p = self.root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(text)
+        p.write_text(text, encoding="utf-8")
         _git(self.root, "add", "."); _git(self.root, "commit", "-qm", "c " + rel)
 
 
@@ -70,6 +70,15 @@ class PipelineTests(Repo):
                     self.assertEqual(len(hits), expected)
                     if hits:
                         self.assertIn(rule["url"], hits[0].message)
+        rule = next(r for r in load_catalog() if r["id"] == "pyyaml.load-without-loader")
+        with self.subTest("form feed and line separator characters do not shift the line"):
+            samples = rule["samples"]["catches"]
+            for rel, text in samples.items():
+                self.commit_file(f"form-feed/{rel}", "\x0c\n# a\u2028b\n" + text if rel.endswith(".py") else text)
+            res = pipeline.run_review(self.root, "HEAD~" + str(len(samples)))
+            hit, = [f for f in res.findings if f.rule_id == "version." + rule["id"]]
+            written = (self.root / hit.file).read_bytes().decode("utf-8").split("\n")
+            self.assertIn("yaml.load", written[hit.line - 1])
 
 
 class CallGraphLinking(unittest.TestCase):

@@ -1,6 +1,7 @@
 """Impact path tracing: callers, endpoints, parent view guards"""
 import re
 from pathlib import Path
+from procodewave.core.lines import split_lines
 from procodewave.git_command import git_grep, run_git
 from procodewave.repository_files import find_webapp_dirs, read_repository_lines
 from typing import List, Optional, Set, Tuple
@@ -79,7 +80,7 @@ class _CallerSearch:
         call_re = re.compile(pattern)
         revision_prefix = f"{self._commit_hash}:" if self._commit_hash else ""
         callers: List[Tuple[str, str, str]] = []
-        for raw_line in res.stdout.splitlines():
+        for raw_line in split_lines(res.stdout):
             matched = _matched_call(raw_line, revision_prefix, call_re)
             if not matched:
                 continue

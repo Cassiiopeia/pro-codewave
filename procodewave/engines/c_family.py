@@ -10,6 +10,7 @@ import shutil
 from pathlib import Path
 from typing import Dict, List, Optional, Set, Tuple
 
+from procodewave.core.lines import split_lines
 from procodewave.core.callgraph import Function, RawCall
 from procodewave.engines.test_folders import staged_path
 
@@ -43,9 +44,8 @@ class _Source:
     def lines(self, file: str, first: int, last: int) -> str:
         if file not in self._files:
             path = self._root / staged_path(file)
-            # split at \n only, as the parser counts: splitlines() also breaks at form feeds and other separators
             text = path.read_bytes().decode('utf-8', errors='replace') if path.is_file() else ''
-            self._files[file] = text.replace('\r\n', '\n').split('\n')
+            self._files[file] = split_lines(text)
         return '\n'.join(self._files[file][max(first - 1, 0):last])
 
 
@@ -99,9 +99,9 @@ _RECOVERED = '<duplicate>9999'
 
 def merge_recovered_bodies(first: str, sources_only: str) -> str:
     """Export of the full parse + bodies (and their calls) that only the parse without headers has"""
-    records = [line.split('\t') for line in first.splitlines()]
+    records = [line.split('\t') for line in split_lines(first)]
     known = {(r[3], r[4]) for r in records if r[0] == 'F'}
-    second = [line.split('\t') for line in sources_only.splitlines()]
+    second = [line.split('\t') for line in split_lines(sources_only)]
     missing = {r[1] for r in second if r[0] == 'F' and (r[3], r[4]) not in known and not r[2].startswith('<')}
     added = [['F', r[1] + _RECOVERED, *r[2:]] for r in second if r[0] == 'F' and r[1] in missing]
     # targets are left open: the ids of this parse do not exist in the first one
