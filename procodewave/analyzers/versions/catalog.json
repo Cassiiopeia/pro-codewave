@@ -36,11 +36,11 @@
    "samples": {
     "catches": {
      "requirements.txt": "pandas==2.1.0\n",
-     "app.py": "import pandas as pd\n\ndf = pd.DataFrame({\"a\": [1]})\ndf = df.append({\"a\": 2}, ignore_index=True)\n"
+     "app.py": "import pandas as pd\n\ndf = pd.DataFrame({\"a\": [1]})\ndf = df.loc[df[\"a\"] > 0]\ndf = df.append({\"a\": 2}, ignore_index=True)\n"
     },
     "allows": {
      "requirements.txt": "pandas==2.1.0\n",
-     "app.py": "import pandas as pd\n\nrows = []\nrows.append({\"a\": 2})\ndf = pd.concat([pd.DataFrame(rows)])\n"
+     "app.py": "import pandas as pd\n\nrows = pd.Series([1])\nrows = rows.tolist()\nrows.append(2)\ndf = pd.concat([pd.DataFrame(rows)])\n"
     }
    }
   },

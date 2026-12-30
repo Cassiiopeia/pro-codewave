@@ -2,17 +2,23 @@
 from __future__ import annotations
 
 import ast
+import warnings
 from typing import Callable, Dict, Iterator, List, Optional, Set, Tuple
 
 Span = Tuple[int, int]  # first and last line that make the problem
 _SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Module)
+# methods and indexers after which a DataFrame or an Engine is still one
+_KEEPS_TYPE = {'append', 'assign', 'astype', 'copy', 'drop', 'drop_duplicates', 'dropna', 'execution_options',
+               'fillna', 'join', 'loc', 'iloc', 'merge', 'rename', 'reset_index', 'set_index', 'sort_index', 'sort_values'}
 
 
 class Module:
     """One parsed file: import aliases and what each local name was built from."""
 
     def __init__(self, source: str) -> None:
-        self.tree = ast.parse(source)
+        with warnings.catch_warnings():  # the reviewed code's own escape warnings are not ours to print
+            warnings.simplefilter('ignore')
+            self.tree = ast.parse(source)
         self.imports: Dict[str, str] = {}
         self.scope_of: Dict[ast.AST, ast.AST] = {}
         self.values: Dict[Tuple[ast.AST, str], List[Optional[ast.expr]]] = {}
@@ -47,12 +53,25 @@ class Module:
                 self._bind(scope, item, None)
             return
         name = self._key(target)
-        # `df = df.append(row)` does not tell what `df` was built from
-        is_update = (isinstance(value, ast.Call) and isinstance(value.func, ast.Attribute)
-                     and self._key(value.func.value) == name)
-        if name and not is_update:
+        if name and not self._is_update(name, value):
             # `self.x` is shared by the methods of the file
             self.values.setdefault((self.tree if '.' in name else scope, name), []).append(value)
+
+    def _is_update(self, name: str, value: Optional[ast.expr]) -> bool:
+        """`df = df.append(row)` or `df = df.loc[mask]`: the name keeps what it was built from."""
+        steps = 0
+        while isinstance(value, (ast.Call, ast.Attribute, ast.Subscript)):
+            if self._key(value) == name:
+                return steps > 0
+            if isinstance(value, ast.Call):
+                value = value.func
+                continue
+            if isinstance(value, ast.Attribute):
+                if value.attr not in _KEEPS_TYPE:
+                    return False
+            value = value.value
+            steps += 1
+        return steps > 0 and value is not None and self._key(value) == name
 
     @staticmethod
     def _key(node: ast.AST) -> str:

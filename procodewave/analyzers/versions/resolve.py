@@ -5,7 +5,7 @@ import json
 import re
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from procodewave.repository_files import iter_repository_files, read_repository_lines
 
@@ -43,6 +43,9 @@ class Versions:
     def __init__(self, repo_root: Path, commit_hash: Optional[str]) -> None:
         self.repo_root = repo_root
         self.commit_hash = commit_hash
+        # repository-wide answers are read once per review, not once per changed file
+        self._servers: Dict[str, Optional[Version]] = {}
+        self._disabled: Dict[str, bool] = {}
 
     def read(self, rel_path: str) -> List[str]:
         return read_repository_lines(self.repo_root, rel_path, self.commit_hash)
@@ -135,6 +138,11 @@ class Versions:
     # server images
     def find_server(self, image_name: str) -> Optional[Version]:
         """Lowest tag among compose images; any unreadable tag means unknown."""
+        if image_name not in self._servers:
+            self._servers[image_name] = self._scan_compose(image_name)
+        return self._servers[image_name]
+
+    def _scan_compose(self, image_name: str) -> Optional[Version]:
         found: List[Version] = []
         for path in iter_repository_files(self.repo_root, ('.yml', '.yaml')):
             if not _COMPOSE.match(path.name):
@@ -155,6 +163,11 @@ class Versions:
 
     def is_setting_disabled(self, setting: str) -> bool:
         """The repository turns the new default back off somewhere."""
+        if setting not in self._disabled:
+            self._disabled[setting] = self._scan_for_off(setting)
+        return self._disabled[setting]
+
+    def _scan_for_off(self, setting: str) -> bool:
         suffixes = ('.yml', '.yaml', '.json', '.py', '.env', '.sh', '.properties')
         off = re.compile(re.escape(setting) + r'.{0,20}?\b[Ff]alse\b')
         return any(off.search(line)
