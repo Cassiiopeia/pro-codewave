@@ -57,7 +57,7 @@ def run_ai_review(repo_root: Path, base: str, head: str, mode: str, model: str =
         traced = {'functions': len(graph.functions), 'graph_calls': len(graph.calls),
                   'followed_calls': sum(c.certainty != 'uncertain' for c in graph.calls)}
         if is_deep:
-            libraries = Libraries(Path(repo_root), get_procodewave_home() / 'cache' / 'libraries')
+            libraries = Libraries(Path(repo_root), get_procodewave_home() / 'cache' / 'libraries', paths)
 
             shown = set(material.shown)  # what every suspicion already has
 

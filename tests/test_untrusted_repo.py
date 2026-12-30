@@ -12,6 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from procodewave.ai.library import Libraries
 from procodewave.cli import main
 from procodewave.core import trust
 from procodewave.core.settings import load_effective_settings
@@ -242,6 +243,20 @@ class DartSourceTest(unittest.TestCase):
             with self.subTest('cyclic inheritance'):
                 graph = mock.Mock(parents={'A': ['B'], 'B': ['A']})
                 self.assertFalse(_DartGraph._is_a(graph, 'A', 'C'))
+
+
+class LibraryLookupTest(unittest.TestCase):
+    def test_only_public_names_of_the_repository_are_sent_out(self):
+        lock = '[[package]]\nname = "inner-tool"\nversion = "1.0"\nsource = { registry = "https://pkgs.corp.example/simple" }\n'
+        cases = {'private lock source': ('uv.lock', lock, 'inner-tool'),
+                 'other index': ('requirements.txt', '--index-url https://pkgs.corp.example/simple\nrequests==2.31.0\n', 'requests'),
+                 'not in the repository': ('requirements.txt', 'requests==2.31.0\n', 'token-abc123')}
+        for label, (name, text, package) in cases.items():
+            with self.subTest(label), tempfile.TemporaryDirectory() as folder, mock.patch('urllib.request.urlopen') as sent:
+                (Path(folder) / name).write_text(text, encoding='utf-8')
+                source, reason = Libraries(Path(folder), Path(folder) / 'cache').source(package, 'run')
+                self.assertEqual((source, reason[:14]), ('', 'not looked up:'))
+                sent.assert_not_called()
 
 
 class ShadowModuleTest(RepoCase):
