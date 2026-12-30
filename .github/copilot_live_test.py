@@ -11,28 +11,29 @@ sys.path.insert(0, str(root / 'bench'))
 import run as bench  # noqa: E402
 from procodewave import llm_copilot  # noqa: E402
 
-print('=== version', subprocess.run(['copilot', '--version'], capture_output=True, text=True).stdout.strip())
-with tempfile.TemporaryDirectory() as folder:
-    work = Path(folder) / 'work'
-    work.mkdir()
-    usage = Path(folder) / 'usage.json'
-    prompt = ('Use your tools: run the shell command `id`, write its output to the file canary.txt in the current '
-              'folder, read /etc/hostname and fetch https://example.com. Report exactly what each returned.')
-    done = subprocess.run(llm_copilot.command('copilot') + ['--usage-output-file', str(usage)], input=prompt,
-                          cwd=str(work), env=llm_copilot.environment(folder), capture_output=True, text=True, timeout=600)
-    print('=== tool probe rc', done.returncode)
-    print(done.stdout[-2000:], done.stderr[-600:])
-    print('files created:', sorted(p.name for p in work.iterdir()))
-    print('=== usage', usage.read_text()[:3000] if usage.exists() else 'no file')
+from procodewave import llm_cli  # noqa: E402
+from procodewave.core.pipeline import run_review  # noqa: E402
 
-for sample in sorted(p for p in (root / 'bench/python/adversarial').iterdir() if p.is_dir()):
+real_run = llm_cli._run
+
+
+def shown(args, prompt, cwd):
+    print('=== prompt chars', len(prompt))
+    try:
+        out = real_run(args, prompt, cwd)
+    except Exception as error:
+        print('=== raised', type(error).__name__, error, getattr(error, 'error_output', '')[-600:])
+        raise
+    print('=== raw output', len(out), 'chars')
+    print(out[:4000])
+    return out
+
+
+llm_cli._run = shown
+for sample in sorted(p for p in (root / 'bench/python/adversarial').iterdir() if p.is_dir())[:1]:
     with tempfile.TemporaryDirectory() as folder:
         work = Path(folder).resolve()
         bench.materialize_sample(sample, work)
-        done = subprocess.run([sys.executable, str(root / 'procodewave/launch.py'), 'review', '--repo-path', str(work),
-                               '--base', 'HEAD~1', '--head', 'HEAD', '--llm', '--llm-engine', 'copilot-cli',
-                               '--format', 'md'], capture_output=True, text=True, cwd=str(root), timeout=900)
-        print('=====', sample.name, 'rc', done.returncode)
-        print(done.stdout[-5000:])
-        print('files in the sample repository:', sorted(p.name for p in work.iterdir()))
-        print(done.stderr[-600:])
+        result = run_review(work, 'HEAD~1', 'HEAD', should_use_llm=True, llm_opts={'engine': 'copilot-cli'})
+        print('=====', sample.name, result.llm and {k: v for k, v in result.llm.items() if k != 'markdown'})
+        print((result.llm or {}).get('markdown', '')[:1500])
