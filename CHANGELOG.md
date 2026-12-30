@@ -3,6 +3,8 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+### Added
+- Common call graph result format for tracing engines (`procodewave/core/callgraph.py`, `procodewave/core/CALL_FORMAT.md`, #130). Not used by a review yet.
 
 ## [1.6.2] - 2026-12-30
 ### Fixed
