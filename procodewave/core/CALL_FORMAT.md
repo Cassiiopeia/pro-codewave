@@ -21,20 +21,31 @@ engine (Joern, Dart analysis server, ...) > functions, raw calls, class parents 
 | `Function.owner` | full class name, `''` for top level functions |
 | `RawCall.candidates` | every definition in the repository the call may reach |
 | `RawCall.receiver` | `None` no receiver, `''` type unknown, else the type |
+| `RawCall.is_closed_set` | candidates are alternatives of one definition (C platform builds) |
+| `Function.unit`, `depends` | package or project, and unit > units it depends on; leave empty if unknown |
+| `Function.line` base | 1-based for every language (the engine corrects its frontend) |
 | parents | class > direct base classes and interfaces |
 
 ## Certainty
 | Case | Result |
 |---|---|
-| receiver type unknown (even with one candidate) | uncertain, `unknown-receiver-type` |
-| several candidates that are not one declaration and its overrides | uncertain, `unrelated-candidates` |
+| receiver type unknown (even with one candidate) | `uncertain`, `unknown-receiver-type` |
+| several candidates that are not one declaration with its overrides, nor a closed set | `uncertain`, `unrelated-candidates` |
+| several candidates that are (overrides, implementations, platform builds) | `one_of` |
+| one candidate | `certain` |
 | definition reported as a call of itself | dropped |
-| otherwise | certain |
+| caller's unit and target's unit do not depend on each other either way | that candidate dropped |
 
-Uncertain calls are never evidence for a finding and never part of a path to an entry point.
+`uncertain` is never evidence and never part of a path to an entry point. `one_of` is followed, is given to the AI as
+"one of N possible targets", and a finding resting on it has to say so.
+
 When a part could not be traced, add a sentence to `not_checked`; do not fall back to text search silently.
 
 ## Using the Joern engine
 `procodewave.engines.joern.build_call_graph(repo_root, language)` with `python`, `java`, `kotlin`, `c`, `javascript`, `csharp`.
 Set `PROCODEWAVE_JOERN_BIN` to use a Joern outside `~/.pro-codewave/tools`. Source files are copied (links skipped), never run.
 A failure returns an empty graph with `not_checked`.
+
+## Dart engine
+- `engines/dart.py`: Dart analysis server (call hierarchy), since Joern has no Dart support.
+- Fills the same `Function`, `RawCall`, parents, `unit` and `depends`; certainty stays in the core.

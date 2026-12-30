@@ -4,7 +4,9 @@
 
 ## [Unreleased]
 ### Added
-- Version rules for Python (`version-rules`): a call is reported only when the version in use is known from the repository (lock file, pinned requirement, compose image), the change is stated on an official page, and the call matches. Elasticsearch 8 wildcard delete, pandas 2.0, Pydantic 2, SQLAlchemy 2.0, PyYAML 6, httpx 0.28 (#140).
+- Version rules for Python (`version-rules`): a call is reported only when the version in use is known from the repository (lock file, pinned requirement, compose image), the change is stated on an official page, and the call matches. Elasticsearch 8 wildcard delete, pandas 2.0 `append`, Pydantic 2, SQLAlchemy 2.0, PyYAML 6, httpx 0.28 (#140).
+### Changed
+- Call graph format 2: `one_of` between certain and uncertain, unit dependencies, C# line numbers counted from 1 (#130).
 
 ## [1.6.3] - 2026-12-30
 ### Security
