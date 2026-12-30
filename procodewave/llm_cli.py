@@ -11,7 +11,7 @@ from procodewave.core.trust import safe_which
 from procodewave.i18n import get_language
 
 CLI_ENGINES = ('claude-cli', 'codex-cli', llm_copilot.COPILOT_ENGINE)
-CLI_TIMEOUT_SECONDS = 900
+CLI_TIMEOUT_SECONDS = 1800  # xhigh took 5 minutes on a 120k character diff
 # fixed here so that the reviewer's own settings do not change what a review finds (#190)
 CLI_REASONING_EFFORT = 'xhigh'  # lowered with the `llm.effort` setting
 CLI_EFFORTS = ('low', 'medium', 'high', 'xhigh')
