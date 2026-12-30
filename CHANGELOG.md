@@ -3,6 +3,12 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+### Fixed
+- C and C++ call graph: a call no longer links to whichever same-named body came first. Platform builds are `one_of`; unqualified calls inside a namespace, `.c` bodies hidden by a header declaration and virtual overrides are no longer lost (#135).
+- Java, Kotlin, JavaScript and C/C++ tracing skipped `test` and `tests` folders (Java `src/test/java` included); they are traced now (#135).
+
+### Known limits
+- C/C++: template-heavy code is still weak and test cases written with gtest-style macros are not traced; both are reported as not checked.
 
 ## [1.7.0] - 2026-12-30
 ### Fixed
