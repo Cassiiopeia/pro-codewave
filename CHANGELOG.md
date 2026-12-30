@@ -3,6 +3,8 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+### Added
+- Dart call graph from the Dart analysis server, without running `pub get` or any repository code. Downloading the locked package sources from pub.dev is opt-in (#133). Not used by a review yet.
 
 ## [1.9.1] - 2026-12-30
 1.9.0 was tagged but never published (its release tests failed), so 1.9.1 is the first release with everything listed under 1.9.0.
@@ -58,6 +60,9 @@ Rules alone do not find logic bugs. On the holdout half of the Python test set (
 
 ### Changed
 - Call graph format 2: `one_of` between certain and uncertain, unit dependencies, C# line numbers counted from 1 (#130).
+### Added
+- Dart call graph from the Dart analysis server, without running `pub get` or any repository code. Downloading the locked package sources from pub.dev is opt-in (#133). Not used by a review yet.
+
 - Joern is no longer tied to one version or file name: the installer reads the releases from GitHub, picks the archive for your OS and CPU by pattern, verifies the published checksums, and traces a small Java and Python sample. A release that fails steps back to earlier ones and then to the tested version. Only releases at least 3 days old are used, and a working install is kept (#139).
 
 ## [1.6.3] - 2026-12-30
