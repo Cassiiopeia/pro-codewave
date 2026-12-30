@@ -164,25 +164,25 @@ class KotlinAndroidRules(unittest.TestCase):
     def rules(self, code):
         return [h.rule_id for h in run_rules(Project({'a.kt': code}, {}), ['a.kt'])]
 
-    def test_reports_only_what_is_sure(self):
-        for wrong, right in (
-                ('GlobalScope.launch { flow.collect { show(it) } }', 'jobs += GlobalScope.launch { flow.collect { show(it) } }'),
-                ('GlobalScope.launch { while (isActive) { poll() } }', 'GlobalScope.launch { while (true) { if (done()) break } }'),
-                ('val user = runBlocking { dao.user() }', 'handler.post { runBlocking { dao.user() } }')):
-            self.assertEqual(len(self.rules(self.ACTIVITY % wrong)), 1, wrong)
-            self.assertEqual(self.rules(self.ACTIVITY % right), [], right)
-
-    def test_blocking_call_reached_through_another_file(self):
-        store = 'class Repository {\n fun load() {\n  client.newCall(request).execute()\n }\n}\n'
-        for line, expected in (('repository.load()', 1), ('executor.execute { repository.load() }', 0),
-                               ('executor.execute(repository::load)', 0)):
-            screen = 'class Main : Activity() {\n override fun onCreate() {\n  %s\n }\n}\n' % line
-            graph = CallGraph('test', 'kotlin', {
-                'main': Function('main', 'onCreate', 'Main.kt', 2, 4, 'Main'),
-                'load': Function('load', 'load', 'Repository.kt', 2, 4, 'Repository')},
-                [Call('main', 'load', 'Main.kt', 3)])
-            self.assertEqual(len(blocking_chains(graph, Project({'Main.kt': screen, 'Repository.kt': store}, {}))),
-                             expected, line)
+    def test_kotlin_rules_report_only_the_mistake(self):
+        with self.subTest('only what is sure'):
+            for wrong, right in (
+                    ('GlobalScope.launch { flow.collect { show(it) } }', 'jobs += GlobalScope.launch { flow.collect { show(it) } }'),
+                    ('GlobalScope.launch { while (isActive) { poll() } }', 'GlobalScope.launch { while (true) { if (done()) break } }'),
+                    ('val user = runBlocking { dao.user() }', 'handler.post { runBlocking { dao.user() } }')):
+                self.assertEqual(len(self.rules(self.ACTIVITY % wrong)), 1, wrong)
+                self.assertEqual(self.rules(self.ACTIVITY % right), [], right)
+        with self.subTest('blocking call through another file'):
+            store = 'class Repository {\n fun load() {\n  client.newCall(request).execute()\n }\n}\n'
+            for line, expected in (('repository.load()', 1), ('executor.execute { repository.load() }', 0),
+                                   ('executor.execute(repository::load)', 0)):
+                screen = 'class Main : Activity() {\n override fun onCreate() {\n  %s\n }\n}\n' % line
+                graph = CallGraph('test', 'kotlin', {
+                    'main': Function('main', 'onCreate', 'Main.kt', 2, 4, 'Main'),
+                    'load': Function('load', 'load', 'Repository.kt', 2, 4, 'Repository')},
+                    [Call('main', 'load', 'Main.kt', 3)])
+                self.assertEqual(len(blocking_chains(graph, Project({'Main.kt': screen, 'Repository.kt': store}, {}))),
+                                 expected, line)
 
 
 class CFamilyLinking(unittest.TestCase):
@@ -197,19 +197,40 @@ class CFamilyLinking(unittest.TestCase):
             export = "\n".join("\t".join(str(v) for v in record) for record in records)
             return joern.load_export(export, "c", Path(folder))
 
-    def test_platform_bodies_are_all_kept_as_one_of(self):
-        graph = self.graph({"unix/lock.c": "void lock(void) {}\n", "win/lock.c": "void lock(void) {}\n",
-                            "pool.c": "void work(void) { lock(); }\n"},
-                           [["F", "lock", "lock", "unix/lock.c", 1, 1, ""],
-                            ["F", "lock<duplicate>0", "lock", "win/lock.c", 1, 1, ""],
-                            ["F", "work", "work", "pool.c", 1, 1, ""], ["C", "work", "lock", "pool.c", 1, "-", "lock"]])
-        self.assertEqual(["one_of", "one_of"], [c.certainty for c in graph.calls])
+    def test_c_family_links_only_what_the_source_shows(self):
+        with self.subTest('platform bodies are one of'):
+            graph = self.graph({"unix/lock.c": "void lock(void) {}\n", "win/lock.c": "void lock(void) {}\n",
+                                "pool.c": "void work(void) { lock(); }\n"},
+                               [["F", "lock", "lock", "unix/lock.c", 1, 1, ""],
+                                ["F", "lock<duplicate>0", "lock", "win/lock.c", 1, 1, ""],
+                                ["F", "work", "work", "pool.c", 1, 1, ""], ["C", "work", "lock", "pool.c", 1, "-", "lock"]])
+            self.assertEqual(["one_of", "one_of"], [c.certainty for c in graph.calls])
+        with self.subTest('member call on unknown object stays open'):
+            graph = self.graph({"a.cc": "int size() { return 1; }\nint use(X x) { return x.size(); }\n"},
+                               [["F", "size:int()", "size", "a.cc", 1, 1, ""], ["F", "use:int(X)", "use", "a.cc", 2, 2, ""],
+                                ["C", "use:int(X)", "size", "a.cc", 2, ""]])
+            self.assertEqual([], graph.calls)
+        # a pointer freed by another function: the use is reported, every correct variant is silent
+        for expected, body in ((1, "    drop(a);\n    a[0] = 1;\n"),
+                               (0, "    drop(a);\n    a = 0;\n    a[0] = 1;\n"),
+                               (0, "    if (stop)\n        drop(a);\n    else\n        a[0] = 1;\n"),
+                               (0, "    if (stop) {\n        drop(a);\n        return;\n    }\n    a[0] = 1;\n"),
+                               (0, "    drop(a);\n    RESET(a);\n    a[0] = 1;\n"),
+                               (0, "    drop(a);\n    if (a != 0)\n        stop = 1;\n")):
+            with self.subTest(body=body):
+                self.assertEqual(expected, len(self.use_after_free_hits(body)))
 
-    def test_member_call_on_unknown_object_stays_open(self):
-        graph = self.graph({"a.cc": "int size() { return 1; }\nint use(X x) { return x.size(); }\n"},
-                           [["F", "size:int()", "size", "a.cc", 1, 1, ""], ["F", "use:int(X)", "use", "a.cc", 2, 2, ""],
-                            ["C", "use:int(X)", "size", "a.cc", 2, ""]])
-        self.assertEqual([], graph.calls)
+    def use_after_free_hits(self, caller_body):
+        """Source of a freeing function and its caller, with a hand-made graph"""
+        text = ("void drop(int *p) {\n    free(p);\n}\n"
+                "void use(int *a, int stop) {\n" + caller_body + "}\n")
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "a.c").write_text(text)
+            functions = {"drop": Function("drop", "drop", "a.c", 1, 3),
+                         "use": Function("use", "use", "a.c", 4, text.count("\n"))}
+            line = next(n for n, t in enumerate(text.split("\n"), 1) if "drop(a)" in t)
+            graph = CallGraph("hand", "c", functions, [Call("use", "drop", "a.c", line)])
+            return ownership.use_after_free(ownership.Program(graph, CSource(Path(folder))))
 
     def test_test_folder_comes_back_as_written(self):
         staged = test_folders.staged_path("src/test/java/A.java")
@@ -254,33 +275,6 @@ class CSharpEngine(unittest.TestCase):
         self.assertEqual([e['label'] for e in result.entry_points if e['label'].startswith('GET')], ['GET /items'])
         owners = {result.graph.functions[c.callee].owner for c in result.graph.calls if c.certainty != 'uncertain'}
         self.assertEqual(owners, {'IStore', 'Store'})
-
-
-class COwnershipRules(unittest.TestCase):
-    """A pointer freed by another function, read from source and a hand-made graph"""
-
-    def hits(self, caller_body):
-        text = ("void drop(int *p) {\n    free(p);\n}\n"
-                "void use(int *a, int stop) {\n" + caller_body + "}\n")
-        with tempfile.TemporaryDirectory() as folder:
-            (Path(folder) / "a.c").write_text(text)
-            functions = {"drop": Function("drop", "drop", "a.c", 1, 3),
-                         "use": Function("use", "use", "a.c", 4, text.count("\n"))}
-            line = next(n for n, t in enumerate(text.split("\n"), 1) if "drop(a)" in t)
-            graph = CallGraph("hand", "c", functions, [Call("use", "drop", "a.c", line)])
-            return ownership.use_after_free(ownership.Program(graph, CSource(Path(folder))))
-
-    def test_use_after_the_call_is_reported(self):
-        self.assertEqual(1, len(self.hits("    drop(a);\n    a[0] = 1;\n")))
-
-    def test_correct_code_is_silent(self):
-        for body in ("    drop(a);\n    a = 0;\n    a[0] = 1;\n",
-                     "    if (stop)\n        drop(a);\n    else\n        a[0] = 1;\n",
-                     "    if (stop) {\n        drop(a);\n        return;\n    }\n    a[0] = 1;\n",
-                     "    drop(a);\n    RESET(a);\n    a[0] = 1;\n",
-                     "    drop(a);\n    if (a != 0)\n        stop = 1;\n"):
-            with self.subTest(body=body):
-                self.assertEqual([], self.hits(body))
 
 
 if __name__ == "__main__":
