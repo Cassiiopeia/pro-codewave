@@ -131,7 +131,8 @@ def recording_runner(failures: List[CliFailure]) -> Callable:
 
 
 def call_cli(engine: str, model: str, system: str, user: str, cwd: Optional[str],
-             runner: Optional[Callable] = None, effort: str = '') -> str:
+             runner: Optional[Callable] = None, effort: str = '', used: Optional[dict] = None) -> str:
+    """The answer as text. `used['effort']` gets the effort that produced it"""
     name = engine.split('-')[0]
     # which: also finds .cmd on Windows
     executable = safe_which(name, Path(cwd) if cwd else None)
@@ -144,10 +145,13 @@ def call_cli(engine: str, model: str, system: str, user: str, cwd: Optional[str]
         if engine == 'claude-cli':
             args += ['--settings', _claude_settings_file(empty_dir, used_effort(engine, effort))]
         prompt = system + '\n\n' + user
+        used = used if used is not None else {}
+        used['effort'] = used_effort(engine, effort)
         try:
             return (runner or _run)(args, prompt, empty_dir)
         except CliFailure as error:
             if engine != 'codex-cli' or not _is_effort_rejected(error.error_output):
                 raise
+            used['effort'] = _CODEX_FALLBACK_EFFORT
             args = build_command(engine, executable, model, _CODEX_FALLBACK_EFFORT)
             return (runner or _run)(args, prompt, empty_dir)

@@ -72,7 +72,10 @@ class CliEngine(unittest.TestCase):
                 return ANSWER
 
             with mock.patch('shutil.which', return_value='/bin/tool'):
-                llm_cli.call_cli('codex-cli', 'old', 'system', 'user', None, runner)
+                result = llm_review.review_commit('diff', '', {}, engine='codex-cli', model='old', cli_runner=runner)
+            # the second try answered: the report says what it used and the review did not fail
+            self.assertTrue(result['llm_used'])
+            self.assertIn('effort: high', result['markdown'])
             self.assertIn('model_reasoning_effort=high', tried[-1])
             for feature in ('shell_tool', 'unified_exec', 'code_mode_host'):
                 self.assertIn(feature, seen['args'])

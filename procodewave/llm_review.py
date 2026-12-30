@@ -11,7 +11,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 from procodewave.core.lines import split_lines
 from procodewave.i18n import N_, t
 from procodewave.core.redact import Redactor
-from procodewave.llm_cli import call_cli, used_effort, used_model
+from procodewave.llm_cli import call_cli, used_model
 from procodewave.secret_files import withhold_secret_files
 
 ANTHROPIC_DEFAULT_URL = "https://api.anthropic.com"
@@ -253,7 +253,7 @@ def _reviewed_with(engine: str, provider: str, model: str, effort: str = "") -> 
         name = model or (OPENAI_DEFAULT_MODEL if provider == "openai" else ANTHROPIC_DEFAULT_MODEL)
         effort = ""
     else:
-        name, effort = used_model(engine, model), used_effort(engine, effort)
+        name = used_model(engine, model)
     return t("_Reviewed with {engine}, model: {model}, effort: {effort}_", engine=engine,
              model=name or t("engine default"), effort=effort or t("engine default"))
 
@@ -279,6 +279,7 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
             "markdown": _fallback_markdown(static_report_md, meta, t("no API key")),
             "defect_count": 0, "security_count": 0, "llm_used": False,
         }
+    used: Dict[str, str] = {}
     try:
         safe_diff, safe_report, _ = withhold_secret_files(diff_text or "", static_report_md)
         user = _build_user_message(redactor.clean(safe_diff), safe_report, meta, max_diff_chars)
@@ -286,9 +287,9 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
             text = _call_llm(provider, model, api_key, base_url, system_prompt(), user,
                              http_post or _default_http_post)
         else:
-            text = call_cli(engine, model, system_prompt(), user, repo_root, cli_runner, effort)
+            text = call_cli(engine, model, system_prompt(), user, repo_root, cli_runner, effort, used)
         md = redactor.clean(_normalize_markdown(text))
-        md += "\n" + _reviewed_with(engine, provider, model, effort) + "\n"
+        md += "\n" + _reviewed_with(engine, provider, model, used.get("effort", "")) + "\n"
     except Exception as e:  # noqa: BLE001 - contract: never raise
         reason = t("LLM call failed: {error}", error=type(e).__name__)
         return {
