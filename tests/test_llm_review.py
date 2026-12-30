@@ -1,4 +1,5 @@
 import unittest
+from unittest import mock
 
 from procodewave import llm_review as lr
 
@@ -46,6 +47,19 @@ class Fallback(unittest.TestCase):
         r = lr.review_commit(DIFF, "STATIC-WARN-1", META, http_post=lambda *a: called.append(1))
         self.assertEqual(called, [])
         self._check(r)
+
+
+class SecretFiles(unittest.TestCase):
+    def test_secret_files_are_not_sent(self):
+        value = "value-" + "x" * 12
+        diff = ("diff --git a/.env b/.env\n--- a/.env\n+++ b/.env\n@@ -0,0 +1 @@\n+API_KEY=" + value + "\n"
+                "diff --git a/certs/server.pem b/certs/server.pem\n@@ -1 +1 @@\n+" + value + "\n" + DIFF)
+        sent = []
+        with mock.patch("shutil.which", return_value="/bin/tool"):
+            lr.review_commit(diff, "evidence: API_KEY=" + value, META, engine="claude-cli",
+                             cli_runner=lambda args, prompt, cwd: sent.append(prompt) or LLM_MD)
+        self.assertNotIn(value, sent[0])
+        self.assertIn("b/a.java", sent[0])
 
 
 if __name__ == "__main__":

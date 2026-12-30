@@ -162,8 +162,10 @@ ESLint 와 Cargo Clippy 는 분석 대상 프로젝트의 코드(`eslint.config.
 | 엔진 | 인증 | 권한 |
 |---|---|---|
 | `api` (기본) | `ANTHROPIC_API_KEY` · `OPENAI_API_KEY` · `PROCODEWAVE_LLM_API_KEY` | diff 만 전송 |
-| `claude-cli` | 로그인된 Claude Code | Read · Grep · Glob 만 허용 |
-| `codex-cli` | 로그인된 Codex | read-only sandbox (명령 실행은 가능) |
+| `claude-cli` | 로그인된 Claude Code | diff 만 전송, 도구 없이 실행 |
+| `codex-cli` | 로그인된 Codex (0.177.4 로 확인) | diff 만 전송, 파일·명령 도구 끔 |
+
+어느 엔진도 저장소나 이 PC 의 파일을 열 수 없습니다. 비밀이 담기는 파일(`.env`, 키·인증 파일)은 전송에서 뺍니다.
 
 ## GitHub Action
 
@@ -237,7 +239,7 @@ python -m unittest discover -s tests
 ```
 
 <!-- version-section -->
-## 최신 버전 : v1.6.1 (2026-12-30)
+## 최신 버전 : v1.6.2 (2026-12-30)
 
 [버전 기록](CHANGELOG.md)
 

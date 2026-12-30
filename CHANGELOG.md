@@ -4,9 +4,15 @@
 
 ## [Unreleased]
 
-## [1.6.1] - 2026-12-30
+## [1.6.2] - 2026-12-30
 ### Fixed
 - Installing Joern failed for every new user: `joern-cli.zip` is no longer published. `setup.sh`, `setup.ps1` and the Action now install the pinned release v4.0.722 for your operating system and CPU (about 1.8 GB, 4.5 GB free needed while installing), check its SHA-512, resume an interrupted download and delete the archive. The Action caches it. `--joern-url` still works for a mirror (#139).
+- Joern now runs on macOS without coreutils (`greadlink: command not found`).
+
+## [1.6.1] - 2026-12-30
+### Security
+- Narrowed what the review AI can read to the diff and static report that are sent to it. Updating is recommended.
+- Files that usually hold secrets (`.env`, key and credential files) are no longer sent to the LLM.
 
 ## [1.6.0] - 2026-12-17
 ### Added

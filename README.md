@@ -164,8 +164,10 @@ ESLint and Cargo Clippy execute code from the project they analyze (`eslint.conf
 | Engine | Authentication | Access |
 |---|---|---|
 | `api` (default) | `ANTHROPIC_API_KEY` · `OPENAI_API_KEY` · `PROCODEWAVE_LLM_API_KEY` | sends the diff only |
-| `claude-cli` | logged-in Claude Code | Read · Grep · Glob only |
-| `codex-cli` | logged-in Codex | read-only sandbox (commands can run) |
+| `claude-cli` | logged-in Claude Code | sends the diff only; runs with no tools |
+| `codex-cli` | logged-in Codex (tested with 0.177.4) | sends the diff only; file and command tools turned off |
+
+No engine can open files of the repository or of your computer. Files that usually hold secrets (`.env`, key and credential files) are left out of what is sent.
 
 ## GitHub Action
 
@@ -239,7 +241,7 @@ python -m unittest discover -s tests
 ```
 
 <!-- version-section -->
-## Latest version : v1.6.1 (2026-12-30)
+## Latest version : v1.6.2 (2026-12-30)
 
 [Version history](CHANGELOG.md)
 
