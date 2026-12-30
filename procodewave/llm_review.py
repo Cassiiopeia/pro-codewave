@@ -11,7 +11,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 from procodewave.core.lines import split_lines
 from procodewave.i18n import N_, t
 from procodewave.core.redact import Redactor
-from procodewave.llm_cli import call_cli
+from procodewave.llm_cli import call_cli, used_model
 from procodewave.secret_files import withhold_secret_files
 
 ANTHROPIC_DEFAULT_URL = "https://api.anthropic.com"
@@ -246,11 +246,24 @@ def _fallback_markdown(static_report_md: str, meta: dict, reason: str) -> str:
     ])
 
 
+def _reviewed_with(engine: str, provider: str, model: str, effort: str = "") -> str:
+    """Which engine, model and effort answered"""
+    if engine == "api":
+        provider = (provider or "anthropic").lower()
+        name = model or (OPENAI_DEFAULT_MODEL if provider == "openai" else ANTHROPIC_DEFAULT_MODEL)
+        effort = ""
+    else:
+        name = used_model(engine, model)
+    return t("_Reviewed with {engine}, model: {model}, effort: {effort}_", engine=engine,
+             model=name or t("engine default"), effort=effort or t("engine default"))
+
+
 def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
                   provider: str = "anthropic", model: str = "", api_key: str = "",
                   base_url: str = "", max_diff_chars: int = 120000,
                   http_post: Optional[Callable] = None, engine: str = "api",
-                  repo_root: Optional[str] = None, cli_runner: Optional[Callable] = None) -> Dict[str, object]:
+                  repo_root: Optional[str] = None, cli_runner: Optional[Callable] = None,
+                  effort: str = "") -> Dict[str, object]:
     """Review one commit with an LLM.
 
     meta keys: repo, branch, sha, subject, author, changed_files(list).
@@ -266,6 +279,7 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
             "markdown": _fallback_markdown(static_report_md, meta, t("no API key")),
             "defect_count": 0, "security_count": 0, "llm_used": False,
         }
+    used: Dict[str, str] = {}
     try:
         safe_diff, safe_report, _ = withhold_secret_files(diff_text or "", static_report_md)
         user = _build_user_message(redactor.clean(safe_diff), safe_report, meta, max_diff_chars)
@@ -273,8 +287,9 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
             text = _call_llm(provider, model, api_key, base_url, system_prompt(), user,
                              http_post or _default_http_post)
         else:
-            text = call_cli(engine, model, system_prompt(), user, repo_root, cli_runner)
+            text = call_cli(engine, model, system_prompt(), user, repo_root, cli_runner, effort, used)
         md = redactor.clean(_normalize_markdown(text))
+        md += "\n" + _reviewed_with(engine, provider, model, used.get("effort", "")) + "\n"
     except Exception as e:  # noqa: BLE001 - contract: never raise
         reason = t("LLM call failed: {error}", error=type(e).__name__)
         return {

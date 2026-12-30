@@ -27,6 +27,7 @@ CASES = {
     'llm.engine': ([('api', 'api'), ('claude-cli', 'claude-cli'), ('codex-cli', 'codex-cli')], ['gpt']),
     'llm.provider': ([('anthropic', 'anthropic'), ('openai', 'openai'), ('none', 'none')], ['google']),
     'llm.model': ([('some-model', 'some-model')], ['']),
+    'llm.effort': ([('medium', 'medium'), ('XHIGH', 'xhigh')], ['', 'max']),
     'llm.base_url': ([('http://localhost:8000/v1', 'http://localhost:8000/v1')], ['localhost', 'file:///x', 'http://a b']),
     'llm.api_key_env': ([('MY_KEY_2', 'MY_KEY_2')], ['sk-abc123', 'lower_case', '']),
     'llm.max_diff_chars': ([('1', 1), ('50000', 50000)], ['0', '-1', '1.5', 'many']),
