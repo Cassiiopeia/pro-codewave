@@ -2,7 +2,10 @@ import subprocess
 import tempfile
 import unittest
 
-from procodewave.core.callgraph import CallGraph, EntryPoint, Function, RawCall, link_calls
+from procodewave.analyzers.kotlin_android.mainthread import blocking_chains
+from procodewave.analyzers.kotlin_android.project import Project
+from procodewave.analyzers.kotlin_android.rules import run_rules
+from procodewave.core.callgraph import Call, CallGraph, EntryPoint, Function, RawCall, link_calls
 from pathlib import Path
 
 from procodewave.analyzers.versions import load_catalog
@@ -113,6 +116,33 @@ class JoernExport(unittest.TestCase):
             except OSError:
                 self.skipTest('symbolic links are not available')
             self.assertEqual(1, joern._stage(repo, stage, ('.py',)))
+
+
+class KotlinAndroidRules(unittest.TestCase):
+    """The mistake is reported, code that looks like it is not (#132)"""
+    ACTIVITY = 'class Main : Activity() { override fun onCreate() { %s } }'
+
+    def rules(self, code):
+        return [h.rule_id for h in run_rules(Project({'a.kt': code}, {}), ['a.kt'])]
+
+    def test_reports_only_what_is_sure(self):
+        for wrong, right in (
+                ('GlobalScope.launch { flow.collect { show(it) } }', 'jobs += GlobalScope.launch { flow.collect { show(it) } }'),
+                ('GlobalScope.launch { while (isActive) { poll() } }', 'GlobalScope.launch { while (true) { if (done()) break } }'),
+                ('val user = runBlocking { dao.user() }', 'handler.post { runBlocking { dao.user() } }')):
+            self.assertEqual(len(self.rules(self.ACTIVITY % wrong)), 1, wrong)
+            self.assertEqual(self.rules(self.ACTIVITY % right), [], right)
+
+    def test_blocking_call_reached_through_another_file(self):
+        store = 'class Repository {\n fun load() {\n  client.newCall(request).execute()\n }\n}\n'
+        for line, expected in (('repository.load()', 1), ('executor.execute { repository.load() }', 0)):
+            screen = 'class Main : Activity() {\n override fun onCreate() {\n  %s\n }\n}\n' % line
+            graph = CallGraph('test', 'kotlin', {
+                'main': Function('main', 'onCreate', 'Main.kt', 2, 4, 'Main'),
+                'load': Function('load', 'load', 'Repository.kt', 2, 4, 'Repository')},
+                [Call('main', 'load', 'Main.kt', 3)])
+            self.assertEqual(len(blocking_chains(graph, Project({'Main.kt': screen, 'Repository.kt': store}, {}))),
+                             expected, line)
 
 
 class CFamilyLinking(unittest.TestCase):
