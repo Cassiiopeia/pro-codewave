@@ -1,0 +1,101 @@
+{
+ "seed": 20261231,
+ "since": "2026-01-01",
+ "recent_from": "2026-11-01",
+ "shallow_since": "2025-06-01",
+ "require_issue": false,
+ "total": 10,
+ "per_repo_max": 3,
+ "candidates_per_repo": 8,
+ "minimum": {
+  "cross-file": 5
+ },
+ "controls": 5,
+ "limits": {
+  "max_files": 15,
+  "max_lines": 500,
+  "max_fix_lines": 80
+ },
+ "pool": [
+  {
+   "owner": "square",
+   "repo": "okhttp",
+   "tip": "e4abe7b1287ab8b91ea7e3f8d1911f4a8ee8836a"
+  },
+  {
+   "owner": "mockito",
+   "repo": "mockito",
+   "tip": "660f57630fd3e2e8c11115e97832bf6d4cd1f7ba"
+  },
+  {
+   "owner": "netty",
+   "repo": "netty",
+   "tip": "fb4c048e65cd77d006dc435dae9965655466149b"
+  },
+  {
+   "owner": "open-telemetry",
+   "repo": "opentelemetry-java",
+   "tip": "8d19abbc603e5c46372ff4afaf2a8527d8e68e09"
+  },
+  {
+   "owner": "apache",
+   "repo": "dubbo",
+   "tip": "8a1c436ee8e7c00b4791116de25fbc3ac63f7aec"
+  },
+  {
+   "owner": "micrometer-metrics",
+   "repo": "micrometer",
+   "tip": "5b4a46a14fc6d51746efd85e7f58c1e6929223cd"
+  },
+  {
+   "owner": "testcontainers",
+   "repo": "testcontainers-java",
+   "tip": "e3838fdf083e15b6bf38db69e55a991dd7ac757b"
+  },
+  {
+   "owner": "resilience4j",
+   "repo": "resilience4j",
+   "tip": "2671d78c7b9852f9947199a932b26e050c0c6d65"
+  },
+  {
+   "owner": "redisson",
+   "repo": "redisson",
+   "tip": "c8614361eee8167fc7526942265eba9de508efb0"
+  },
+  {
+   "owner": "apache",
+   "repo": "pulsar",
+   "tip": "ba9b9fe8c3e98f927d48481f1a84c526bca61b00"
+  },
+  {
+   "owner": "apache",
+   "repo": "rocketmq",
+   "tip": "d8cd820487930c00bef1f6601bf112c7e5f35db1"
+  },
+  {
+   "owner": "alibaba",
+   "repo": "nacos",
+   "tip": "0663cd1ea4a89409c8facfc2f28f4b9cbedcb00f"
+  },
+  {
+   "owner": "alibaba",
+   "repo": "fastjson2",
+   "tip": "fa8dde2cfc4ece58c05c272d138b1b6b3d97aa92"
+  },
+  {
+   "owner": "apache",
+   "repo": "shardingsphere",
+   "tip": "d4d659545b98c9b12be4f42e8e80cdec174775d2"
+  },
+  {
+   "owner": "junit-team",
+   "repo": "junit-framework",
+   "tip": "10d23479e4a29c8ed9e70ebd501b0e9efcdcd4c2"
+  },
+  {
+   "owner": "FasterXML",
+   "repo": "jackson-databind",
+   "tip": "89d8ba71db2bf83085c88850912b74e25b1365b3"
+  }
+ ]
+}

@@ -28,16 +28,21 @@ _LIBRARY = re.compile(r'\b(python ?3\.\d+|compat\w*|deprecat\w*|upgrade\w*|versi
 _DEPENDENCY_FILE = re.compile(r'(^|/)(pyproject\.toml|setup\.(py|cfg)|requirements[^/]*\.txt)$')
 _SKIP = re.compile(r'\b(bump|release|changelog|dependabot|pre-commit)\b', re.IGNORECASE)
 _TEST_PATH = re.compile(r'(^|/)(tests?|testing|docs?|examples?|benchmarks?)/|(^|/)(test_[^/]*|conftest|[^/]*_test)\.py$')
-_GENERATED = re.compile(r'(^|/)(migrations|vendor|_vendor|third_party|build)/|_pb2\.py$')
+# Java and JavaScript/TypeScript layouts, kept apart so the Python sets rebuild unchanged
+_OTHER_TEST_PATH = re.compile(r'(^|/)(__tests__|__mocks__|e2e|playground|fixtures|testFixtures|integrationTest|jmh)/|'
+                              r'\.(test|spec|test-d|bench)\.[cm]?[jt]sx?$|(Test|Tests|IT|Benchmark)\.java$')
+_GENERATED = re.compile(r'(^|/)(migrations|vendor|_vendor|third_party|build|dist|generated)/|_pb2\.py$|\.min\.js$|\.d\.ts$')
+SOURCE_SUFFIXES = {'python': ('.py',), 'java': ('.java',),
+                   'jsts': ('.js', '.jsx', '.ts', '.tsx', '.mjs', '.cjs', '.svelte', '.vue')}
 
 
 def is_test_path(path: str) -> bool:
     """Tests, documentation and examples"""
-    return bool(_TEST_PATH.search(path))
+    return bool(_TEST_PATH.search(path) or (not path.endswith('.py') and _OTHER_TEST_PATH.search(path)))
 
 
-def is_source(path: str) -> bool:
-    return path.endswith('.py') and not _TEST_PATH.search(path) and not _GENERATED.search(path)
+def is_source(path: str, language: str = 'python') -> bool:
+    return path.endswith(SOURCE_SUFFIXES[language]) and not is_test_path(path) and not _GENERATED.search(path)
 
 
 def _numstat(repo: Path, base: str, head: str) -> List[tuple]:
@@ -48,10 +53,13 @@ def _numstat(repo: Path, base: str, head: str) -> List[tuple]:
 
 def pull_requests(repo: Path, tip: str, since: str) -> List[dict]:
     """Merged pull requests on the first-parent line of `tip`"""
-    log = git(repo, 'log', tip, '--first-parent', '--since=' + since, '--format=%H%x00%P%x00%cs%x00%s%x00%b%x01')
+    log = git(repo, 'log', tip, '--first-parent', '--since=' + since, '--format=%H%x00%P%x00%cs%x00%s%x00%b%x00')
     found = []
-    for record in filter(str.strip, log.split('\x01')):
-        sha, parents, date, subject, body = record.strip('\n').split('\x00', 4)
+    # five NUL ended fields per commit; a message cannot hold a NUL, but it can hold any other byte
+    fields = log.split('\x00')
+    for start in range(0, len(fields) - 4, 5):
+        sha, parents, date, subject, body = fields[start:start + 5]
+        sha = sha.strip()
         match = next((m for m in (p.search(subject) for p in _PR_SUBJECT) if m), None)
         if not match or not parents:
             continue
@@ -62,41 +70,41 @@ def pull_requests(repo: Path, tip: str, since: str) -> List[dict]:
     return found
 
 
-def classify(repo: Path, pr: dict, limits: dict) -> Optional[str]:
+def classify(repo: Path, pr: dict, limits: dict, language: str = 'python') -> Optional[str]:
     """'bugfix', 'ordinary', or None when the change does not qualify (title and size only)"""
     if _SKIP.search(pr['title']):
         return None
     rows = _numstat(repo, pr['parent'], pr['commit'])
-    source = [r for r in rows if is_source(r[2])]
+    source = [r for r in rows if is_source(r[2], language)]
     lines = sum(a + d for a, d, _ in source)
     if not source or len(source) > limits['max_files'] or not 3 <= lines <= limits['max_lines']:
         return None
     if _FIX.search(pr['title']) and not _NOT_A_BUG.search(pr['title']):
         # a fix that also changes a test is far more likely to be a real, checkable bug
-        has_test = any(_TEST_PATH.search(p) and p.endswith('.py') for _, _, p in rows)
+        has_test = any(is_test_path(p) and p.endswith(SOURCE_SUFFIXES[language]) for _, _, p in rows)
         deleted = sum(d for _, d, _ in source)
         return 'bugfix' if has_test and deleted and lines <= limits['max_fix_lines'] else None
     return 'ordinary'
 
 
-def _removed_lines(repo: Path, pr: dict) -> Dict[str, List[int]]:
+def _removed_lines(repo: Path, pr: dict, language: str = 'python') -> Dict[str, List[int]]:
     """Line numbers, in the parent, that the fix removed or replaced"""
     removed: Dict[str, List[int]] = {}
     path = ''
     for line in git(repo, 'diff', '-U0', '--no-renames', pr['parent'], pr['commit']).splitlines():
         if line.startswith('--- '):
             path = line[6:] if line.startswith('--- a/') else ''
-        elif line.startswith('@@') and is_source(path):
+        elif line.startswith('@@') and is_source(path, language):
             start, _, count = line.split()[1].lstrip('-').partition(',')
             removed.setdefault(path, []).extend(range(int(start), int(start) + int(count or 1)))
     return removed
 
 
-def tags_of(repo: Path, pr: dict) -> List[str]:
+def tags_of(repo: Path, pr: dict, language: str = 'python') -> List[str]:
     """Which extra groups a bug fix can join (checked again by hand when its truth is written)"""
     paths = [p for _, _, p in _numstat(repo, pr['parent'], pr['commit'])]
     tags = []
-    if sum(is_source(p) for p in paths) >= 2:
+    if sum(is_source(p, language) for p in paths) >= 2:
         tags.append('cross-file')
     if _LIBRARY.search(pr['title']) or any(_DEPENDENCY_FILE.search(p) for p in paths):
         tags.append('library')

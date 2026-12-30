@@ -1,0 +1,26 @@
+{
+ "dubbo-16759": {
+  "file": "dubbo-rpc/dubbo-rpc-triple/src/main/java/org/apache/dubbo/rpc/protocol/tri/transport/TripleServerConnectionHandler.java",
+  "function": "channelActive",
+  "failing_input": "a provider with a max connection age served through port unification: the handler is added to an already active channel, so no GOAWAY is ever sent (max connection age configured)",
+  "scope": "cross-file"
+ },
+ "jackson-databind-5903": {
+  "file": "src/main/java/tools/jackson/databind/deser/bean/BeanDeserializerBase.java",
+  "function": "deserializeFromObjectId",
+  "failing_input": "a forward Object Id reference with FAIL_ON_UNRESOLVED_OBJECT_IDS disabled: the property becomes null although the object appears later",
+  "scope": "cross-file"
+ },
+ "netty-19012": {
+  "file": "pkitesting/src/main/java/io/netty/pkitesting/Algorithms.java",
+  "function": "oidForAlgorithmName",
+  "failing_input": "CertificateBuilder with Algorithm.slhDsaSha2_192s: the signature OID names SLH-DSA-SHA2-256s",
+  "scope": "local"
+ },
+ "pulsar-27333": {
+  "file": "pulsar-common/src/main/java/org/apache/pulsar/common/util/Backoff.java",
+  "function": "next",
+  "failing_input": "a delay shortened to end at the mandatory stop gets positive jitter and lands after it",
+  "scope": "local"
+ }
+}
