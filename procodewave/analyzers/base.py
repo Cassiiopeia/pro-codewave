@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence
 
 from procodewave.core.finding import Finding
-from procodewave.core.trust import safe_which
+from procodewave.core.trust import safe_which, environment_for_tools
 from procodewave.i18n import t
 
 
@@ -66,7 +66,7 @@ def run_process(args: Sequence[str], cwd: Path, timeout: int = 300,
     try:
         return subprocess.run(list(args), cwd=str(cwd), capture_output=True, text=True,
                               encoding='utf-8', errors='replace', timeout=timeout,
-                              env={**os.environ, **env} if env else None)
+                              env=environment_for_tools(cwd, env))
     except subprocess.TimeoutExpired:
         raise RuntimeError(t('`{name}` exceeded {seconds} seconds', name=os.path.basename(args[0]), seconds=timeout))
     except OSError as e:

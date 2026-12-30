@@ -3,6 +3,7 @@ import json
 import re
 from pathlib import Path
 from procodewave.i18n import t
+from procodewave.core.redact import Redactor
 from procodewave.joern_indexer import load_joern_callers
 from .lints import lint_runtime_and_security
 from procodewave.repository_files import read_repository_lines
@@ -213,7 +214,9 @@ def analyze_changes(
 
     impact_paths = _trace_impact_paths(diff_changes, diff_text, repo_root, commit_hash, sql_map, ep_map, joern_callers)
 
-    return {
+    redactor = Redactor([diff_text or ""] + ["\n".join(read_repository_lines(repo_root, f, commit_hash))
+                                             for f in changed_files])
+    return redactor.clean_any({
         "target": target_label,
         "repo": repo_root.name,
         "repo_root": str(repo_root),
@@ -231,4 +234,4 @@ def analyze_changes(
         "sibling_audit": sibling_audit,
         "outlines": outlines,
         "impact_paths": impact_paths,
-    }
+    })

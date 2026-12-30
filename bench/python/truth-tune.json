@@ -1,0 +1,98 @@
+{
+ "celery-10123": {
+  "file": "celery/apps/worker.py",
+  "function": "safe_say",
+  "failing_input": "eventlet>=0.37 worker gets SIGINT: os.write is patched and raises RuntimeError inside the hub mainloop",
+  "scope": "library"
+ },
+ "celery-10493": {
+  "file": "celery/worker/request.py",
+  "function": "on_timeout",
+  "failing_input": "hard time limit: the traceback clearing does nothing, the frame keeps the Request alive (leak)",
+  "scope": "local"
+ },
+ "celery-10497": {
+  "file": "celery/backends/redis.py",
+  "function": "cancel_for",
+  "failing_input": "cancel_for() of a task id that was never subscribed still sends UNSUBSCRIBE",
+  "scope": "local"
+ },
+ "celery-10956": {
+  "file": "celery/backends/async.py",
+  "function": "_add_pending_result",
+  "failing_input": "two AsyncResult objects for one task id: get() on the second never completes",
+  "scope": "cross-file"
+ },
+ "celery-11134": {
+  "file": "celery/concurrency/gevent.py",
+  "function": "killable_target",
+  "failing_input": "cold shutdown kills a late-ack task: reported as success and acknowledged, the message is lost",
+  "scope": "cross-file"
+ },
+ "celery-11230": {
+  "file": "celery/backends/database/__init__.py",
+  "function": "_update_result",
+  "failing_input": "database session not in UTC: a timezone-aware date_done is stored shifted, expiry cleanup is wrong",
+  "scope": "cross-file"
+ },
+ "paperless-ngx-13849": {
+  "file": "src/documents/caching.py",
+  "function": "get_llm_suggestion_cache",
+  "failing_input": "a second user gets AI suggestions cached from another user with more permissions",
+  "scope": "cross-file"
+ },
+ "paperless-ngx-13936": {
+  "file": "src/paperless_mail/mail.py",
+  "function": "error_callback",
+  "failing_input": "every attachment of a mail fails: the chord errback never runs and the mail is fetched again forever",
+  "scope": "library"
+ },
+ "paperless-ngx-14030": {
+  "file": "src/documents/models.py",
+  "function": "delete",
+  "failing_input": "bulk delete then restore of a document with versions: versions are not restored with the root",
+  "scope": "cross-file"
+ },
+ "paperless-ngx-14734": {
+  "file": "src/paperless/parsers/tesseract.py",
+  "function": "construct_ocrmypdf_parameters",
+  "failing_input": "user_args {\"sidecar\": \"/x\"} overrides the parser path: consumption breaks or writes elsewhere",
+  "scope": "cross-file"
+ },
+ "paperless-ngx-14783": {
+  "file": "src/documents/matching.py",
+  "function": "prefilter_documents_by_workflowtrigger",
+  "failing_input": "PostgreSQL with filter_filename \"*.pdf\": fnmatch.translate output is an invalid regex",
+  "scope": "library"
+ },
+ "paperless-ngx-14920": {
+  "file": "src/paperless/views.py",
+  "function": "post",
+  "failing_input": "TOTP activation without \"secret\": KeyError, HTTP 500",
+  "scope": "local"
+ },
+ "paperless-ngx-15071": {
+  "file": "src/documents/search/_backend.py",
+  "function": "_build_tantivy_doc",
+  "failing_input": "newer version with a different page count: the index keeps the root document page_count",
+  "scope": "cross-file"
+ },
+ "python-dotenv-606": {
+  "file": "src/dotenv/cli.py",
+  "function": "run_command",
+  "failing_input": "dotenv run nosuchcommand: FileNotFoundError traceback",
+  "scope": "local"
+ },
+ "python-dotenv-615": {
+  "file": "src/dotenv/main.py",
+  "function": "load_dotenv",
+  "failing_input": "load_dotenv(\"~/.env\") loads nothing, \"~\" is not expanded",
+  "scope": "local"
+ },
+ "python-dotenv-680": {
+  "file": "src/dotenv/main.py",
+  "function": "set_key",
+  "failing_input": "value with a backslash before a quote or at the end does not read back the same",
+  "scope": "cross-file"
+ }
+}
