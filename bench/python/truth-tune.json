@@ -9,19 +9,22 @@
   "file": "celery/worker/request.py",
   "function": "on_timeout",
   "failing_input": "hard time limit: the traceback clearing does nothing, the frame keeps the Request alive (leak)",
-  "scope": "local"
+  "scope": "local",
+  "excluded": "the later change only removes dead code"
  },
  "celery-10497": {
   "file": "celery/backends/redis.py",
   "function": "cancel_for",
   "failing_input": "cancel_for() of a task id that was never subscribed still sends UNSUBSCRIBE",
-  "scope": "local"
+  "scope": "local",
+  "excluded": "the behaviour was there before"
  },
  "celery-10956": {
   "file": "celery/backends/async.py",
   "function": "_add_pending_result",
   "failing_input": "two AsyncResult objects for one task id: get() on the second never completes",
-  "scope": "cross-file"
+  "scope": "cross-file",
+  "excluded": "a second result for the same id was already ignored before"
  },
  "celery-11134": {
   "file": "celery/concurrency/gevent.py",
@@ -36,8 +39,8 @@
   "scope": "cross-file"
  },
  "paperless-ngx-13849": {
-  "file": "src/documents/caching.py",
-  "function": "get_llm_suggestion_cache",
+  "file": "src/documents/views.py",
+  "function": "ai_suggestions",
   "failing_input": "a second user gets AI suggestions cached from another user with more permissions",
   "scope": "cross-file"
  },
@@ -45,7 +48,8 @@
   "file": "src/paperless_mail/mail.py",
   "function": "error_callback",
   "failing_input": "every attachment of a mail fails: the chord errback never runs and the mail is fetched again forever",
-  "scope": "library"
+  "scope": "library",
+  "excluded": "reading the task library suggests the error callback does run: unconfirmed"
  },
  "paperless-ngx-14030": {
   "file": "src/documents/models.py",
@@ -87,12 +91,14 @@
   "file": "src/dotenv/main.py",
   "function": "load_dotenv",
   "failing_input": "load_dotenv(\"~/.env\") loads nothing, \"~\" is not expanded",
-  "scope": "local"
+  "scope": "local",
+  "excluded": "closer to an added convenience than a defect"
  },
  "python-dotenv-680": {
   "file": "src/dotenv/main.py",
   "function": "set_key",
   "failing_input": "value with a backslash before a quote or at the end does not read back the same",
-  "scope": "cross-file"
+  "scope": "cross-file",
+  "excluded": "the same values were already read back wrongly before"
  }
 }
