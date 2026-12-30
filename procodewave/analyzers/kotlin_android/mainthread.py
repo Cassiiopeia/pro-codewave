@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from typing import Dict, List, Optional, Tuple
 
-from procodewave.core.callgraph import CallGraph, Function
+from procodewave.core.callgraph import CERTAIN, UNCERTAIN, CallGraph, Function
 from procodewave.i18n import N_
 
 from .entry_points import find_entry_points
@@ -27,6 +27,8 @@ _DEFERRED_RESULT = re.compile(r':\s*(?:Flow|LiveData|Single|Maybe|Completable|Ob
 _MAXIMUM_DEPTH = 5
 _CHAIN_MESSAGE = N_('{entry} runs on the main thread and reaches {work} through {path}: the screen freezes while it '
                     'waits. Move the call off the main thread')
+_ONE_OF_MESSAGE = N_('{entry} runs on the main thread and can reach {work} through {path}: if that implementation runs, '
+                     'the screen freezes while it waits. Move the call off the main thread')
 
 
 @dataclass
@@ -96,7 +98,8 @@ def blocking_chains(graph: CallGraph, project: Project) -> List[Chain]:
     work = _Work(project)
     steps: Dict[str, list] = {}
     for call in graph.calls:
-        if call.certainty == 'certain':
+        # one_of: one of a closed set of targets runs; followed, and the finding says so
+        if call.certainty != UNCERTAIN:
             steps.setdefault(call.caller, []).append(call)
     chains: List[Chain] = []
     for entry in find_entry_points(graph, project):
@@ -105,14 +108,14 @@ def blocking_chains(graph: CallGraph, project: Project) -> List[Chain]:
             continue
         if re.search(r'\bsuspend\b', _declaration(project.sources[start.file], start)):
             continue
-        queue: List[Tuple[Function, List[Tuple[str, int]], List[str]]] = [(start, [], [])]
+        queue: List[Tuple[Function, List[Tuple[str, int]], List[str], bool]] = [(start, [], [], False)]
         seen = {start.id}
         while queue:
-            function, places, names = queue.pop(0)
+            function, places, names, is_one_of = queue.pop(0)
             found = work.of(function) if names else None
             if found:
                 label = entry.label
-                chains.append(Chain(_CHAIN_MESSAGE, {'entry': label, 'work': found[0], 'path': ' > '.join(names)},
+                chains.append(Chain(_ONE_OF_MESSAGE if is_one_of else _CHAIN_MESSAGE, {'entry': label, 'work': found[0], 'path': ' > '.join(names)},
                                     places + [(function.file, found[1])]))
                 break
             if len(names) >= _MAXIMUM_DEPTH:
@@ -128,5 +131,6 @@ def blocking_chains(graph: CallGraph, project: Project) -> List[Chain]:
                     continue
                 seen.add(target.id)
                 queue.append((target, places + [(call.file, call.line)],
-                              names + ['{}.{}'.format(target.owner.split('.')[-1] or target.file.split('/')[-1], target.name)]))
+                              names + ['{}.{}'.format(target.owner.split('.')[-1] or target.file.split('/')[-1], target.name)],
+                              is_one_of or call.certainty != CERTAIN))
     return chains
