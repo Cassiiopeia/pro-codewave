@@ -2,6 +2,7 @@ import subprocess
 import tempfile
 import unittest
 
+from procodewave.analyzers.javascript.rules import select
 from procodewave.analyzers.kotlin_android.mainthread import blocking_chains
 from procodewave.analyzers.kotlin_android.project import Project
 from procodewave.analyzers.kotlin_android.rules import run_rules
@@ -127,6 +128,17 @@ class TypeScriptInput(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             Path(folder, 'package.json').write_text('{"dependencies": 5, "workspaces": [""]}', encoding='utf-8')
             self.assertEqual(describe_project(Path(folder))['frameworks'], {})
+
+
+class JavaScriptRules(unittest.TestCase):
+    def test_reports_changed_lines_outside_tests_and_keeps_the_html_rule_off(self):
+        fact = {'file': 'a.ts', 'line': 3, 'target_file': 'b.ts', 'target_line': 9, 'name': 'save'}
+        facts = [dict(fact, kind='async-result-tested'), dict(fact, kind='html-from-request'),
+                 dict(fact, kind='async-result-tested', file='a.test.ts')]
+        self.assertEqual([hit['at'] for hit in select(facts, {'a.ts': {3}, 'a.test.ts': {3}}, {})], [('a.ts', 3)])
+        # the called function changed, not the call: still reported, on the changed line
+        self.assertEqual(select(facts[:1], {'b.ts': {9}}, {})[0]['at'], ('b.ts', 9))
+        self.assertEqual(select(facts, {'a.ts': {4}}, {'html_from_request': True}), [])
 
 
 class KotlinAndroidRules(unittest.TestCase):

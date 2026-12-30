@@ -11,6 +11,7 @@ def _builtin() -> Dict[str, Callable[[], Any]]:
     from .csharp import CSharpAnalyzer
     from .generic import GenericAnalyzer
     from .java_web import JavaWebAnalyzer
+    from .javascript import JavaScriptAnalyzer
     from .kotlin_android import KotlinAndroidAnalyzer
     from .presets import PRESETS
     from .semgrep import SemgrepAnalyzer
@@ -20,6 +21,7 @@ def _builtin() -> Dict[str, Callable[[], Any]]:
         'java-web': JavaWebAnalyzer,
         'csharp': CSharpAnalyzer,
         'kotlin-android': KotlinAndroidAnalyzer,
+        'javascript': JavaScriptAnalyzer,
         'generic': GenericAnalyzer,
         'semgrep': SemgrepAnalyzer,
         'command': CommandAnalyzer,
