@@ -148,25 +148,25 @@ class KotlinAndroidRules(unittest.TestCase):
     def rules(self, code):
         return [h.rule_id for h in run_rules(Project({'a.kt': code}, {}), ['a.kt'])]
 
-    def test_reports_only_what_is_sure(self):
-        for wrong, right in (
-                ('GlobalScope.launch { flow.collect { show(it) } }', 'jobs += GlobalScope.launch { flow.collect { show(it) } }'),
-                ('GlobalScope.launch { while (isActive) { poll() } }', 'GlobalScope.launch { while (true) { if (done()) break } }'),
-                ('val user = runBlocking { dao.user() }', 'handler.post { runBlocking { dao.user() } }')):
-            self.assertEqual(len(self.rules(self.ACTIVITY % wrong)), 1, wrong)
-            self.assertEqual(self.rules(self.ACTIVITY % right), [], right)
-
-    def test_blocking_call_reached_through_another_file(self):
-        store = 'class Repository {\n fun load() {\n  client.newCall(request).execute()\n }\n}\n'
-        for line, expected in (('repository.load()', 1), ('executor.execute { repository.load() }', 0),
-                               ('executor.execute(repository::load)', 0)):
-            screen = 'class Main : Activity() {\n override fun onCreate() {\n  %s\n }\n}\n' % line
-            graph = CallGraph('test', 'kotlin', {
-                'main': Function('main', 'onCreate', 'Main.kt', 2, 4, 'Main'),
-                'load': Function('load', 'load', 'Repository.kt', 2, 4, 'Repository')},
-                [Call('main', 'load', 'Main.kt', 3)])
-            self.assertEqual(len(blocking_chains(graph, Project({'Main.kt': screen, 'Repository.kt': store}, {}))),
-                             expected, line)
+    def test_kotlin_rules_report_only_the_mistake(self):
+        with self.subTest('only what is sure'):
+            for wrong, right in (
+                    ('GlobalScope.launch { flow.collect { show(it) } }', 'jobs += GlobalScope.launch { flow.collect { show(it) } }'),
+                    ('GlobalScope.launch { while (isActive) { poll() } }', 'GlobalScope.launch { while (true) { if (done()) break } }'),
+                    ('val user = runBlocking { dao.user() }', 'handler.post { runBlocking { dao.user() } }')):
+                self.assertEqual(len(self.rules(self.ACTIVITY % wrong)), 1, wrong)
+                self.assertEqual(self.rules(self.ACTIVITY % right), [], right)
+        with self.subTest('blocking call through another file'):
+            store = 'class Repository {\n fun load() {\n  client.newCall(request).execute()\n }\n}\n'
+            for line, expected in (('repository.load()', 1), ('executor.execute { repository.load() }', 0),
+                                   ('executor.execute(repository::load)', 0)):
+                screen = 'class Main : Activity() {\n override fun onCreate() {\n  %s\n }\n}\n' % line
+                graph = CallGraph('test', 'kotlin', {
+                    'main': Function('main', 'onCreate', 'Main.kt', 2, 4, 'Main'),
+                    'load': Function('load', 'load', 'Repository.kt', 2, 4, 'Repository')},
+                    [Call('main', 'load', 'Main.kt', 3)])
+                self.assertEqual(len(blocking_chains(graph, Project({'Main.kt': screen, 'Repository.kt': store}, {}))),
+                                 expected, line)
 
 
 class CFamilyLinking(unittest.TestCase):
@@ -181,19 +181,19 @@ class CFamilyLinking(unittest.TestCase):
             export = "\n".join("\t".join(str(v) for v in record) for record in records)
             return joern.load_export(export, "c", Path(folder))
 
-    def test_platform_bodies_are_all_kept_as_one_of(self):
-        graph = self.graph({"unix/lock.c": "void lock(void) {}\n", "win/lock.c": "void lock(void) {}\n",
-                            "pool.c": "void work(void) { lock(); }\n"},
-                           [["F", "lock", "lock", "unix/lock.c", 1, 1, ""],
-                            ["F", "lock<duplicate>0", "lock", "win/lock.c", 1, 1, ""],
-                            ["F", "work", "work", "pool.c", 1, 1, ""], ["C", "work", "lock", "pool.c", 1, "-", "lock"]])
-        self.assertEqual(["one_of", "one_of"], [c.certainty for c in graph.calls])
-
-    def test_member_call_on_unknown_object_stays_open(self):
-        graph = self.graph({"a.cc": "int size() { return 1; }\nint use(X x) { return x.size(); }\n"},
-                           [["F", "size:int()", "size", "a.cc", 1, 1, ""], ["F", "use:int(X)", "use", "a.cc", 2, 2, ""],
-                            ["C", "use:int(X)", "size", "a.cc", 2, ""]])
-        self.assertEqual([], graph.calls)
+    def test_c_family_links_only_what_the_source_shows(self):
+        with self.subTest('platform bodies are one of'):
+            graph = self.graph({"unix/lock.c": "void lock(void) {}\n", "win/lock.c": "void lock(void) {}\n",
+                                "pool.c": "void work(void) { lock(); }\n"},
+                               [["F", "lock", "lock", "unix/lock.c", 1, 1, ""],
+                                ["F", "lock<duplicate>0", "lock", "win/lock.c", 1, 1, ""],
+                                ["F", "work", "work", "pool.c", 1, 1, ""], ["C", "work", "lock", "pool.c", 1, "-", "lock"]])
+            self.assertEqual(["one_of", "one_of"], [c.certainty for c in graph.calls])
+        with self.subTest('member call on unknown object stays open'):
+            graph = self.graph({"a.cc": "int size() { return 1; }\nint use(X x) { return x.size(); }\n"},
+                               [["F", "size:int()", "size", "a.cc", 1, 1, ""], ["F", "use:int(X)", "use", "a.cc", 2, 2, ""],
+                                ["C", "use:int(X)", "size", "a.cc", 2, ""]])
+            self.assertEqual([], graph.calls)
 
     def test_test_folder_comes_back_as_written(self):
         staged = test_folders.staged_path("src/test/java/A.java")
