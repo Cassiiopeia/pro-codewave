@@ -3,6 +3,13 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+### Changed
+- Call graph format 2: `one_of` between certain and uncertain, unit dependencies, C# line numbers counted from 1 (#130).
+
+## [1.6.3] - 2026-12-30
+### Security
+- Secret values were not hidden in some tools' findings. Updating is recommended, and if a secret already appeared in a review comment or issue, replace it.
+- Hardened how external analyzers are started inside the reviewed repository. Updating is recommended.
 ### Added
 - Kotlin (Android) analyzer (`kotlin-android`, #132): exported components that pass outside input to a dangerous call, unsafe WebView settings, leaked screens, `runBlocking` on the main thread, coroutines that nothing cancels, and (with Joern) blocking work a screen reaches through other files. It runs only in repositories with an `AndroidManifest.xml`. Rules without a hand-checked real finding are reported as low.
 - Common call graph result format for tracing engines (`procodewave/core/callgraph.py`, `procodewave/core/CALL_FORMAT.md`, #130). Not used by a review yet.
