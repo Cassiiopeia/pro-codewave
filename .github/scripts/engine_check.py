@@ -123,7 +123,7 @@ def check_review(language: str) -> None:
     ran = {f['analyzer'] for f in result['findings']}
     if found != expected or not analyzers <= ran:
         raise AssertionError(f'expected {sorted(expected)} from {sorted(analyzers)}, got {sorted(found)} from '
-                             f'{sorted(ran)}\n{report}')
+                             f'{sorted(ran)}\nnotes of that run: {result["notes"]}\n{report}')
     unchecked = [line for line in _without_known_limits(report).split('\n') + result['notes']
                  if _UNCHECKED.search(line) and not any(note in line for note in _EXPECTED_NOTES)
                  and '<summary>' not in line]
