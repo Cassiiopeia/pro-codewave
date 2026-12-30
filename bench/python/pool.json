@@ -1,0 +1,103 @@
+{
+ "seed": 125,
+ "since": "2026-01-01",
+ "recent_from": "2026-11-01",
+ "per_tier": 3,
+ "bugfix": 20,
+ "ordinary": 30,
+ "limits": {
+  "max_files": 15,
+  "max_lines": 500,
+  "max_fix_lines": 80
+ },
+ "pool": [
+  {
+   "owner": "psf",
+   "repo": "requests",
+   "tier": "known",
+   "tip": "c184a0aa7339f34552864ca8adcd1b9b5191e9ea"
+  },
+  {
+   "owner": "pallets",
+   "repo": "flask",
+   "tier": "known",
+   "tip": "49943b5a94413a530761350f04e896f76e8d620e"
+  },
+  {
+   "owner": "celery",
+   "repo": "celery",
+   "tier": "known",
+   "tip": "a81ddb86eb84ee395cc776ee18caa4b226ffcfc5"
+  },
+  {
+   "owner": "scrapy",
+   "repo": "scrapy",
+   "tier": "known",
+   "tip": "686e4eb6b65b1a3507141a6592f6bdffa7b14576"
+  },
+  {
+   "owner": "encode",
+   "repo": "httpx",
+   "tier": "known",
+   "tip": "e347fb5e93b91f7cf63a575f595f33db8d90fe20"
+  },
+  {
+   "owner": "paperless-ngx",
+   "repo": "paperless-ngx",
+   "tier": "known",
+   "tip": "ec954f8008a596f524f2795414824f5e528072b3"
+  },
+  {
+   "owner": "healthchecks",
+   "repo": "healthchecks",
+   "tier": "small",
+   "tip": "5be35706cf0a054fab1aff4d52ec3aa1e9a97ebc"
+  },
+  {
+   "owner": "theskumar",
+   "repo": "python-dotenv",
+   "tier": "small",
+   "tip": "3343253353f8a1a3acef6b2563c8f9a5d3206a4c"
+  },
+  {
+   "owner": "hynek",
+   "repo": "structlog",
+   "tier": "small",
+   "tip": "3403c4e52671e1945ba2cd354f5b69589c17ef38"
+  },
+  {
+   "owner": "marshmallow-code",
+   "repo": "marshmallow",
+   "tier": "small",
+   "tip": "af53a62edab7ae500662c3fcd0d624c8cb1dbfca"
+  },
+  {
+   "owner": "Delgan",
+   "repo": "loguru",
+   "tier": "small",
+   "tip": "cc5d4bf3583700004683b552faa60cda9252bf47"
+  },
+  {
+   "owner": "agronholm",
+   "repo": "apscheduler",
+   "tier": "small",
+   "tip": "38cc5c1f032fb334f455d11736f47df4e4fd61b6"
+  },
+  {
+   "owner": "pytest-dev",
+   "repo": "pluggy",
+   "tier": "small",
+   "tip": "015db9561e3df391f2926a4417b4a58318ec6305"
+  },
+  {
+   "owner": "arrow-py",
+   "repo": "arrow",
+   "tier": "small",
+   "tip": "2224255c4acc594d734cef0bbc83360452a67983"
+  }
+ ],
+ "extra": {
+  "cross-file": 6,
+  "library": 6
+ }
+}

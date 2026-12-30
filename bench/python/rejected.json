@@ -1,0 +1,8 @@
+{
+ "paperless-ngx-14443": "new feature, not a bug",
+ "celery-10811": "documentation example only",
+ "paperless-ngx-13943": "prompt wording only",
+ "celery-10830": "extends a new setting to another backend",
+ "paperless-ngx-14846": "configuration tweak",
+ "python-dotenv-711": "error message wording"
+}

@@ -64,7 +64,11 @@ class CallGraphLinking(unittest.TestCase):
         calls = link_calls(raw, functions, {'Child': ['Base']})
         graph = CallGraph('test', 'python', functions, calls, [EntryPoint('.main', 'cli')])
 
-        self.assertEqual(['Base.run', 'Child.run'], [c.callee for c in calls if c.certainty == 'certain'])
+        self.assertEqual(['Base.run', 'Child.run'], [c.callee for c in calls if c.certainty == 'one_of'])
+        sibling = {'a': Function('a', 'run', 'a.py', 1, 2, 'A', 'app_a'), 'b': Function('b', 'run', 'b.py', 1, 2, 'B', 'app_b'),
+                   'm': Function('m', 'main', 'a.py', 5, 6, '', 'app_a')}
+        linked = link_calls([RawCall('m', 'run', 'a.py', 5, ['a', 'b'], 'Base', True)], sibling, depends={'app_a': ['core']})
+        self.assertEqual([('a', 'certain')], [(c.callee, c.certainty) for c in linked])
         self.assertEqual([], graph.callers_of('Jar.get'))
         self.assertEqual(3, len(graph.uncertain_callers_of('Jar.get')) + len(graph.uncertain_callers_of('Base.run')))
         self.assertEqual(['.main'], [e.function for e in graph.entry_points_reaching('Child.run')])
