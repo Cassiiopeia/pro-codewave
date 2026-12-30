@@ -1,4 +1,5 @@
 """Run an installed agent CLI (claude, codex) with no way to read files: it judges only the text we send"""
+import json
 import subprocess
 import tempfile
 from pathlib import Path
@@ -51,3 +52,23 @@ def call_cli(engine: str, model: str, system: str, user: str, cwd: Optional[str]
     # empty folder, not the repository: no project settings or instruction files are picked up
     with tempfile.TemporaryDirectory(prefix='procodewave-llm-') as empty_dir:
         return (runner or _run)(build_command(engine, executable, model), system + '\n\n' + user, empty_dir)
+
+
+def call_cli_json(engine: str, model: str, system: str, user: str, schema: dict,
+                  runner: Optional[Callable] = None) -> tuple:
+    """(answer matching `schema`, {'input_tokens', 'output_tokens'}). Same isolation as call_cli"""
+    if engine != 'claude-cli':
+        raise ValueError('structured answers need claude-cli: ' + engine)
+    executable = safe_which('claude', None)
+    if not executable:
+        raise RuntimeError('claude CLI not found')
+    args = build_command(engine, executable, model)
+    args[args.index('--output-format') + 1] = 'json'
+    args += ['--system-prompt', system, '--json-schema', json.dumps(schema)]
+    with tempfile.TemporaryDirectory(prefix='procodewave-llm-') as empty_dir:
+        done = json.loads((runner or _run)(args, user, empty_dir))
+    if done.get('is_error') or not isinstance(done.get('structured_output'), dict):
+        raise RuntimeError('CLI gave no structured answer')
+    used = done.get('usage') or {}
+    input_tokens = sum(used.get(k, 0) for k in ('input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'))
+    return done['structured_output'], {'input_tokens': input_tokens, 'output_tokens': used.get('output_tokens', 0)}

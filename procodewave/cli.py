@@ -33,8 +33,18 @@ def cmd_review(args: argparse.Namespace) -> int:
         should_use_llm=args.llm, llm_opts=llm_opts or None, meta=None,
         is_config_trusted=args.trust_repo_config,
     )
+    ai_usage = None
+    if args.ai_review:
+        from procodewave.ai.review import run_ai_review
+        from procodewave.core.pipeline import default_base
+        found, ai_usage, ai_notes = run_ai_review(
+            repo_root, args.base or default_base(repo_root, args.head or "HEAD"), args.head or "HEAD",
+            args.ai_review, model=args.llm_model or "sonnet")
+        result.findings += found
+        result.notes += ai_notes
     if args.format == "json":
         text = json.dumps({
+            **({"ai_usage": ai_usage} if ai_usage else {}),
             "profile": result.profile_name,
             "changed_files": result.changed_files,
             "notes": result.notes,
@@ -130,6 +140,8 @@ def _add_review_command(sub, lang: argparse.ArgumentParser) -> None:
     p_rev.add_argument("--llm-engine", choices=["api", "claude-cli", "codex-cli"],
                        help="api (default) or a logged-in agent CLI, read-only")
     p_rev.add_argument("--llm-base-url")
+    p_rev.add_argument("--ai-review", choices=["diff", "context", "deep"],
+                       help="Experimental (#126): AI finds logic bugs with a second check; sends code to Claude")
     p_rev.add_argument("--format", choices=["auto", "text", "md", "json", "sarif"], default="auto",
                        help="auto: colored text on a terminal, Markdown otherwise")
     p_rev.add_argument("--output", help="Write result to FILE (utf-8)")

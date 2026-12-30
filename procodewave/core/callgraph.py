@@ -68,7 +68,7 @@ class CallGraph:
         for line in lines:
             around = [f for f in self.functions.values() if f.file == file and f.line <= line <= f.end_line]
             if around:
-                innermost = min(around, key=lambda f: f.end_line - f.line)
+                innermost = min(around, key=lambda f: (f.end_line - f.line, f.name.startswith('<')))  # a file-level block loses a tie
                 found[innermost.id] = innermost
         return list(found.values())
 

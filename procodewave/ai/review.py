@@ -1,0 +1,64 @@
+"""One change > AI findings. Modes: diff (nothing else), context (+ traced code), deep (may ask for more)"""
+from pathlib import Path
+from typing import Any, Dict, List, Tuple
+
+from procodewave.core.diffutil import parse_diff
+from procodewave.core.finding import Finding
+from procodewave.diff_reader import get_range_diff_text
+from procodewave.engines import joern
+from procodewave.secret_files import withhold_secret_files
+
+from .judge import Session, find_bugs
+from .material import collect
+
+MODES = ('diff', 'context', 'deep')
+_MAXIMUM_DIFF_CHARS = 60_000
+_CONTEXT_BUDGET_CHARS = 60_000
+_DEEP_BUDGET_CHARS = 200_000
+_DEEP_DEPTH = 2
+
+
+def _language_of(paths: List[str]) -> str:
+    """The traced language: the one most changed files are written in"""
+    counts = {language: sum(path.endswith(suffixes) for path in paths)
+              for language, (_, suffixes) in joern.LANGUAGES.items()}
+    best = max(counts, key=counts.get)
+    return best if counts[best] else ''
+
+
+def run_ai_review(repo_root: Path, base: str, head: str, mode: str, model: str = 'sonnet',
+                  engine: str = 'claude-cli') -> Tuple[List[Finding], Dict[str, Any], List[str]]:
+    """(findings, usage, notes). The material is read from the working tree, so check out `head` first"""
+    diff, _, _ = withhold_secret_files(get_range_diff_text(Path(repo_root), base, head), '')
+    notes: List[str] = []
+    if len(diff) > _MAXIMUM_DIFF_CHARS:
+        notes.append(f'AI review: the diff was cut at {_MAXIMUM_DIFF_CHARS} characters')
+        diff = diff[:_MAXIMUM_DIFF_CHARS]
+    paths = [f.path for f in parse_diff(diff) if not f.is_deleted]
+    material, fetch, traced = None, None, {}
+    language = _language_of(paths)
+    if mode != 'diff' and language:
+        graph = joern.build_call_graph(Path(repo_root), language)
+        notes += graph.not_checked
+        is_deep = mode == 'deep'
+        material = collect(repo_root, diff, graph, _DEEP_DEPTH if is_deep else 1,
+                           _DEEP_BUDGET_CHARS if is_deep else _CONTEXT_BUDGET_CHARS)
+        traced = {'functions': len(graph.functions), 'calls': len(graph.calls),
+                  'certain_calls': sum(c.certainty == 'certain' for c in graph.calls)}
+        if is_deep:
+            def fetch(names: List[str]) -> str:
+                before = len(material.parts)
+                for name in names:
+                    for function in material.find(name):
+                        material.add_function(function, 'requested')
+                        material.add_neighbors(function, 1)
+                return '\n'.join(material.parts[before:])
+    session = Session(engine, model)
+    found = find_bugs(session, diff, material.text() if material else '', fetch) if paths else []
+    findings = [Finding(rule_id='ai.logic-bug', severity=item.get('severity', 'medium'), category='defect',
+                        file=item.get('file', ''), line=int(item.get('line') or 0), analyzer='ai',
+                        message=f"{item['failing_input']} > {item['actual']} (expected: {item['expected']})")
+                for item in found if item.get('file') in paths or (material and item.get('file') in
+                                                                  {material.graph.functions[i].file for i in material.shown})]
+    usage = {**session.usage, **traced, 'material_chars': material.used if material else 0}
+    return findings, usage, notes
