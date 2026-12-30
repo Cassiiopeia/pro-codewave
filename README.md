@@ -74,10 +74,11 @@ A change that mixes languages runs every matching analyzer. Java web analysis is
 
 - These are heuristics: expect false positives and misses. It does not replace a human review.
 - Impact tracing is for Java web projects only.
+- Python 2 code is reported as a syntax error.
 
 ### Rules do not find logic bugs
 
-Rules match known patterns. They do not follow what the code is meant to do. On 16 real Python bug fixes (the tuning half of [`bench/`](bench/README.md)) the rules found none. Fewer false findings does not change that.
+Rules match known patterns. They do not follow what the code is meant to do. On 16 real Python bug fixes (the holdout half of [`bench/`](bench/README.md), not used to choose the rules) the rules found none. In 1.8.0 the judged findings on that half went from 243 to 2 and findings in test files from 2152 to 43, which is less noise, not more bugs found. Both remaining judged findings are wrong. The other half was used for tuning.
 
 To have a change read for logic errors, turn on the [AI review](#llm-review): `pro-codewave review --llm`. How many of these bugs it finds is not measured yet.
 
@@ -265,7 +266,7 @@ python -m unittest discover -s tests
 ```
 
 <!-- version-section -->
-## Latest version : v1.7.0 (2026-12-30)
+## Latest version : v1.8.0 (2026-12-30)
 
 [Version history](CHANGELOG.md)
 

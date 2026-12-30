@@ -3,18 +3,24 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+
+## [1.8.0] - 2026-12-30
 Two different kinds of change. New rules that can find bugs the review missed before: version rules and Kotlin (Android). Fewer wrong findings in Python: the `ruff` and `bandit` change, which finds no additional bugs.
 
-Rules alone still find few bugs. On the Python test set (tuning half, 16 real bug fixes) they found 0 of 16, before and after this release. For bugs in program logic, turn on the AI review (`--llm`).
+Rules alone do not find logic bugs. On the holdout half of the Python test set (16 real bug fixes, not used to choose the rules) they found 0 of 16, before and after this release. For bugs in program logic, turn on the AI review (`--llm`).
 
 ### Added
 - Six version rules for Python (`version-rules`): Elasticsearch 8 wildcard delete, pandas 2.0 `append`, Pydantic 2 required `Optional`, SQLAlchemy 2.0 `engine.execute`, PyYAML 6 `yaml.load`, httpx 0.28 `app`/`proxies`. A call is reported only when the version in use is known from the repository, the change is stated on an official page and the call matches. Limit: an object is recognized only when the same file creates it, so one passed in or imported from another file is not reported (#140).
 - Kotlin (Android) analyzer (`kotlin-android`, #132): exported components that pass outside input to a dangerous call, unsafe WebView settings, leaked screens, `runBlocking` on the main thread, coroutines that nothing cancels, and (with Joern) blocking work a screen reaches through other files. It runs only in repositories with an `AndroidManifest.xml`. Rules without a hand-checked real finding are reported as low. Limits: on seven public apps it reported 4 places in total (one checker, rules tuned on those apps), the miss rate is not measured, and the cross-file main-thread rule found nothing in a real app.
 
 ### Changed
-- Python review reports far fewer style and test remarks (#151). `ruff` now runs a fixed list of failure rules, whatever the project's lint settings are, and `bandit` runs only rules that name a concrete risk and skips test files. On the same test set, findings judged wrong went from 277 to 1 (7 more are disputed). This lowers wrong findings; it does not find more bugs. To get style rules back, set the `ruff` and `bandit` commands in your user config (see README).
+- Python review reports far fewer style and test remarks (#151). `ruff` now runs a fixed list of failure rules, whatever the project's lint settings are, and `bandit` runs only rules that name a concrete risk and skips test files. On the holdout half, judged findings went from 243 to 2 and findings in test files from 2152 to 43. Both remaining judged findings are wrong: Python 2 code reported as a syntax error. The tuning half was used to choose the rules (wrong findings there: 277 to 1, 7 disputed). This lowers wrong findings; it does not find more bugs. To get style rules back, set the `ruff` and `bandit` commands in your user config (see README).
 - Python findings from `ruff` are no longer all `low`: code that cannot compile is `high`, code that raises when the line runs is `medium` (test files stay `low`). With `fail_on: high` or `medium` such a finding now fails the run.
 - Rules the installed `ruff` or `bandit` does not know are left out and listed in the report, and files a tool could not scan are named (#151).
+
+### Known limits
+- Python 2 code is reported as a syntax error.
+- `bandit` 1.7.9 and 1.8.0 on Python 3.14 cannot scan files; the report says `could not scan`.
 
 ## [1.7.0] - 2026-12-30
 ### Fixed
