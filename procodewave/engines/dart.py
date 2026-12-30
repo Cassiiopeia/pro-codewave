@@ -294,6 +294,7 @@ def build_call_graph(repo_dir: Path, fetch_packages: bool = False) -> CallGraph:
             builder = _DartGraph(server, mirror)
             builder.read_symbols()
             builder.read_parents()
+            graph.parents = builder.parents
             raw_calls = builder.raw_calls()
             graph.functions = builder.symbols.functions
             graph.calls = link_calls(raw_calls, graph.functions, builder.parents,

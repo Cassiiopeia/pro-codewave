@@ -9,7 +9,7 @@ from typing import Callable, Dict, List, Set
 from procodewave.core.callgraph import CallGraph
 from procodewave.core.lines import split_lines
 from procodewave.diff_reader import run_git
-from procodewave.engines import joern
+from procodewave.engines import tracers
 from procodewave.secret_files import is_secret_path
 
 # git quotes a name holding a tab, quote, backslash or control character
@@ -80,13 +80,13 @@ def parse_changes(diff_text: str) -> List[Change]:
 
 
 def read_base(repo_root: Path, base: str, head: str, changes: List[Change], language: str,
-              tracer: Callable[[Path, str], CallGraph] = joern.build_call_graph) -> BaseVersion:
+              tracer: Callable[[Path, str], CallGraph] = tracers.build_graph) -> BaseVersion:
     """Old versions of the changed files > the same tracer. Blobs only: no checkout, so no hook or filter runs"""
     if base.startswith('-') or head.startswith('-'):
         raise ValueError(f'A ref cannot start with `-`: {base} {head}')
     merged = run_git(repo_root, ['merge-base', base, head])
     revision = merged.stdout.strip() if merged.returncode == 0 else base
-    suffixes = joern.LANGUAGES[language][1]
+    suffixes = tracers.suffixes_of(language)
     lines: Dict[str, List[str]] = {}
     unreadable: Dict[str, str] = {}
     with tempfile.TemporaryDirectory(prefix='procodewave-base-') as folder:
@@ -106,14 +106,10 @@ def read_base(repo_root: Path, base: str, head: str, changes: List[Change], lang
             target.write_text(blob.stdout, encoding='utf-8')
             lines[path] = split_lines(blob.stdout)
         graph = tracer(Path(folder), language) if lines else CallGraph('none', language)
+    if not graph.functions and graph.not_checked:
+        # a tracer that failed must not make every function look new
+        unreadable.update({path: graph.not_checked[0] for path in lines})
     return BaseVersion(graph, lines, unreadable)
-
-
-def other_languages(changes: List[Change], language: str) -> List[str]:
-    """Other languages of the same tracer that the change also touches"""
-    paths = [c.new_path or c.old_path for c in changes]
-    return [other for other, (_, suffixes) in joern.LANGUAGES.items()
-            if other != language and any(p.endswith(suffixes) for p in paths)]
 
 
 def merge_graphs(graphs: List[CallGraph]) -> CallGraph:

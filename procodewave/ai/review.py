@@ -5,7 +5,7 @@ from typing import Any, Dict, List, Tuple
 from procodewave.core.diffutil import parse_diff
 from procodewave.core.finding import Finding
 from procodewave.diff_reader import get_range_diff_text
-from procodewave.engines import joern
+from procodewave.engines import tracers
 from procodewave.repository import get_procodewave_home
 from procodewave.secret_files import withhold_secret_files
 
@@ -24,10 +24,7 @@ _DEEP_DEPTH = 2
 
 def _language_of(paths: List[str]) -> str:
     """The traced language: the one most changed files are written in"""
-    counts = {language: sum(path.endswith(suffixes) for path in paths)
-              for language, (_, suffixes) in joern.LANGUAGES.items()}
-    best = max(counts, key=counts.get)
-    return best if counts[best] else ''
+    return next(iter(tracers.languages_of(paths)), '')
 
 
 def _as_finding(item: Dict[str, Any]) -> Finding:
@@ -52,7 +49,7 @@ def run_ai_review(repo_root: Path, base: str, head: str, mode: str, model: str =
     material, fetch, libraries, traced = None, None, None, {}
     language = _language_of(paths)
     if mode != 'diff' and language:
-        graph = joern.build_call_graph(Path(repo_root), language)
+        graph = tracers.build_graph(Path(repo_root), language)
         notes += graph.not_checked
         is_deep = mode == 'deep'
         material = collect(repo_root, diff, graph, _DEEP_DEPTH if is_deep else 1,
