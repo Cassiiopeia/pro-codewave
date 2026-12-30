@@ -6,10 +6,32 @@ import warnings
 from typing import Callable, Dict, Iterator, List, Optional, Set, Tuple
 
 Span = Tuple[int, int]  # first and last line that make the problem
-_SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Module)
+_FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
+_SCOPES = _FUNCTIONS + (ast.ClassDef, ast.Module)
 # methods and indexers after which a DataFrame or an Engine is still one
 _KEEPS_TYPE = {'append', 'assign', 'astype', 'copy', 'drop', 'drop_duplicates', 'dropna', 'execution_options',
                'fillna', 'join', 'loc', 'iloc', 'merge', 'rename', 'reset_index', 'set_index', 'sort_index', 'sort_values'}
+# code under these expects the failure, so it is not reported
+_EXPECTING = {'raises', 'assertRaises', 'assertRaisesRegex', 'suppress', 'warns', 'deprecated_call'}
+_SKIPPING = {'skip', 'skipif', 'skipIf', 'skipUnless', 'xfail'}
+_CATCH_ALL = {'Exception', 'BaseException'}
+
+
+def _last_name(node: Optional[ast.AST]) -> str:
+    if isinstance(node, ast.Call):
+        node = node.func
+    if isinstance(node, ast.Attribute):
+        return node.attr
+    return node.id if isinstance(node, ast.Name) else ''
+
+
+def _asks_for_version(test: ast.expr) -> bool:
+    """`if pd.__version__ < "2":`, `if hasattr(df, "append"):` and the like."""
+    for node in ast.walk(test):
+        name = node.attr if isinstance(node, ast.Attribute) else node.id if isinstance(node, ast.Name) else ''
+        if name in ('hasattr', 'getattr') or 'version' in name.lower():
+            return True
+    return False
 
 
 class Module:
@@ -21,41 +43,70 @@ class Module:
             self.tree = ast.parse(source)
         self.imports: Dict[str, str] = {}
         self.scope_of: Dict[ast.AST, ast.AST] = {}
+        self.parent_of: Dict[ast.AST, ast.AST] = {}
         self.values: Dict[Tuple[ast.AST, str], List[Optional[ast.expr]]] = {}
+        self._ambiguous: Set[str] = set()
         self._index(self.tree, self.tree)
 
     def _index(self, node: ast.AST, scope: ast.AST) -> None:
         for child in ast.iter_child_nodes(node):
             self.scope_of[child] = scope
-            if isinstance(child, ast.Import):
-                for alias in child.names:
-                    bound = alias.asname or alias.name.split('.')[0]
-                    self.imports[bound] = alias.name if alias.asname else bound
-            elif isinstance(child, ast.ImportFrom) and child.module and not child.level:
-                for alias in child.names:
-                    self.imports[alias.asname or alias.name] = f'{child.module}.{alias.name}'
-            elif isinstance(child, ast.Assign):
-                for target in child.targets:
-                    self._bind(scope, target, child.value)
-            elif isinstance(child, ast.AnnAssign) and child.value is not None:
-                self._bind(scope, child.target, child.value)
-            elif isinstance(child, ast.withitem) and child.optional_vars is not None:
-                self._bind(scope, child.optional_vars, child.context_expr)
-            elif isinstance(child, (ast.For, ast.AsyncFor)):
-                self._bind(scope, child.target, None)
-            elif isinstance(child, ast.arg):
-                self.values.setdefault((scope, child.arg), []).append(None)
+            self.parent_of[child] = node
+            self._record(child, scope)
             self._index(child, child if isinstance(child, _SCOPES) else scope)
 
+    def _record(self, node: ast.AST, scope: ast.AST) -> None:
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                bound = alias.asname or alias.name.split('.')[0]
+                self._import(bound, alias.name if alias.asname else bound)
+        elif isinstance(node, ast.ImportFrom):
+            for alias in node.names:
+                # a relative import is some other module of this project
+                self._import(alias.asname or alias.name, f'{"." * node.level}{node.module or ""}.{alias.name}')
+        elif isinstance(node, ast.Assign):
+            for target in node.targets:
+                self._bind(scope, target, node.value)
+        elif isinstance(node, ast.AnnAssign) and node.value is not None:
+            self._bind(scope, node.target, node.value)
+        elif isinstance(node, ast.withitem) and node.optional_vars is not None:
+            self._bind(scope, node.optional_vars, node.context_expr)
+        elif isinstance(node, ast.arg):
+            self._add(scope, node.arg, None)
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            self._add(scope, node.name, None)
+        elif isinstance(node, ast.ExceptHandler) and node.name:
+            self._add(scope, node.name, None)
+        elif isinstance(node, (ast.Global, ast.Nonlocal)):
+            self._ambiguous.update(node.names)
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Store):
+            # every other way to set a name (for, +=, :=, unpacking) makes it unknown
+            parent = self.parent_of.get(node)
+            if not isinstance(parent, (ast.Assign, ast.AnnAssign, ast.withitem)):
+                self._add(scope, node.id, None)
+
+    def _import(self, bound: str, target: str) -> None:
+        # `try: from pydantic.v1 import X / except: from pydantic import X` could be either
+        if self.imports.setdefault(bound, target) != target:
+            self._ambiguous.add(bound)
+
+    def _add(self, scope: ast.AST, name: str, value: Optional[ast.expr]) -> None:
+        self.values.setdefault((scope, name), []).append(value)
+
     def _bind(self, scope: ast.AST, target: ast.AST, value: Optional[ast.expr]) -> None:
-        if isinstance(target, (ast.Tuple, ast.List)):
-            for item in target.elts:
+        if isinstance(target, (ast.Tuple, ast.List, ast.Starred)):
+            for item in getattr(target, 'elts', [getattr(target, 'value', None)]):
                 self._bind(scope, item, None)
             return
         name = self._key(target)
         if name and not self._is_update(name, value):
-            # `self.x` is shared by the methods of the file
-            self.values.setdefault((self.tree if '.' in name else scope, name), []).append(value)
+            self._add(self._class_of(scope) if '.' in name else scope, name, value)
+
+    def _class_of(self, scope: ast.AST) -> ast.AST:
+        """`self.x` is shared by the methods of one class."""
+        while not isinstance(scope, (ast.ClassDef, ast.Module)):
+            scope = self.scope_of.get(scope, self.tree)
+        return scope
 
     def _is_update(self, name: str, value: Optional[ast.expr]) -> bool:
         """`df = df.append(row)` or `df = df.loc[mask]`: the name keeps what it was built from."""
@@ -66,9 +117,8 @@ class Module:
             if isinstance(value, ast.Call):
                 value = value.func
                 continue
-            if isinstance(value, ast.Attribute):
-                if value.attr not in _KEEPS_TYPE:
-                    return False
+            if isinstance(value, ast.Attribute) and value.attr not in _KEEPS_TYPE:
+                return False
             value = value.value
             steps += 1
         return steps > 0 and value is not None and self._key(value) == name
@@ -81,25 +131,68 @@ class Module:
             return 'self.' + node.attr
         return ''
 
+    def lookup(self, name: str, at: ast.AST) -> Optional[List[Optional[ast.expr]]]:
+        """Bindings of the nearest scope that sets the name, the way Python resolves it."""
+        scope = self.scope_of.get(at, self.tree)
+        if '.' in name:
+            return self.values.get((self._class_of(scope), name), [None])
+        innermost = scope
+        while True:
+            # a class body is not visible from the functions inside it
+            if scope is innermost or not isinstance(scope, ast.ClassDef):
+                found = self.values.get((scope, name))
+                if found is not None:
+                    return found
+            if scope is self.tree:
+                return None
+            scope = self.scope_of.get(scope, self.tree)
+
     def value_of(self, node: ast.expr, at: ast.AST) -> Optional[ast.expr]:
         """The single expression a name holds; None when reassigned, a parameter or unknown."""
         name = self._key(node)
-        if not name:
+        if not name or name in self._ambiguous:
             return None
-        for scope in (self.scope_of.get(at, self.tree), self.tree):
-            found = self.values.get((scope, name))
-            if found is not None:
-                return found[0] if len(found) == 1 else None
-        return None
+        found = self.lookup(name, at)
+        return found[0] if found and len(found) == 1 else None
 
     def dotted(self, node: ast.AST) -> str:
         """`pd.DataFrame` -> `pandas.DataFrame`; '' when the root is not an imported name."""
         if isinstance(node, ast.Attribute):
             root = self.dotted(node.value)
             return f'{root}.{node.attr}' if root else ''
-        if isinstance(node, ast.Name) and (self.tree, node.id) not in self.values:
+        if isinstance(node, ast.Name) and node.id not in self._ambiguous and self.lookup(node.id, node) is None:
             return self.imports.get(node.id, '')
         return ''
+
+    def is_expected(self, node: ast.AST, errors: Set[str]) -> bool:
+        """The code already allows for the failure: it is tested for, caught, or guarded by a version check."""
+        child = node
+        while child in self.parent_of:
+            parent = self.parent_of[child]
+            if isinstance(parent, (ast.With, ast.AsyncWith)):
+                if any(_last_name(item.context_expr) in _EXPECTING for item in parent.items):
+                    return True
+            elif isinstance(parent, ast.Try) and child in parent.body:
+                if any(self._catches(handler, errors) for handler in parent.handlers):
+                    return True
+            elif isinstance(parent, (ast.If, ast.IfExp, ast.While)) and child is not parent.test:
+                if _asks_for_version(parent.test):
+                    return True
+            elif isinstance(parent, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                if any(_last_name(decorator) in _SKIPPING for decorator in parent.decorator_list):
+                    return True
+            child = parent
+        return False
+
+    @staticmethod
+    def _catches(handler: ast.ExceptHandler, errors: Set[str]) -> bool:
+        # a handler that raises again does not make the failure go away
+        if any(isinstance(statement, ast.Raise) for statement in handler.body):
+            return False
+        if handler.type is None:
+            return True
+        types = handler.type.elts if isinstance(handler.type, ast.Tuple) else [handler.type]
+        return any(_last_name(kind) in errors | _CATCH_ALL for kind in types)
 
     def built_from(self, node: ast.expr, at: ast.AST) -> str:
         value = self.value_of(node, at)
@@ -123,10 +216,6 @@ class Module:
         return self.literal_parts(self.value_of(node, at), at, depth + 1)
 
 
-def _span(node: ast.AST) -> Span:
-    return node.lineno, getattr(node, 'end_lineno', None) or node.lineno
-
-
 def _keywords(call: ast.Call) -> Set[str]:
     return {keyword.arg for keyword in call.keywords if keyword.arg}
 
@@ -135,7 +224,7 @@ def _method_calls(module: Module, *names: str) -> Iterator[ast.Call]:
     return (c for c in module.calls() if isinstance(c.func, ast.Attribute) and c.func.attr in names)
 
 
-def elasticsearch_wildcard_delete(module: Module) -> Iterator[Span]:
+def elasticsearch_wildcard_delete(module: Module) -> Iterator[ast.Call]:
     clients = ('elasticsearch.Elasticsearch', 'elasticsearch.AsyncElasticsearch')
     for call in _method_calls(module, 'delete'):
         indices = call.func.value  # type: ignore[attr-defined]
@@ -145,34 +234,30 @@ def elasticsearch_wildcard_delete(module: Module) -> Iterator[Span]:
         index = next((k.value for k in call.keywords if k.arg == 'index'), call.args[0] if call.args else None)
         parts = module.literal_parts(index, call)
         if any('*' in part for part in parts) or parts == ['_all']:
-            yield _span(call)
+            yield call
+
+
+# the pandas callables that return one DataFrame or Series (read_html returns a list)
+_PANDAS_MAKERS = {'pandas.' + name for name in (
+    'DataFrame', 'Series', 'read_csv', 'read_table', 'read_fwf', 'read_excel', 'read_json', 'read_parquet',
+    'read_feather', 'read_orc', 'read_sql', 'read_sql_query', 'read_sql_table')}
 
 
 def _is_pandas_object(module: Module, node: ast.expr, at: ast.AST) -> bool:
-    built = module.built_from(node, at)
-    return built in ('pandas.DataFrame', 'pandas.Series') or built.startswith('pandas.read_')
+    value = module.value_of(node, at)
+    if not (isinstance(value, ast.Call) and module.dotted(value.func) in _PANDAS_MAKERS):
+        return False
+    # these arguments turn the result into a reader or a dict of frames
+    if _keywords(value) & {'chunksize', 'iterator'}:
+        return False
+    sheet = next((k.value for k in value.keywords if k.arg == 'sheet_name'), None)
+    return sheet is None or (isinstance(sheet, ast.Constant) and isinstance(sheet.value, (str, int)))
 
 
-def pandas_append(module: Module) -> Iterator[Span]:
+def pandas_append(module: Module) -> Iterator[ast.Call]:
     for call in _method_calls(module, 'append'):
         if _is_pandas_object(module, call.func.value, call):  # type: ignore[attr-defined]
-            yield _span(call)
-
-
-def _has_text_column(module: Module, node: ast.expr, at: ast.AST) -> bool:
-    value = module.value_of(node, at)
-    if not (isinstance(value, ast.Call) and module.dotted(value.func) == 'pandas.DataFrame'
-            and value.args and isinstance(value.args[0], ast.Dict)):
-        return False
-    return any(isinstance(column, ast.List) and column.elts
-               and all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in column.elts)
-               for column in value.args[0].values)
-
-
-def pandas_numeric_only(module: Module) -> Iterator[Span]:
-    for call in _method_calls(module, 'mean', 'median', 'std', 'var', 'prod', 'skew', 'sem'):
-        if 'numeric_only' not in _keywords(call) and _has_text_column(module, call.func.value, call):  # type: ignore[attr-defined]
-            yield _span(call)
+            yield call
 
 
 def _is_optional(module: Module, annotation: ast.expr) -> bool:
@@ -182,53 +267,72 @@ def _is_optional(module: Module, annotation: ast.expr) -> bool:
     return isinstance(annotation, ast.Subscript) and module.dotted(annotation.value) == 'typing.Optional'
 
 
-def pydantic_optional_required(module: Module) -> Iterator[Span]:
+def pydantic_optional_required(module: Module) -> Iterator[ast.Call]:
     """An `Optional` field without default that a constructor call in the same file leaves out."""
     required: Dict[str, List[str]] = {}
     for node in module.tree.body:  # type: ignore[attr-defined]
         if not (isinstance(node, ast.ClassDef) and [module.dotted(b) for b in node.bases] == ['pydantic.BaseModel']):
             continue
-        # model configuration or aliases change which keywords are accepted
-        if any(isinstance(item, ast.Assign) for item in node.body):
+        # validators, __init__, configuration and aliases can all fill a field or rename it
+        if node.decorator_list or node.keywords or not all(
+                isinstance(item, (ast.AnnAssign, ast.Pass)) or
+                (isinstance(item, ast.Expr) and isinstance(item.value, ast.Constant)) for item in node.body):
             continue
         required[node.name] = [item.target.id for item in node.body
                                if isinstance(item, ast.AnnAssign) and item.value is None
                                and isinstance(item.target, ast.Name) and _is_optional(module, item.annotation)]
     for call in module.calls():
-        fields = required.get(call.func.id) if isinstance(call.func, ast.Name) else None
+        # the name must still mean the class defined above
+        bindings = module.lookup(call.func.id, call) if isinstance(call.func, ast.Name) else None
+        is_class = bindings == [None] and bindings is module.lookup(call.func.id, module.tree)
+        fields = required.get(call.func.id) if is_class else None
         if not fields or call.args or any(k.arg is None for k in call.keywords):
             continue
         if set(fields) - _keywords(call):
-            yield _span(call)
+            yield call
 
 
-def sqlalchemy_engine_execute(module: Module) -> Iterator[Span]:
+def sqlalchemy_engine_execute(module: Module) -> Iterator[ast.Call]:
     builders = ('sqlalchemy.create_engine', 'sqlalchemy.engine.create_engine')
     for call in _method_calls(module, 'execute'):
         if module.built_from(call.func.value, call) in builders:  # type: ignore[attr-defined]
-            yield _span(call)
+            yield call
 
 
-def yaml_load_without_loader(module: Module) -> Iterator[Span]:
+def yaml_load_without_loader(module: Module) -> Iterator[ast.Call]:
     for call in module.calls():
         if (module.dotted(call.func) in ('yaml.load', 'yaml.load_all') and len(call.args) == 1
                 and not isinstance(call.args[0], ast.Starred)
                 and not any(k.arg in (None, 'Loader') for k in call.keywords)):
-            yield _span(call)
+            yield call
 
 
-def httpx_removed_arguments(module: Module) -> Iterator[Span]:
+def httpx_removed_arguments(module: Module) -> Iterator[ast.Call]:
     clients = ('httpx.Client', 'httpx.AsyncClient')
     functions = tuple('httpx.' + n for n in ('get', 'post', 'put', 'patch', 'delete', 'head', 'options', 'request', 'stream'))
     for call in module.calls():
         name = module.dotted(call.func)
         removed = {'app', 'proxies'} if name in clients else {'proxies'} if name in functions else set()
         if removed & _keywords(call):
-            yield _span(call)
+            yield call
 
 
-CHECKS: Dict[str, Callable[[Module], Iterator[Span]]] = {
-    check.__name__: check for check in (
-        elasticsearch_wildcard_delete, pandas_append, pandas_numeric_only, pydantic_optional_required,
-        sqlalchemy_engine_execute, yaml_load_without_loader, httpx_removed_arguments)
+_Check = Callable[[Module], Iterator[ast.Call]]
+# check, and the errors that make a surrounding `except` mean the failure is handled
+CHECKS: Dict[str, Tuple[_Check, Set[str]]] = {
+    check.__name__: (check, errors) for check, errors in (
+        (elasticsearch_wildcard_delete, {'ApiError', 'BadRequestError', 'RequestError', 'TransportError',
+                                         'ElasticsearchException'}),
+        (pandas_append, {'AttributeError'}),
+        (pydantic_optional_required, {'ValidationError', 'ValueError'}),
+        (sqlalchemy_engine_execute, {'AttributeError'}),
+        (yaml_load_without_loader, {'TypeError'}),
+        (httpx_removed_arguments, {'TypeError'}))
 }
+
+
+def find_broken_calls(module: Module, name: str) -> Iterator[Span]:
+    check, errors = CHECKS[name]
+    for call in check(module):
+        if not module.is_expected(call, errors):
+            yield call.lineno, getattr(call, 'end_lineno', None) or call.lineno

@@ -13,6 +13,8 @@ _LOCK_FILES = ('uv.lock', 'poetry.lock', 'Pipfile.lock')
 _REQUIREMENTS = re.compile(r'^requirements[\w.-]*\.txt$')
 # installed dependencies mention settings in their own docs
 _VENDORED = {'.venv', 'venv', 'site-packages'}
+# other places a project may declare packages; if one names it we do not know the version
+_OTHER_DECLARATIONS = ('setup.py', 'setup.cfg', 'Pipfile', 'environment.yml')
 _COMPOSE = re.compile(r'^(?:docker-)?compose[\w.-]*\.ya?ml$')
 _IMAGE = re.compile(r'^\s*(?:-\s*)?image:\s*["\']?([^\s"\'#]+)')
 
@@ -69,7 +71,13 @@ class Versions:
                 if any(hit is None for hit in found) or len({hit.parts for hit in found}) > 1:
                     return None
                 return found[0]
+            if any(self._mentions((directory / f).as_posix(), name) for f in files if f in _OTHER_DECLARATIONS):
+                return None
         return None
+
+    def _mentions(self, path: str, name: str) -> bool:
+        return any(_normalize(word) == name for line in self.read(path)
+                   for word in re.findall(r'[A-Za-z0-9][\w.-]*', line))
 
     def _scan(self, path: str, name: str) -> List[Optional[Version]]:
         lines = self.read(path)
@@ -114,25 +122,29 @@ class Versions:
 
     @staticmethod
     def _scan_declarations(path: str, lines: List[str], name: str) -> List[Optional[Version]]:
-        """`pkg==1.2` is exact; `pkg>=1.2` gives the floor; anything else is unknown."""
+        """`pkg==1.2` is exact; `pkg>=1.2` gives the floor; anything else that names it is unknown."""
         is_toml = path.endswith('.toml')
         found: List[Optional[Version]] = []
         for number, line in enumerate(lines, 1):
             text = line.split('#')[0].strip()
-            if is_toml:
-                text = text.strip(',').strip('"\'')
-            match = re.match(r'([A-Za-z0-9][\w.-]*)\s*(?:\[[^\]]*\])?\s*((?:[=<>!~].*)?)$', text.split(';')[0].strip())
-            if not match or _normalize(match.group(1)) != name:
-                continue
-            spec = match.group(2).strip()
-            if is_toml and spec.startswith('= '):  # poetry table syntax
-                spec = ''
-            bound = re.search(r'(==|>=|~=)\s*(\d+(?:\.\d+)*)', spec)
-            if not bound:
-                found.append(None)
-                continue
-            shown = bound.group(2) if bound.group(1) == '==' else bound.group(1) + bound.group(2)
-            found.append(Version(parse_version(bound.group(2)) or (), shown, path, number))
+            if not is_toml:
+                declarations = [text]
+            elif re.match(r'["\']?([\w.-]+)["\']?\s*=', text) and \
+                    _normalize(re.match(r'["\']?([\w.-]+)', text).group(1)) == name:
+                declarations = [name]  # table syntax (poetry): the constraint is not read
+            else:
+                # every quoted string, so `dependencies = ["a>=1", "b"]` on one line is read too
+                declarations = [a or b for a, b in re.findall(r'"([^"]*)"|\'([^\']*)\'', text)]
+            for declaration in declarations:
+                match = re.match(r'([A-Za-z0-9][\w.-]*)\s*(?:\[[^\]]*\])?\s*(.*)$', declaration.split(';')[0].strip())
+                if not match or _normalize(match.group(1)) != name:
+                    continue
+                bound = re.match(r'(==|>=|~=)\s*(\d+(?:\.\d+)*)', match.group(2))
+                if not bound:
+                    found.append(None)
+                    continue
+                shown = bound.group(2) if bound.group(1) == '==' else bound.group(1) + bound.group(2)
+                found.append(Version(parse_version(bound.group(2)) or (), shown, path, number))
         return found
 
     # server images

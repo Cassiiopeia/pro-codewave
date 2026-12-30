@@ -13,7 +13,7 @@ from procodewave.core.diffutil import parse_diff
 from procodewave.core.finding import Finding
 from procodewave.i18n import t
 
-from .python_calls import CHECKS, Module
+from .python_calls import Module, find_broken_calls
 from .resolve import Version, Versions
 
 CATALOG_PATH = Path(__file__).with_name('catalog.json')
@@ -56,7 +56,7 @@ class VersionRulesAnalyzer(Analyzer):
             return []
         findings: List[Finding] = []
         for rule in rules:
-            spans = [span for span in CHECKS[rule['check']](module)
+            spans = [span for span in find_broken_calls(module, rule['check'])
                      if added.intersection(range(span[0], span[1] + 1))]
             if not spans:
                 continue

@@ -40,28 +40,7 @@
     },
     "allows": {
      "requirements.txt": "pandas==2.1.0\n",
-     "app.py": "import pandas as pd\n\nrows = pd.Series([1])\nrows = rows.tolist()\nrows.append(2)\ndf = pd.concat([pd.DataFrame(rows)])\n"
-    }
-   }
-  },
-  {
-   "id": "pandas.numeric-only-default",
-   "check": "pandas_numeric_only",
-   "changed_in": "2.0",
-   "severity": "high",
-   "message": "numeric_only now defaults to False, so this reduction raises on the text column. Pass numeric_only=True.",
-   "url": "https://pandas.pydata.org/docs/whatsnew/v2.0.0.html",
-   "quote": "numeric_only now defaults to False",
-   "checked": "2026-12-30",
-   "package": "pandas",
-   "samples": {
-    "catches": {
-     "requirements.txt": "pandas==2.1.0\n",
-     "app.py": "import pandas as pd\n\ndf = pd.DataFrame({\"name\": [\"a\"], \"score\": [1]})\nprint(df.mean())\n"
-    },
-    "allows": {
-     "requirements.txt": "pandas==2.1.0\n",
-     "app.py": "import pandas as pd\n\ndf = pd.DataFrame({\"name\": [\"a\"], \"score\": [1]})\nprint(df.mean(numeric_only=True))\n"
+     "app.py": "import pandas as pd\n\nrows = pd.Series([1])\nrows = rows.tolist()\nrows.append(2)\ndf = pd.concat([pd.DataFrame(rows)])\n\ntables = pd.read_html(\"a.html\")\ntables.append(1)\n\n\ndef outer():\n    df = []\n\n    def inner():\n        df.append(1)\n\n    return inner\n\n\ndef guarded():\n    frame = pd.DataFrame()\n    if pd.__version__ < \"2\":\n        frame.append({})\n    try:\n        frame.append({})\n    except AttributeError:\n        pass\n"
     }
    }
   },
@@ -82,7 +61,7 @@
     },
     "allows": {
      "requirements.txt": "pydantic==2.5.0\n",
-     "app.py": "from typing import Optional\n\nfrom pydantic import BaseModel\n\n\nclass User(BaseModel):\n    name: str\n    note: Optional[str] = None\n\n\nuser = User(name=\"a\")\n"
+     "app.py": "from typing import Optional\n\nfrom pydantic import BaseModel\n\n\nclass User(BaseModel):\n    name: str\n    note: Optional[str] = None\n\n\nuser = User(name=\"a\")\n\n\nclass Filled(BaseModel):\n    note: Optional[str]\n\n    @model_validator(mode=\"before\")\n    def fill(cls, data):\n        return {\"note\": None, **data}\n\n\nclass Custom(BaseModel):\n    note: Optional[str]\n\n    def __init__(self, **data):\n        super().__init__(note=None, **data)\n\n\nFilled()\nCustom()\n"
     }
    }
   },
@@ -124,7 +103,7 @@
     },
     "allows": {
      "requirements.txt": "PyYAML==6.0.1\n",
-     "app.py": "import yaml\n\nconfig = yaml.safe_load(open(\"a.yml\"))\n"
+     "app.py": "import yaml\n\nconfig = yaml.safe_load(open(\"a.yml\"))\n\n\ndef parse(yaml):\n    return yaml.load(\"a\")\n\n\ndef test_old_call(pytest):\n    with pytest.raises(TypeError):\n        yaml.load(\"a\")\n"
     }
    }
   },
