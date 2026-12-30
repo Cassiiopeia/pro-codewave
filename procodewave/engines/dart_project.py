@@ -6,9 +6,10 @@ import re
 import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Set
 from urllib.parse import unquote, urlparse
 
+from procodewave.engines.dart_fetch import fetch_package
 from procodewave.repository_files import SKIP_DIRS
 
 # Flutter keeps links and copies of packages in these
@@ -25,6 +26,9 @@ class Mirror:
     missing_packages: List[str] = field(default_factory=list)
     has_flutter_sdk: bool = False
     needs_flutter: bool = False
+    fetched_packages: int = 0
+    # unit (repository relative package folder, '.' for the root) > (package name, declared dependencies)
+    repository_packages: Dict[str, tuple] = field(default_factory=dict)
 
 
 def _walk(repo: Path, name_matches) -> List[Path]:
@@ -64,6 +68,20 @@ def _language_of(pubspec_text: str) -> str:
     return found[1] if found else _DEFAULT_LANGUAGE
 
 
+def declared_dependencies(pubspec_text: str) -> Set[str]:
+    """Names under `dependencies:` and `dev_dependencies:`"""
+    found: Set[str] = set()
+    is_dependency_block = False
+    for line in pubspec_text.split('\n'):
+        if line and not line[0].isspace() and not line.startswith('#'):
+            is_dependency_block = line.split(':')[0] in ('dependencies', 'dev_dependencies')
+        elif is_dependency_block:
+            entry = re.match(r'^  ([A-Za-z0-9_]+):', line)
+            if entry:
+                found.add(entry[1])
+    return found
+
+
 def _own_packages(repo: Path, mirror: Mirror) -> Dict[str, Dict[str, str]]:
     packages = {}
     for pubspec in sorted(_walk(repo, lambda n: n == 'pubspec.yaml'), key=lambda p: len(p.parts)):
@@ -71,6 +89,9 @@ def _own_packages(repo: Path, mirror: Mirror) -> Dict[str, Dict[str, str]]:
         name = re.search(r'^name:\s*([A-Za-z0-9_]+)', text, re.M)
         if re.search(r'^\s+flutter:\s*\n\s+sdk:\s*flutter', text, re.M):
             mirror.needs_flutter = True
+        if name:
+            folder = pubspec.parent.relative_to(repo).as_posix()
+            mirror.repository_packages[folder] = (name[1], declared_dependencies(text))
         if name and name[1] not in packages:
             target = mirror.root / pubspec.parent.relative_to(repo)
             packages[name[1]] = _entry(name[1], target, _language_of(text))
@@ -103,8 +124,8 @@ def _walk_configs(repo: Path) -> List[Path]:
     return [c for c in configs if c.is_file() and not c.is_symlink()]
 
 
-def _locked_packages(repo: Path, mirror: Mirror, packages: Dict[str, Dict[str, str]]) -> None:
-    """Exact versions from pubspec.lock that are already in the pub cache"""
+def _locked_packages(repo: Path, mirror: Mirror, packages: Dict[str, Dict[str, str]], fetch_cache: Optional[Path]) -> None:
+    """Exact versions from pubspec.lock: from the pub cache, else downloaded when `fetch_cache` is given"""
     hosted = _pub_cache() / 'hosted' / 'pub.dev'
     missing = set()
     for lock in _walk(repo, lambda n: n == 'pubspec.lock'):
@@ -115,7 +136,17 @@ def _locked_packages(repo: Path, mirror: Mirror, packages: Dict[str, Dict[str, s
             if name in packages or not version or not _PACKAGE_NAME.match(name) or 'source: sdk' in block:
                 continue
             target = hosted / f'{name}-{version[1]}'
-            if 'source: hosted' in block and _VERSION.match(version[1]) and (target / 'lib').is_dir():
+            is_hosted = 'source: hosted' in block and bool(_VERSION.match(version[1]))
+            if is_hosted and not (target / 'lib').is_dir() and fetch_cache:
+                digest = re.search(r'^      sha256:\s*"?([0-9a-f]{64})"?', block, re.M)
+                is_pub_dev = re.search(r'^      url:\s*"?https://pub\.(?:dev|dartlang\.org)/?"?\s*$', block, re.M)
+                fetched = fetch_package(name, version[1], digest[1], fetch_cache) if digest and is_pub_dev else None
+                if fetched:
+                    target = fetched
+                    mirror.fetched_packages += 1
+                    if not (target / 'lib').is_dir():
+                        continue  # native code only: no Dart types to resolve
+            if is_hosted and (target / 'lib').is_dir():
                 pubspec = target / 'pubspec.yaml'
                 text = pubspec.read_text(encoding='utf-8', errors='replace') if pubspec.is_file() else ''
                 packages[name] = _entry(name, target, _language_of(text))
@@ -136,7 +167,19 @@ def _sdk_packages(mirror: Mirror, packages: Dict[str, Dict[str, str]]) -> None:
             packages[folder.name] = _entry(folder.name, folder, _language_of(text))
 
 
-def build_mirror(repo: Path, target: Path) -> Mirror:
+def unit_of(file: str, units: Dict[str, tuple]) -> str:
+    """The innermost package folder that holds the file"""
+    inside = [u for u in units if u == '.' or file.startswith(u + '/')]
+    return max(inside, key=lambda u: 0 if u == '.' else len(u), default='')
+
+
+def unit_dependencies(units: Dict[str, tuple]) -> Dict[str, List[str]]:
+    """unit > units of the repository it declares (two folders may hold packages of one name)"""
+    return {unit: [other for other, (name, _) in units.items() if name in wanted and other != unit]
+            for unit, (_, wanted) in units.items()}
+
+
+def build_mirror(repo: Path, target: Path, fetch_cache: Optional[Path] = None) -> Mirror:
     """`repo` and `target` must be resolved paths; `target` is an empty folder"""
     mirror = Mirror(root=target)
     for source in _walk(repo, lambda n: n.endswith('.dart')):
@@ -146,7 +189,7 @@ def build_mirror(repo: Path, target: Path) -> Mirror:
         mirror.files.append(relative.as_posix())
     packages = _own_packages(repo, mirror)
     _resolved_by_user(repo, mirror, packages)
-    _locked_packages(repo, mirror, packages)
+    _locked_packages(repo, mirror, packages, fetch_cache)
     _sdk_packages(mirror, packages)
     (target / '.dart_tool').mkdir(exist_ok=True)
     config = {'configVersion': 2, 'packages': list(packages.values())}

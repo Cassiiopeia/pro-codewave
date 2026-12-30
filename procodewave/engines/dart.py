@@ -12,8 +12,9 @@ from urllib.parse import unquote, urlparse
 from procodewave.core.callgraph import CallGraph, Function, RawCall, link_calls
 from procodewave.core.trust import is_from_repository
 from procodewave.engines.dart_lsp import DartServer, DartServerError
-from procodewave.engines.dart_project import Mirror, build_mirror, flutter_root
+from procodewave.engines.dart_project import Mirror, build_mirror, flutter_root, unit_dependencies, unit_of
 from procodewave.engines.dart_source import call_sites, is_code, is_on_this, is_super_call, mask
+from procodewave.repository import get_procodewave_home
 
 GENERATED_FILE = re.compile(r'\.(g|freezed|gr|mocks|config|pb|pbenum|pbjson)\.dart$')
 _TEST_DIRS = frozenset(('test', 'integration_test', 'test_driver'))
@@ -98,7 +99,8 @@ class _DartGraph:
             if kind in _FUNCTION_KINDS or is_variable:
                 function_id = f'{file}::{qualified}:{position["line"] + 1}'
                 self.symbols.functions[function_id] = Function(
-                    function_id, name, file, first + 1, last + 1, owner)
+                    function_id, name, file, first + 1, last + 1, owner,
+                    unit_of(file, self.mirror.repository_packages))
                 self.symbols.function_at.setdefault((file, position['line']), []).append(function_id)
                 self.symbols.positions[function_id] = dict(position, file=file)
                 self.symbols.spans.setdefault(file, []).append((first, last, function_id))
@@ -243,8 +245,9 @@ def _version(dart: str) -> str:
     return f'dart {found[1]}' if found else 'dart'
 
 
-def build_call_graph(repo_dir: Path) -> CallGraph:
-    """Always returns a graph; what could not be traced is listed in `not_checked`"""
+def build_call_graph(repo_dir: Path, fetch_packages: bool = False) -> CallGraph:
+    """Always returns a graph; what could not be traced is listed in `not_checked`.
+    `fetch_packages`: the user allows downloading the locked package sources from pub.dev (dart_fetch)."""
     repo = Path(repo_dir).resolve()
     dart = find_dart(repo)
     if not dart:
@@ -255,7 +258,8 @@ def build_call_graph(repo_dir: Path) -> CallGraph:
         try:
             work = Path(folder).resolve()
             (work / 'source').mkdir()
-            mirror = build_mirror(repo, work / 'source')
+            cache = get_procodewave_home() / 'pub' if fetch_packages else None
+            mirror = build_mirror(repo, work / 'source', cache)
             graph.not_checked.extend(_coverage_notes(mirror))
             # the cache goes away with the folder instead of growing the user's ~/.dartServer
             server = DartServer(dart, mirror.root, work / 'cache')
@@ -265,7 +269,8 @@ def build_call_graph(repo_dir: Path) -> CallGraph:
             builder.read_parents()
             raw_calls = builder.raw_calls()
             graph.functions = builder.symbols.functions
-            graph.calls = link_calls(raw_calls, graph.functions, builder.parents)
+            graph.calls = link_calls(raw_calls, graph.functions, builder.parents,
+                                     unit_dependencies(mirror.repository_packages))
             if builder.common_name_calls:
                 graph.not_checked.append(f'{builder.common_name_calls} unresolved calls with a name shared by many '
                                          'functions are not listed.')
