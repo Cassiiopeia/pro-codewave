@@ -9,7 +9,7 @@ from typing import Dict, List, Optional
 from procodewave.core.callgraph import CallGraph, Function, RawCall, link_calls
 from procodewave.core.trust import is_from_repository
 from procodewave.joern_indexer import resolve_java_home, resolve_joern_bin
-from procodewave.joern_install import JOERN_VERSION
+from procodewave.joern_install import installed_version
 from procodewave.repository_files import SKIP_DIRS
 
 _SCRIPT = Path(__file__).with_name('export_calls.sc')
@@ -44,6 +44,11 @@ def _stage(repo_root: Path, stage_dir: Path, suffixes: tuple) -> int:
     return copied
 
 
+def _engine_name() -> str:
+    joern = resolve_joern_bin()
+    return f'joern {installed_version(joern.parent)}' if joern else 'joern'
+
+
 def load_export(text: str, language: str) -> CallGraph:
     """Records of export_calls.sc > call graph"""
     functions: Dict[str, Function] = {}
@@ -60,12 +65,12 @@ def load_export(text: str, language: str) -> CallGraph:
                                      None if receiver == '-' else receiver))
         elif kind == 'P':
             parents.setdefault(fields[0], []).append(fields[1])
-    return CallGraph(engine=f'joern {JOERN_VERSION}', language=language, functions=functions,
+    return CallGraph(engine=_engine_name(), language=language, functions=functions,
                      calls=link_calls(raw_calls, functions, parents))
 
 
 def _not_checked(language: str, reason: str) -> CallGraph:
-    return CallGraph(engine=f'joern {JOERN_VERSION}', language=language,
+    return CallGraph(engine=_engine_name(), language=language,
                      not_checked=[f'calls were not traced ({language}): {reason}'])
 
 
