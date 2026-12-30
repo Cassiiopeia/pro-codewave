@@ -153,6 +153,22 @@ English is the default; Korean is built in.
 
 The first one set in this order wins: `--lang`, `PROCODEWAVE_LANG`, the repository file, the user config. Adding a language means adding one file in `procodewave/locales/`.
 
+### Python rules
+
+By default `ruff` and `bandit` run a fixed list of rules that name a failure or a concrete risk (undefined name, broken format string, `shell=True`, unsafe YAML load). Your project's `ruff` settings are not used, style rules are off and `bandit` skips test files. The lists and the reason for each rule are in [`presets.py`](procodewave/analyzers/presets.py).
+
+To get style rules and the full `bandit` set back, set the commands in `~/.pro-codewave/config.json`. `ruff` then follows your project's configuration:
+
+```json
+{"analyzers": [
+  {"name": "ruff", "cmd": ["ruff", "check", "--no-cache", "--output-format", "sarif"]},
+  {"name": "bandit", "cmd": ["bandit", "-q", "-f", "sarif"]},
+  "generic"
+]}
+```
+
+The list replaces the default analyzers, so name every one you want. The same entries work in `.pro-codewave.yml` with `--trust-repo-config`.
+
 ### Untrusted repositories
 
 The repository being reviewed cannot choose what runs or where your code goes. These keys in its `.pro-codewave.yml` are **ignored with a warning**: analyzer `cmd` and other analyzer options outside `exts`, `severity`, `category`, `timeout`, `append_files` and a local `config`; every `llm` key except `model`, `max_diff_chars` and `provider: none`. Put them in your user config (`config set … --global`), or pass `--trust-repo-config` (Action input `trust-repo-config`) for a repository you trust. Do not turn it on where fork pull requests are reviewed.

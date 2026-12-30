@@ -3,6 +3,8 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+### Changed
+- Python review reports far fewer style and test remarks (#151). `ruff` now runs a fixed list of failure rules, whatever the project's lint settings are, and `bandit` runs only rules that name a concrete risk and skips test files. This lowers wrong findings; it does not find more bugs. To get style rules back, set the `ruff` and `bandit` commands in your user config (see README).
 
 ## [1.7.0] - 2026-12-30
 ### Fixed

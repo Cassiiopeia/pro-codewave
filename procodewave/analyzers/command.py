@@ -149,6 +149,10 @@ class CommandAnalyzer(Analyzer):
         if not cmd:
             raise AnalyzerSkipped(t('{name}: `cmd` is not set', name=self.name))
         files = self._files(opts, ctx.changed_files)
+        # the preset's skipped files belong to the preset's command; a user's own `cmd` gets every file
+        skip = ctx.options.get('skip_files') or ('' if 'cmd' in ctx.options else opts.get('skip_files'))
+        if skip:
+            files = [f for f in files if not re.search(str(skip), f)]
         if not files:
             return []
         args = _split_cmd(cmd)
