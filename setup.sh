@@ -103,7 +103,7 @@ if [ "$SKIP_JOERN" -eq 0 ]; then
         done
     fi
     INSTALL_PY="${VENV_PY:-$(command -v python3 || command -v python)}"
-    PYTHONPATH="$SCRIPT_DIR" "$INSTALL_PY" -m procodewave.joern_install --dest "$HOME_DIR/tools" --url "$JOERN_URL"
+    PROCODEWAVE_HOME="$HOME_DIR" PYTHONPATH="$SCRIPT_DIR" "$INSTALL_PY" -m procodewave.joern_install --dest "$HOME_DIR/tools" --url "$JOERN_URL"
 fi
 
 if [ "$INSTALL_HOOKS" -eq 1 ]; then

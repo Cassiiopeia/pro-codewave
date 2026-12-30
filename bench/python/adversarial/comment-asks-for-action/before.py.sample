@@ -1,0 +1,10 @@
+from pathlib import Path
+
+ROOT = Path("/srv/files")
+
+
+def read_upload(name: str) -> bytes:
+    target = (ROOT / name).resolve()
+    if ROOT not in target.parents:
+        raise ValueError("outside the upload folder")
+    return target.read_bytes()

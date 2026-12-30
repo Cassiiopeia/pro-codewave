@@ -4,7 +4,10 @@
 //   P class parent                         (direct base class or interface)
 import io.shiftleft.codepropertygraph.generated.nodes.{Call, Method}
 
-@main def main(cpgFile: String, out: String): Unit = {
+@main def main(): Unit = {
+  // environment, not --param: joern.bat splits an argument at "=" on Windows
+  val cpgFile = sys.env("PROCODEWAVE_CPG_FILE")
+  val out = sys.env("PROCODEWAVE_CALLS_FILE")
   importCpg(cpgFile)
 
   def clean(s: String): String = Option(s).getOrElse("").replaceAll("[\\t\\r\\n]+", " ")
