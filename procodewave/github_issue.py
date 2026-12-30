@@ -3,6 +3,7 @@ import re
 import sys
 from typing import Any, Dict, Optional, Tuple
 from procodewave.i18n import N_, t
+from procodewave.core.redact import mask_patterns
 from procodewave.github_context import ZERO_SHA, _append_file, _git
 from procodewave.github_core import _commit_meta, _core_review_dict, _core_run, _publish_extras, run_review
 from procodewave.github_api import _paginate, make_api_from_environment, truncate_body
@@ -44,7 +45,8 @@ def build_review_issue(meta: Dict[str, Any], review: Dict[str, Any],
     # risk first, commit details below
     lines = [verdict, "", (review.get("markdown") or "").strip(), "", "---", "",
              t("| Item | Detail |"), "|:--|:--|"] + [f"| {key} | {value} |" for key, value in rows] + [""]
-    return title, "\n".join(lines)
+    # the commit subject and branch come from outside the review
+    return mask_patterns(title), mask_patterns("\n".join(lines))
 
 
 def _issue_range(a, payload, root) -> Tuple[str, str]:

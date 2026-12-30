@@ -6,7 +6,7 @@ param(
     [switch]$InstallJoern,
     [switch]$SkipJoern,
     [string]$JdkUrl = "https://api.adoptium.net/v3/binary/latest/21/ga/windows/x64/jdk/hotspot/normal/eclipse?project=jdk",
-    [string]$JoernUrl = "https://github.com/joernio/joern/releases/latest/download/joern-cli.zip",
+    [string]$JoernUrl = "",
     [switch]$SkipVenv,
     [switch]$Offline
 )
@@ -90,18 +90,15 @@ if (-not $SkipJoern) {
             }
         }
 
-        if (-not (Test-Path (Join-Path $toolsDir "joern-cli\joern.bat"))) {
-            $joernZip = Join-Path $env:TEMP "procodewave_joern.zip"
-            Write-Host "[*] Downloading Joern CLI..."
-            try {
-                Invoke-WebRequest -Uri $JoernUrl -OutFile $joernZip -UseBasicParsing
-                Expand-Archive -Path $joernZip -DestinationPath $toolsDir -Force
-            } catch {
-                Write-Warning "Failed to download/install Joern CLI ($($_.Exception.Message)). Continuing with git grep fallback."
-            } finally {
-                Remove-Item $joernZip -Force -ErrorAction SilentlyContinue
-            }
-        }
+        $installPy = Join-Path $resolvedHome "venv\Scripts\python.exe"
+        if (-not (Test-Path $installPy)) { $installPy = "python" }
+        $env:PYTHONPATH = $pkgRoot
+        $installArgs = @("-m", "procodewave.joern_install", "--dest", $toolsDir)
+        if ($JoernUrl) { $installArgs += @("--url", $JoernUrl) }
+        & $installPy @installArgs
+        # 2: checksum mismatch, stop. Other failures leave the git grep fallback
+        if ($LASTEXITCODE -eq 2) { throw "Joern download failed its checksum." }
+        if ($LASTEXITCODE -ne 0) { Write-Warning "Joern was not installed. Continuing with git grep fallback." }
     } finally {
         $ProgressPreference = $prevProgress
     }

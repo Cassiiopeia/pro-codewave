@@ -6,6 +6,19 @@
 ### Added
 - Version rules for Python (`version-rules`): a call is reported only when the version in use is known from the repository (lock file, pinned requirement, compose image), the change is stated on an official page, and the call matches. Elasticsearch 8 wildcard delete, pandas 2.0, Pydantic 2, SQLAlchemy 2.0, PyYAML 6, httpx 0.28 (#140).
 
+## [1.6.3] - 2026-12-30
+### Security
+- Secret values were not hidden in some tools' findings. Updating is recommended, and if a secret already appeared in a review comment or issue, replace it.
+- Hardened how external analyzers are started inside the reviewed repository. Updating is recommended.
+### Added
+- Common call graph result format for tracing engines (`procodewave/core/callgraph.py`, `procodewave/core/CALL_FORMAT.md`, #130). Not used by a review yet.
+- Joern export keyed by full names for Python, Java, Kotlin, C, JavaScript and C# (`procodewave.engines.joern`, #130). Not used by a review yet.
+
+## [1.6.2] - 2026-12-30
+### Fixed
+- Installing Joern failed for every new user: `joern-cli.zip` is no longer published. `setup.sh`, `setup.ps1` and the Action now install the pinned release v4.0.722 for your operating system and CPU (about 1.8 GB, 4.5 GB free needed while installing), check its SHA-512, resume an interrupted download and delete the archive. The Action caches it. `--joern-url` still works for a mirror (#139).
+- Joern now runs on macOS without coreutils (`greadlink: command not found`).
+
 ## [1.6.1] - 2026-12-30
 ### Security
 - Narrowed what the review AI can read to the diff and static report that are sent to it. Updating is recommended.
