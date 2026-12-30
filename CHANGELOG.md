@@ -8,6 +8,7 @@
 - Dart call graph from the Dart analysis server, without running `pub get` or any repository code. Downloading the locked package sources from pub.dev is opt-in (#133). Not used by a review yet.
 
 ### Fixed
+- Line numbers no longer shift after a form feed, U+2028 or a similar character in a file or diff: a finding could be dropped or commented on the wrong line. Lines end at `\n` only (#176).
 - An analyzer that prints JSON lines no longer loses a record whose text holds U+2028 or U+2029.
 
 ## [1.9.1] - 2026-12-30

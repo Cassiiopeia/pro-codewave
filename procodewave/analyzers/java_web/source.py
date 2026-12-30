@@ -1,6 +1,7 @@
 """Java/XML source parsing: enclosing method, SQL id, diff change points"""
 import re
 from pathlib import Path
+from procodewave.core.lines import split_lines
 from procodewave.git_command import git_grep, run_git
 from procodewave.repository_files import read_repository_lines
 from typing import Dict, List, Optional, Tuple
@@ -113,7 +114,7 @@ def parse_diff_changes(repo_root: Path, diff_text: str, commit_hash: Optional[st
     old_cache: Dict[str, List[str]] = {}
     old_rev = f"{commit_hash}^1" if commit_hash else "HEAD"
 
-    for line in diff_text.splitlines():
+    for line in split_lines(diff_text):
         if line.startswith("diff --git"):
             parts = line.split()
             current_file = parts[-1].lstrip("b/")
@@ -143,7 +144,7 @@ def _git_grep_working_and_tracked(repo_root: Path, pattern: str, path_globs: Lis
     hits: List[Tuple[str, str]] = []
     prefix = f"{commit_hash}:" if commit_hash else ""
     if res.returncode == 0:
-        for raw_line in res.stdout.splitlines():
+        for raw_line in split_lines(res.stdout):
             line = raw_line[len(prefix):] if prefix and raw_line.startswith(prefix) else raw_line
             if ":" in line:
                 f_part, content_part = line.split(":", 1)

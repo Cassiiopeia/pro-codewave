@@ -9,6 +9,7 @@ import json
 import re
 from typing import Any, Dict, Iterable, List, Optional, Set
 
+from procodewave.core.lines import split_lines
 from procodewave.i18n import t
 
 MAX_INLINE = 30
@@ -29,7 +30,7 @@ def parse_diff_lines(diff_text: str) -> Dict[str, Set[int]]:
     cur: Optional[Set[int]] = None
     new_ln = 0
     in_hunk = False
-    for line in (diff_text or "").splitlines():
+    for line in split_lines(diff_text or ""):
         if line.startswith("diff --git "):
             cur, in_hunk = None, False
         elif not in_hunk and line.startswith("+++ "):

@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 from typing import Dict, List, Optional
 
+from procodewave.core.lines import split_lines
 from procodewave.core.trust import is_outside_repository
 from procodewave.git_command import run_git
 
@@ -24,14 +25,14 @@ def read_repository_lines(repo_root: Path, rel_path: str, commit_hash: Optional[
     if commit_hash:
         res = run_git(repo_root, ["show", f"{commit_hash}:{norm_rel}"])
         if res.returncode == 0:
-            lines = res.stdout.splitlines()
+            lines = split_lines(res.stdout)
             _file_lines_cache[cache_key] = lines
             return lines
 
     full_path = repo_root / norm_rel
     if full_path.exists() and full_path.is_file() and not is_outside_repository(full_path, repo_root):
         try:
-            lines = full_path.read_text(encoding="utf-8", errors="ignore").splitlines()
+            lines = split_lines(full_path.read_text(encoding="utf-8", errors="ignore"))
             _file_lines_cache[cache_key] = lines
             return lines
         except Exception:
