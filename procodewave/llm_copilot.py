@@ -68,7 +68,7 @@ def failure_note(exit_code: int, error_output: str) -> str:
     """One line for the report: what stopped the review, with the last line the CLI printed"""
     lines = [line.strip() for line in (error_output or '').splitlines() if line.strip()]
     detail = next((line for line in lines if line.lower().startswith('error')), lines[-1] if lines else '')
-    # masked before it is cut: half a token no longer looks like one
+    # mask first, then cut: half a token does not match the patterns
     token = os.environ.get('COPILOT_GITHUB_TOKEN')
     if token:
         detail = detail.replace(token, '***')
