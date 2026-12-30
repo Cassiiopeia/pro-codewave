@@ -11,7 +11,7 @@
     "php": {"analyzers": ["generic"], "extensions": [".php"], "markers": ["composer.json"]},
     "ruby": {"analyzers": ["generic"], "extensions": [".rb"], "markers": ["Gemfile"]},
     "swift": {"analyzers": ["generic"], "extensions": [".swift"], "markers": ["Package.swift"]},
-    "c-cpp": {"analyzers": ["generic"], "extensions": [".c", ".h", ".cpp", ".cc", ".cxx", ".hpp"], "markers": ["CMakeLists.txt"]},
+    "c-cpp": {"analyzers": ["generic", "c-cpp"], "extensions": [".c", ".h", ".cpp", ".cc", ".cxx", ".hpp"], "markers": ["CMakeLists.txt"]},
     "shell": {"analyzers": ["generic"], "extensions": [".sh", ".bash"], "markers": []},
     "generic": {"analyzers": ["generic"], "extensions": [], "markers": []}
   },

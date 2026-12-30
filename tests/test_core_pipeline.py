@@ -4,6 +4,8 @@ import unittest
 from unittest import mock
 
 from procodewave.analyzers.javascript.rules import select
+from procodewave.analyzers.c_cpp import ownership
+from procodewave.analyzers.c_cpp.source import Source as CSource
 from procodewave.analyzers.kotlin_android.mainthread import blocking_chains
 from procodewave.analyzers.kotlin_android.project import Project
 from procodewave.analyzers.kotlin_android.rules import run_rules
@@ -209,6 +211,27 @@ class CFamilyLinking(unittest.TestCase):
                                [["F", "size:int()", "size", "a.cc", 1, 1, ""], ["F", "use:int(X)", "use", "a.cc", 2, 2, ""],
                                 ["C", "use:int(X)", "size", "a.cc", 2, ""]])
             self.assertEqual([], graph.calls)
+        # a pointer freed by another function: the use is reported, every correct variant is silent
+        for expected, body in ((1, "    drop(a);\n    a[0] = 1;\n"),
+                               (0, "    drop(a);\n    a = 0;\n    a[0] = 1;\n"),
+                               (0, "    if (stop)\n        drop(a);\n    else\n        a[0] = 1;\n"),
+                               (0, "    if (stop) {\n        drop(a);\n        return;\n    }\n    a[0] = 1;\n"),
+                               (0, "    drop(a);\n    RESET(a);\n    a[0] = 1;\n"),
+                               (0, "    drop(a);\n    if (a != 0)\n        stop = 1;\n")):
+            with self.subTest(body=body):
+                self.assertEqual(expected, len(self.use_after_free_hits(body)))
+
+    def use_after_free_hits(self, caller_body):
+        """Source of a freeing function and its caller, with a hand-made graph"""
+        text = ("void drop(int *p) {\n    free(p);\n}\n"
+                "void use(int *a, int stop) {\n" + caller_body + "}\n")
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "a.c").write_text(text)
+            functions = {"drop": Function("drop", "drop", "a.c", 1, 3),
+                         "use": Function("use", "use", "a.c", 4, text.count("\n"))}
+            line = next(n for n, t in enumerate(text.split("\n"), 1) if "drop(a)" in t)
+            graph = CallGraph("hand", "c", functions, [Call("use", "drop", "a.c", line)])
+            return ownership.use_after_free(ownership.Program(graph, CSource(Path(folder))))
 
     def test_test_folder_comes_back_as_written(self):
         staged = test_folders.staged_path("src/test/java/A.java")
