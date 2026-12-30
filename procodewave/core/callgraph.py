@@ -65,6 +65,8 @@ class CallGraph:
     calls: List[Call] = field(default_factory=list)
     entry_points: List[EntryPoint] = field(default_factory=list)
     not_checked: List[str] = field(default_factory=list)  # shown in the report: what tracing did not cover
+    # class full name > direct base classes and interfaces; None: the engine does not report inheritance
+    parents: Optional[Dict[str, List[str]]] = None
 
     def functions_at(self, file: str, lines: Iterable[int]) -> List[Function]:
         """Changed lines > the innermost functions that contain them"""
@@ -124,7 +126,7 @@ class CallGraph:
                    functions={f['id']: Function(**f) for f in data['functions']},
                    calls=[Call(**c) for c in data['calls']],
                    entry_points=[EntryPoint(**e) for e in data['entry_points']],
-                   not_checked=list(data.get('not_checked', [])))
+                   not_checked=list(data.get('not_checked', [])), parents=data.get('parents'))
 
 
 def _ancestors(owner: str, parents: Dict[str, List[str]]) -> Set[str]:

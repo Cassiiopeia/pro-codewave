@@ -56,7 +56,7 @@ def run_ai_review(repo_root: Path, base: str, head: str, mode: str, model: str =
         notes += graph.not_checked
         is_deep = mode == 'deep'
         material = collect(repo_root, diff, graph, _DEEP_DEPTH if is_deep else 1,
-                           _DEEP_BUDGET_CHARS if is_deep else _CONTEXT_BUDGET_CHARS)
+                           _DEEP_BUDGET_CHARS if is_deep else _CONTEXT_BUDGET_CHARS, base=base, head=head)
         traced = {'functions': len(graph.functions), 'graph_calls': len(graph.calls),
                   'followed_calls': sum(c.certainty != 'uncertain' for c in graph.calls)}
         if is_deep:

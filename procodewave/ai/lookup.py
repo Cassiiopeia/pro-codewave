@@ -4,7 +4,7 @@ from typing import Dict, List, Set, Tuple
 from procodewave.secret_files import is_secret_path
 
 from .library import Libraries
-from .material import Material
+from .material import KINDS, Material
 
 _MAXIMUM_REQUESTS = 6
 _MAXIMUM_DEFINITIONS = 3
@@ -38,9 +38,31 @@ def _repository(material: Material, request: str, shown: Set[str]) -> Tuple[str,
     return ''.join(parts), status
 
 
+def _by_kind(material: Material, kind: str, target: str, shown: Set[str]) -> Tuple[str, str]:
+    """`caller:name`, `sibling:Class.name`, `outside:path` ...: one kind of related code"""
+    if kind == 'outside':
+        block = material.outside(target)
+        return (block, 'received') if block else (f'`outside:{target}`: no changed line outside functions\n', 'not found')
+    found = [f for f in material.find(target) if not is_secret_path(f.file)]
+    if len(found) != 1:
+        several = ', '.join(f.id for f in found[:12])
+        return ((f'`{kind}:{target}` matches {len(found)} definitions, none shown: {several}\n', 'ambiguous') if found
+                else (f'`{kind}:{target}`: `{target}` not found in the repository\n', 'not found'))
+    if kind == 'before':
+        return material.before(found[0]), 'received'
+    related, note = material.of_kind(kind, found[0])
+    parts = [f'`{f.id}` is already shown above ({role})\n' if f.id in shown else material.render(f, role, focus)[0]
+             for f, role, focus in related[:_MAXIMUM_NEIGHBORS]]
+    if len(related) > _MAXIMUM_NEIGHBORS:
+        parts.append(f'{len(related) - _MAXIMUM_NEIGHBORS} more not shown: '
+                     + ', '.join(f.id for f, _, _ in related[_MAXIMUM_NEIGHBORS:][:12]) + '\n')
+    status = 'received' if related else 'not checked' if 'NOT CHECKED' in note else 'not found'
+    return ''.join(parts) + note, status
+
+
 def answer(material: Material, libraries: Libraries, requests: List[str],
            shown: Set[str]) -> Tuple[str, Dict[str, str]]:
-    """`lib:package:name` or a function name > (text for the model, request > status). `shown`: ids already sent"""
+    """`lib:package:name`, `kind:target` or a function name > (text for the model, request > status). `shown`: ids already sent"""
     parts: List[str] = []
     statuses: Dict[str, str] = {}
     for request in requests[:_MAXIMUM_REQUESTS]:
@@ -52,7 +74,11 @@ def answer(material: Material, libraries: Libraries, requests: List[str],
             parts.append(source or f'`{request}`: not found in the library source\n')
             statuses[request] = 'received' if source else 'not found'
         else:
-            text, statuses[request] = _repository(material, request, shown)
+            kind, separator, target = request.partition(':')
+            if separator and kind in KINDS and not target.startswith(':'):
+                text, statuses[request] = _by_kind(material, kind, target, shown)
+            else:
+                text, statuses[request] = _repository(material, request, shown)
             parts.append(text)
     for request in requests[_MAXIMUM_REQUESTS:]:
         parts.append(f'`{request}`: not read, too many requests at once\n')
