@@ -114,10 +114,21 @@ def _unpack(archive: Path, destination: Path) -> None:
         unpacked = Path(stage) / "joern-cli"
         if not unpacked.is_dir():
             raise JoernInstallError("the archive has no joern-cli folder")
+        if sys.platform == "darwin":
+            _use_system_readlink(unpacked)
         target = destination / "joern-cli"
         if target.exists():
             shutil.rmtree(target)
         os.replace(unpacked, target)
+
+
+def _use_system_readlink(joern_folder: Path) -> None:
+    """Joern's launchers call GNU greadlink on macOS, which needs coreutils; macOS readlink -f does the same."""
+    for script in joern_folder.iterdir():
+        if script.is_file():
+            content = script.read_bytes()
+            if b"greadlink -f" in content:
+                script.write_bytes(content.replace(b"greadlink -f", b"readlink -f"))
 
 
 def install(destination: Path, url: str = "") -> Path:
