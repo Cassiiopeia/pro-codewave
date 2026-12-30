@@ -6,6 +6,8 @@ import warnings
 from typing import Callable, Dict, Iterator, List, Optional, Set, Tuple
 
 Span = Tuple[int, int]  # first and last line that make the problem
+Loader = Callable[[str], Optional['Module']]  # repository relative path > parsed file, None when absent
+_MAXIMUM_HOPS = 3  # a name re-exported through package __init__ files
 _FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)
 _SCOPES = _FUNCTIONS + (ast.ClassDef, ast.Module)
 # methods and indexers after which a DataFrame or an Engine is still one
@@ -37,7 +39,8 @@ def _asks_for_version(test: ast.expr) -> bool:
 class Module:
     """One parsed file: import aliases and what each local name was built from."""
 
-    def __init__(self, source: str) -> None:
+    def __init__(self, source: str, path: str = '', load: Optional[Loader] = None) -> None:
+        self.path, self.load = path, load
         with warnings.catch_warnings():  # the reviewed code's own escape warnings are not ours to print
             warnings.simplefilter('ignore')
             self.tree = ast.parse(source)
@@ -194,9 +197,40 @@ class Module:
         types = handler.type.elts if isinstance(handler.type, ast.Tuple) else [handler.type]
         return any(_last_name(kind) in errors | _CATCH_ALL for kind in types)
 
-    def built_from(self, node: ast.expr, at: ast.AST) -> str:
+    def built_from(self, node: ast.expr, at: ast.AST, hops: int = 0) -> str:
+        """The callable that made the object, in this file or in the repository file it is imported from."""
         value = self.value_of(node, at)
-        return self.dotted(value.func) if isinstance(value, ast.Call) else ''
+        if isinstance(value, ast.Call):
+            return self.dotted(value.func)
+        other, name = self.find_definition(node)
+        if other is None or hops >= _MAXIMUM_HOPS:
+            return ''
+        return other.built_from(ast.Name(id=name, ctx=ast.Load()), other.tree, hops + 1)
+
+    def find_definition(self, node: ast.expr) -> Tuple[Optional['Module'], str]:
+        """`from app.db import engine` > (app/db.py, 'engine'). None unless exactly one repository file fits."""
+        target = self.dotted(node) if self.load else ''
+        level = len(target) - len(target.lstrip('.'))
+        parts = target.lstrip('.').split('.')
+        if len(parts) < 2:
+            return None, ''
+        folders = self.path.split('/')[:-1]
+        if level:
+            if level - 1 > len(folders):
+                return None, ''
+            roots = [folders[:len(folders) - (level - 1)]]
+        else:
+            # the repository root, a src layout, or any folder above the importing file
+            roots = [folders[:depth] for depth in range(len(folders) + 1)] + [['src']]
+        module_path, name = '/'.join(parts[:-1]), parts[-1]
+        found = {}
+        for root in roots:
+            for tail in (module_path + '.py', module_path + '/__init__.py'):
+                candidate = '/'.join(root + [tail])
+                other = self.load(candidate) if candidate != self.path else None
+                if other is not None:
+                    found[candidate] = other
+        return (next(iter(found.values())), name) if len(found) == 1 else (None, '')
 
     def reads_version_of(self, module_name: str, distribution: str) -> bool:
         """The file asks which version is installed, so it may behave differently on each. Stay silent."""
@@ -287,8 +321,8 @@ def _is_optional(module: Module, annotation: ast.expr) -> bool:
     return isinstance(annotation, ast.Subscript) and module.dotted(annotation.value) == 'typing.Optional'
 
 
-def pydantic_optional_required(module: Module) -> Iterator[ast.Call]:
-    """An `Optional` field without default that a constructor call in the same file leaves out."""
+def _required_optionals(module: Module) -> Dict[str, List[str]]:
+    """BaseModel subclasses of a file > their `Optional` fields without default."""
     required: Dict[str, List[str]] = {}
     for node in module.tree.body:  # type: ignore[attr-defined]
         if not (isinstance(node, ast.ClassDef) and [module.dotted(b) for b in node.bases] == ['pydantic.BaseModel']):
@@ -298,24 +332,44 @@ def pydantic_optional_required(module: Module) -> Iterator[ast.Call]:
                 isinstance(item, (ast.AnnAssign, ast.Pass)) or
                 (isinstance(item, ast.Expr) and isinstance(item.value, ast.Constant)) for item in node.body):
             continue
-        required[node.name] = [item.target.id for item in node.body
-                               if isinstance(item, ast.AnnAssign) and item.value is None
-                               and isinstance(item.target, ast.Name) and _is_optional(module, item.annotation)]
+        # a second binding of the class name means the name may be something else
+        if module.values.get((module.tree, node.name)) == [None]:
+            required[node.name] = [item.target.id for item in node.body
+                                   if isinstance(item, ast.AnnAssign) and item.value is None
+                                   and isinstance(item.target, ast.Name) and _is_optional(module, item.annotation)]
+    return required
+
+
+def _fields_of_called_model(module: Module, call: ast.Call, local: Dict[str, List[str]]) -> List[str]:
+    """The model may be defined here or imported from another repository file."""
+    if isinstance(call.func, ast.Name):
+        bindings = module.lookup(call.func.id, call)
+        if bindings is not None:
+            is_class = bindings == [None] and bindings is module.lookup(call.func.id, module.tree)
+            return local.get(call.func.id, []) if is_class else []
+    other, name = module.find_definition(call.func)
+    return _required_optionals(other).get(name, []) if other else []
+
+
+def pydantic_optional_required(module: Module) -> Iterator[ast.Call]:
+    """An `Optional` field without default that a constructor call leaves out."""
+    local = _required_optionals(module)
     for call in module.calls():
-        # the name must still mean the class defined above
-        bindings = module.lookup(call.func.id, call) if isinstance(call.func, ast.Name) else None
-        is_class = bindings == [None] and bindings is module.lookup(call.func.id, module.tree)
-        fields = required.get(call.func.id) if is_class else None
-        if not fields or call.args or any(k.arg is None for k in call.keywords):
+        if call.args or any(k.arg is None for k in call.keywords):
             continue
-        if set(fields) - _keywords(call):
+        fields = _fields_of_called_model(module, call, local)
+        if fields and set(fields) - _keywords(call):
             yield call
 
 
 def sqlalchemy_engine_execute(module: Module) -> Iterator[ast.Call]:
     builders = ('sqlalchemy.create_engine', 'sqlalchemy.engine.create_engine')
     for call in _method_calls(module, 'execute'):
-        if module.built_from(call.func.value, call) in builders:  # type: ignore[attr-defined]
+        engine = call.func.value  # type: ignore[attr-defined]
+        # Flask-SQLAlchemy hands out a real Engine as `db.engine`
+        is_flask_engine = (isinstance(engine, ast.Attribute) and engine.attr == 'engine'
+                           and module.built_from(engine.value, call) == 'flask_sqlalchemy.SQLAlchemy')
+        if is_flask_engine or module.built_from(engine, call) in builders:
             yield call
 
 
