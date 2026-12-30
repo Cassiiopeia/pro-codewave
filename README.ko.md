@@ -63,7 +63,8 @@ npx github:Cassiiopeia/pro-codewave review --working
 |---|---|
 | Java · Spring · MyBatis · JSP | SQL 주입, XSS, null 가드, 형제 파일 호출 비대칭, SQL ↔ DAO ↔ Controller ↔ 화면 추적 |
 | Python · JS/TS · Go · Rust | 비밀키 노출, 위험 API, TLS 검증 해제 + 설치된 린터 |
-| Kotlin · C/C++ · C# · Dart · PHP · Ruby · Swift · Shell · 그 외 | 비밀키 노출, 공통 위험 패턴 (전용 분석은 없음) |
+| Kotlin (Android) | 외부 입력을 위험한 호출로 넘기는 exported 컴포넌트, 안전하지 않은 WebView 설정, 화면 누수, 메인 스레드의 `runBlocking`, 아무도 취소하지 않는 코루틴. `AndroidManifest.xml` 이 있어야 하며 누락률은 미측정 |
+| C/C++ · C# · Dart · PHP · Ruby · Swift · Shell · 그 외 | 비밀키 노출, 공통 위험 패턴 (전용 분석은 없음) |
 
 여러 언어가 섞인 변경은 언어별 분석기를 모두 돌립니다. Java 웹 분석은 Java 파일, MyBatis/iBatis 매퍼 XML, 또는 `pom.xml`·Gradle 빌드 파일이 있는 저장소에서 선택됩니다.
 
@@ -71,6 +72,12 @@ npx github:Cassiiopeia/pro-codewave review --working
 
 - 휴리스틱 검사라 오탐과 누락이 있습니다. 사람의 리뷰를 대신하지 않습니다.
 - 영향 경로 추적은 Java 웹 프로젝트만 됩니다.
+
+### 규칙은 로직 버그를 찾지 못합니다
+
+규칙은 알려진 패턴을 맞춰 보는 것이라, 코드가 하려던 일을 따라가지 못합니다. 실제 Python 버그 수정 16건([`bench/`](bench/README.md) 의 조정용 절반)에서 규칙은 하나도 찾지 못했습니다. 틀린 지적이 줄어든 것과는 별개입니다.
+
+변경을 로직 오류까지 읽게 하려면 [AI 리뷰](#llm-리뷰)를 켜세요: `pro-codewave review --llm`. AI 리뷰가 이 버그를 몇 개나 찾는지는 아직 측정하지 않았습니다.
 
 ### 정확도
 

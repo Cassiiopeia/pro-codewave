@@ -3,11 +3,15 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+Two different kinds of change. New rules that can find bugs the review missed before: version rules and Kotlin (Android). Fewer wrong findings in Python: the `ruff` and `bandit` change, which finds no additional bugs.
+
+Rules alone still find few bugs. On the Python test set (tuning half, 16 real bug fixes) they found 0 of 16, before and after this release. For bugs in program logic, turn on the AI review (`--llm`).
+
 ### Added
 - Six version rules for Python (`version-rules`): Elasticsearch 8 wildcard delete, pandas 2.0 `append`, Pydantic 2 required `Optional`, SQLAlchemy 2.0 `engine.execute`, PyYAML 6 `yaml.load`, httpx 0.28 `app`/`proxies`. A call is reported only when the version in use is known from the repository, the change is stated on an official page and the call matches. Limit: an object is recognized only when the same file creates it, so one passed in or imported from another file is not reported (#140).
 
 ### Changed
-- Python review reports far fewer style and test remarks (#151). `ruff` now runs a fixed list of failure rules, whatever the project's lint settings are, and `bandit` runs only rules that name a concrete risk and skips test files. This lowers wrong findings; it does not find more bugs. To get style rules back, set the `ruff` and `bandit` commands in your user config (see README).
+- Python review reports far fewer style and test remarks (#151). `ruff` now runs a fixed list of failure rules, whatever the project's lint settings are, and `bandit` runs only rules that name a concrete risk and skips test files. On the same test set, findings judged wrong went from 277 to 1 (7 more are disputed). This lowers wrong findings; it does not find more bugs. To get style rules back, set the `ruff` and `bandit` commands in your user config (see README).
 - Python findings from `ruff` are no longer all `low`: code that cannot compile is `high`, code that raises when the line runs is `medium` (test files stay `low`). With `fail_on: high` or `medium` such a finding now fails the run.
 - Rules the installed `ruff` or `bandit` does not know are left out and listed in the report, and files a tool could not scan are named (#151).
 
