@@ -4,13 +4,16 @@
 
 ## [Unreleased]
 
-### Changed
-- JavaScript and TypeScript: an async function used as a condition is reported when it is defined in the same file too (#136).
+## [1.10.0] - 2026-12-30
 ### Added
 - `copilot-cli` LLM engine (#128): AI review with GitHub Copilot, in GitHub Actions with the workflow's own token (`llm-engine: copilot-cli`, `copilot-requests: write`). Off by default. No tools for the model; fork pull requests are skipped, organization repositories too unless `copilot-organization-billing: 'true'`; a spent allowance leaves the rules result with a note.
 - Dart call graph from the Dart analysis server, without running `pub get` or any repository code. Downloading the locked package sources from pub.dev is opt-in (#133). Not used by a review yet.
 
+### Changed
+- JavaScript and TypeScript: an async function used as a condition is reported when it is defined in the same file too (#136).
+
 ### Fixed
+- Windows: the JavaScript and TypeScript rules reported nothing, and Dart tracing found no calls, without saying so. Present in 1.9.1 (#174).
 - Line numbers no longer shift after a form feed, U+2028 or a similar character in a file or diff: a finding could be dropped or commented on the wrong line. Lines end at `\n` only (#176).
 - An analyzer that prints JSON lines no longer loses a record whose text holds U+2028 or U+2029.
 
