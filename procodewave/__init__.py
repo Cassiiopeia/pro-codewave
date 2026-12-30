@@ -3,7 +3,7 @@
 import sys
 from pathlib import Path
 
-__version__ = "1.8.0"
+__version__ = "1.9.0"
 
 
 def _use_bundled_wheels() -> None:
