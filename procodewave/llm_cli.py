@@ -45,12 +45,14 @@ def build_command(engine: str, executable: str, model: str) -> List[str]:
 
 def _run(args: List[str], prompt: str, cwd: Optional[str]) -> str:
     # only copilot gets a narrowed environment; the others run as the person's own tool
-    env = llm_copilot.environment(cwd) if Path(args[0]).stem == 'copilot' else None
+    is_copilot = Path(args[0]).stem == 'copilot'
+    env = llm_copilot.environment(cwd) if is_copilot else None
     done = subprocess.run(args, input=prompt, cwd=cwd, env=env, capture_output=True, text=True,
                           encoding='utf-8', errors='replace', timeout=CLI_TIMEOUT_SECONDS)
-    if done.returncode != 0:
-        raise CliFailure(done.returncode, done.stderr)
-    return done.stdout
+    answer, errors = llm_copilot.read_events(done.stdout) if is_copilot else (done.stdout, '')
+    if done.returncode != 0 or (is_copilot and not answer):
+        raise CliFailure(done.returncode, '\n'.join(filter(None, [done.stderr, errors])))
+    return answer
 
 
 def recording_runner(failures: List[CliFailure]) -> Callable:

@@ -3,7 +3,7 @@ import json
 import os
 import re
 from pathlib import Path
-from typing import Dict, List
+from typing import Dict, List, Tuple
 
 from procodewave.i18n import N_, t
 
@@ -26,10 +26,30 @@ _DENIED_WORDS = re.compile(r'authenticat|unauthori[sz]ed|forbidden|permission|po
 
 def command(executable: str) -> List[str]:
     """No tools, no MCP servers, no instruction files; the model is always chosen by Copilot"""
-    return [executable, '-s', '--no-color', '--stream=off', '--no-ask-user', '--no-auto-update',
+    # JSON events: the text output renders the Markdown, which loses the headings the report is checked for
+    return [executable, '--output-format', 'json', '--no-color', '--stream=off', '--no-ask-user', '--no-auto-update',
             '--disable-client-telemetry', '--disable-builtin-mcps', '--no-custom-instructions',
             '--available-tools=', '--deny-tool=shell', '--deny-tool=write', '--deny-tool=url', '--deny-tool=memory',
             '--model', 'auto']
+
+
+def read_events(output: str) -> Tuple[str, str]:
+    """JSON lines of the CLI > (final answer, error messages)"""
+    answers, errors = [], []
+    for line in (output or '').splitlines():
+        try:
+            event = json.loads(line)
+            kind, data = str(event.get('type') or ''), event.get('data') or {}
+        except (ValueError, AttributeError):
+            continue
+        if kind == 'assistant.message' and data.get('content'):
+            answers.append((data.get('phase') == 'final_answer', str(data['content'])))
+        elif 'error' in kind:
+            errors.append('Error: {}'.format(data.get('message') or kind))
+    finals = [text for is_final, text in answers if is_final]
+    # without the phase mark: the last message
+    answer = '\n'.join(finals) if finals else (answers[-1][1] if answers else '')
+    return answer, '\n'.join(errors)
 
 
 def environment(empty_dir: str) -> Dict[str, str]:
