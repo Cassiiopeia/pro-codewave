@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 ### Fixed
+- Kotlin call graph: a method or property reference (`::name`) now links to the function it names instead of a generated wrapper, and the constructor of an anonymous object is no longer a target (#130).
 - C and C++ call graph: a call no longer links to whichever same-named body came first. Platform builds are `one_of`; unqualified calls inside a namespace, `.c` bodies hidden by a header declaration and virtual overrides are no longer lost (#135).
 - Java, Kotlin, JavaScript and C/C++ tracing skipped `test` and `tests` folders (Java `src/test/java` included); they are traced now (#135).
 
