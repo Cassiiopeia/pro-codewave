@@ -241,6 +241,17 @@
   "[ProCodeWave] Code review: {repo} {range}": "[ProCodeWave] 코드리뷰: {repo} {range}",
   "{name}: skipped because this tool runs code from the repository (use {flag} if you trust it)": "{name}: 저장소의 코드를 실행하는 도구라 건너뜀 (믿을 수 있는 저장소라면 {flag})",
   "{name} is a symbolic link and is not written": "{name} 이 심볼릭 링크라 쓰지 않습니다",
+  "`{name}` is `async void`: callers cannot await it and an exception in it ends the process. Return `Task`": "`{name}` 이(가) `async void` 입니다: 호출한 쪽에서 기다릴 수 없고, 안에서 난 예외는 프로세스를 종료시킵니다. `Task` 를 반환하세요",
+  "`{name}` is waited for by blocking inside async code: it can deadlock or starve the thread pool. Use `await`": "async 코드 안에서 `{name}` 을(를) 블로킹으로 기다립니다: 교착이나 스레드 풀 고갈이 생길 수 있습니다. `await` 를 쓰세요",
+  "`{name}` is created here and never disposed. Declare it with `using`": "`{name}` 을(를) 여기서 만들고 해제하지 않습니다. `using` 으로 선언하세요",
+  "SQL text is built by joining a value from the caller ({name}). Pass it as a query parameter": "호출자가 넘긴 값을 이어 붙여 SQL 을 만듭니다 ({name}). 쿼리 파라미터로 넘기세요",
+  "called from": "호출 위치",
+  "{count} steps away": "{count}단계 위",
+  "and {count} more": "외 {count}개",
+  "reached from": "진입점",
+  "{count} more calls may reach it, not certain": "확실하지 않은 호출 {count}개가 더 있을 수 있습니다",
+  "C# was not checked: no .NET SDK 8 or later. Install it with `python -m procodewave.engines.dotnet_sdk`": "C# 검사를 하지 않았습니다: .NET SDK 8 이상이 없습니다. `python -m procodewave.engines.dotnet_sdk` 로 설치하세요",
+  "one of {count} possible targets": "가능한 대상 {count}개 중 하나",
   "Nothing cancels this coroutine: each time the {kind} runs again another copy starts and the old one goes on. Launch in the scope that LaunchedEffect or rememberCoroutineScope gives you": "이 코루틴은 아무도 취소하지 않습니다. {kind} 이(가) 다시 실행될 때마다 하나씩 더 생기고 이전 것은 계속 돕니다. LaunchedEffect 나 rememberCoroutineScope 가 주는 scope 에서 실행하세요",
   "Nothing cancels this coroutine when the {kind} goes away, and it then uses {use}: it can crash or keep the screen in memory. Use a lifecycle scope": "{kind} 이(가) 사라져도 이 코루틴은 취소되지 않고 {use} 를 씁니다. 앱이 죽거나 화면이 메모리에 남을 수 있습니다. 수명 주기 scope 를 쓰세요",
   "Nothing cancels this coroutine when the {kind} goes away and it never ends by itself, so every new {kind} adds one more. Use a lifecycle scope": "{kind} 이(가) 사라져도 이 코루틴은 취소되지 않고 스스로 끝나지도 않아, {kind} 이(가) 새로 생길 때마다 하나씩 쌓입니다. 수명 주기 scope 를 쓰세요",
@@ -273,5 +284,9 @@
   "A buffer is written past its end: {detail}": "버퍼 끝을 넘어 접근합니다: {detail}",
   "The format string and its arguments do not match: {detail}": "형식 문자열과 인자가 맞지 않습니다: {detail}",
   "Calls across C and C++ files were not traced: Joern is not installed or the reviewed commit is not checked out": "C/C++ 파일 간 호출은 추적하지 않았습니다: Joern 이 없거나 리뷰 대상 커밋이 체크아웃되어 있지 않습니다",
-  "cppcheck is not installed: leaks and overflows inside one function were not checked": "cppcheck 가 없어 함수 안의 누수·넘침은 검사하지 않았습니다"
+  "cppcheck is not installed: leaks and overflows inside one function were not checked": "cppcheck 가 없어 함수 안의 누수·넘침은 검사하지 않았습니다",
+  "Calls across JavaScript files were not traced: the reviewed commit is not checked out": "JavaScript 파일 사이의 호출을 추적하지 않았습니다: 검토하는 커밋이 체크아웃되어 있지 않습니다",
+  "`{name}` is async ({target}), so this condition tests a Promise and is always true. Add `await`": "async 함수 `{name}`({target})의 결과를 `await` 없이 조건으로 검사합니다. Promise 라서 항상 참입니다. `await` 를 붙이세요",
+  "`{name}` is async ({target}) and is not awaited, so the `catch` around it never sees its error. Add `await`": "async 함수 `{name}`({target}) 호출에 `await` 가 없어, 감싼 `catch` 가 그 오류를 받지 못합니다. `await` 를 붙이세요",
+  "A value from the request or URL is written as HTML by `{name}` ({target}, parameter `{parameter}`). Escape or sanitize it": "요청이나 URL 에서 온 값이 `{name}`({target}, 매개변수 `{parameter}`)에서 HTML 로 써집니다. 이스케이프하거나 정화하세요"
 }

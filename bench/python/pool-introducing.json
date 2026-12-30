@@ -1,0 +1,88 @@
+{
+ "seed": 20261230,
+ "since": "2026-01-01",
+ "total": 20,
+ "per_repo_max": 4,
+ "candidates_per_repo": 8,
+ "minimum": {
+  "cross-file": 5,
+  "library": 5
+ },
+ "limits": {
+  "max_files": 15,
+  "max_lines": 500,
+  "max_fix_lines": 80
+ },
+ "pool": [
+  {
+   "owner": "scrapy",
+   "repo": "scrapy",
+   "tip": "686e4eb6b65b1a3507141a6592f6bdffa7b14576"
+  },
+  {
+   "owner": "encode",
+   "repo": "httpx",
+   "tip": "e347fb5e93b91f7cf63a575f595f33db8d90fe20"
+  },
+  {
+   "owner": "pytest-dev",
+   "repo": "pytest",
+   "tip": "653e9c293291b41b9681f814cdfd15bae43b9cfa"
+  },
+  {
+   "owner": "aio-libs",
+   "repo": "aiohttp",
+   "tip": "740ddd53aee63d60461f283b81ecb309fb988937"
+  },
+  {
+   "owner": "tox-dev",
+   "repo": "tox",
+   "tip": "9b921f9cf49d0760f2b0281d2c639dd11ae9b79d"
+  },
+  {
+   "owner": "Textualize",
+   "repo": "textual",
+   "tip": "f69e7d783f28bea326823a6a8d03ac7c2f4e6a18"
+  },
+  {
+   "owner": "marshmallow-code",
+   "repo": "marshmallow",
+   "tip": "af53a62edab7ae500662c3fcd0d624c8cb1dbfca"
+  },
+  {
+   "owner": "Delgan",
+   "repo": "loguru",
+   "tip": "cc5d4bf3583700004683b552faa60cda9252bf47"
+  },
+  {
+   "owner": "agronholm",
+   "repo": "apscheduler",
+   "tip": "38cc5c1f032fb334f455d11736f47df4e4fd61b6"
+  },
+  {
+   "owner": "pytest-dev",
+   "repo": "pluggy",
+   "tip": "015db9561e3df391f2926a4417b4a58318ec6305"
+  },
+  {
+   "owner": "encode",
+   "repo": "starlette",
+   "tip": "a82d6354056b4a4e6454d95868677077b7fbb60d"
+  },
+  {
+   "owner": "pallets",
+   "repo": "click",
+   "tip": "fb0a8e1a6283e5267478120a6cc0a01909fff3b0"
+  },
+  {
+   "owner": "celery",
+   "repo": "celery",
+   "tip": "a81ddb86eb84ee395cc776ee18caa4b226ffcfc5"
+  },
+  {
+   "owner": "paperless-ngx",
+   "repo": "paperless-ngx",
+   "tip": "ec954f8008a596f524f2795414824f5e528072b3"
+  }
+ ]
+}
