@@ -6,8 +6,9 @@ from procodewave.core.callgraph import CallGraph
 from procodewave.core.diffutil import parse_diff
 from procodewave.core.finding import Finding
 from procodewave.core.pipeline import _default_meta
+from procodewave.core.settings import load_effective_settings
 from procodewave.diff_reader import get_range_diff_text
-from procodewave.engines import joern
+from procodewave.engines import tracers
 from procodewave.repository import get_procodewave_home
 from procodewave.secret_files import withhold_secret_files
 
@@ -28,10 +29,7 @@ _DEEP_DEPTH = 2
 
 def _language_of(paths: List[str]) -> str:
     """The traced language: the one most changed files are written in"""
-    counts = {language: sum(path.endswith(suffixes) for path in paths)
-              for language, (_, suffixes) in joern.LANGUAGES.items()}
-    best = max(counts, key=counts.get)
-    return best if counts[best] else ''
+    return next(iter(tracers.languages_of(paths)), '')
 
 
 def _as_finding(item: Dict[str, Any]) -> Finding:
@@ -47,13 +45,19 @@ def _as_finding(item: Dict[str, Any]) -> Finding:
                    file=item.get('file', ''), line=int(item.get('line') or 0), analyzer='ai', message=message)
 
 
+def _libraries_of(repo_root: Path, paths: List[str]) -> Libraries:
+    """Library source of the pinned versions; declared names are looked up only when the settings allow it"""
+    is_allowed = load_effective_settings(repo_root)[0].get('library_lookup_declared') is True
+    return Libraries(repo_root, get_procodewave_home() / 'cache' / 'libraries', paths, is_declared_allowed=is_allowed)
+
+
 def _run_harness(repo_root: Path, base: str, head: str, diff: str,
                  session: Session, report: str) -> Tuple[List[Finding], Dict[str, Any], List[str]]:
     paths = [f.path for f in parse_diff(diff) if not f.is_deleted]
     language = _language_of(paths)
-    graph = joern.build_call_graph(repo_root, language) if language else CallGraph(engine='none', language='')
+    graph = tracers.build_graph(repo_root, language) if language else CallGraph(engine='none', language='')
     units, not_shown = collect_units(repo_root, base, head, graph, diff)
-    libraries = Libraries(repo_root, get_procodewave_home() / 'cache' / 'libraries')
+    libraries = _libraries_of(repo_root, paths)
     lookup = lookup_for(repo_root, base, head, graph, diff, libraries)
     changed = [f.path for f in parse_diff(diff)]
     meta = _default_meta(repo_root, head, changed)
@@ -62,8 +66,9 @@ def _run_harness(repo_root: Path, base: str, head: str, diff: str,
     findings = [_as_finding(item) for item in found]
     for finding, item in zip(findings, found):
         finding.evidence = 'sources: ' + ', '.join(item['sources'])
-    return findings, {**session.usage, 'units': len(units), 'stages': session.stages,
-                      'log': session.log}, notes + sorted(libraries.failures)
+    traced = {'language': language, 'engine': graph.engine, 'functions': len(graph.functions), 'units': len(units),
+              'units_with_callers': sum(bool(u.callers) for u in units), 'units_with_tests': sum(bool(u.tests) for u in units)}
+    return findings, {**session.usage, **traced, 'stages': session.stages, 'log': session.log}, notes + sorted(libraries.failures)
 
 
 def run_ai_review(repo_root: Path, base: str, head: str, mode: str, model: str = 'sonnet',
@@ -80,7 +85,7 @@ def run_ai_review(repo_root: Path, base: str, head: str, mode: str, model: str =
     material, fetch, libraries, traced = None, None, None, {}
     language = _language_of(paths)
     if mode != 'diff' and language:
-        graph = joern.build_call_graph(Path(repo_root), language)
+        graph = tracers.build_graph(Path(repo_root), language)
         notes += graph.not_checked
         is_deep = mode == 'deep'
         material = collect(repo_root, diff, graph, _DEEP_DEPTH if is_deep else 1,
@@ -88,7 +93,7 @@ def run_ai_review(repo_root: Path, base: str, head: str, mode: str, model: str =
         traced = {'functions': len(graph.functions), 'graph_calls': len(graph.calls),
                   'followed_calls': sum(c.certainty != 'uncertain' for c in graph.calls)}
         if is_deep:
-            libraries = Libraries(Path(repo_root), get_procodewave_home() / 'cache' / 'libraries')
+            libraries = _libraries_of(Path(repo_root), paths)
 
             shown = set(material.shown)  # what every suspicion already has
 

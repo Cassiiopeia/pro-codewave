@@ -7,11 +7,11 @@ from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
 from procodewave.core.callgraph import ONE_OF, CallGraph, Function
-from procodewave.engines import joern
+from procodewave.engines import tracers
 from procodewave.repository_files import read_repository_lines
 from procodewave.secret_files import is_secret_path
 
-from .changes import BaseVersion, Change, merge_graphs, other_languages, parse_changes, read_bases
+from .changes import BaseVersion, Change, merge_graphs, parse_changes, read_bases
 from .excerpt import excerpt
 from .related import NameIndex, family, is_test_path
 
@@ -29,8 +29,14 @@ def _is_generated(function: Function) -> bool:
     return function.name.startswith('<') or bool(_COMPONENT.fullmatch(function.name))
 
 
+def label(function: Function) -> str:
+    """The id, with the name when the id does not carry it (TypeScript ids are `file:position`)"""
+    return function.id if function.name in function.id else f'{function.id} ({function.name})'
+
+
 def _short_owner(function: Function) -> str:
-    return function.owner.split('.')[-1]
+    """Class name alone. Owners are `pkg.Class`, `file.ts:Class` or `file.dart::Class` depending on the tracer"""
+    return re.split(r'[.:#]', function.owner)[-1]
 
 
 class Material:
@@ -50,11 +56,10 @@ class Material:
         self._index = self._index or NameIndex(self.graph, self.repo_root)
         return self._index.naming(name)
 
-    def note_untraced(self) -> None:
+    def note_untraced(self, failed: Dict[str, str]) -> None:
         """A changed file with no traced function would otherwise be silent: only the diff shows it"""
         old = self.base.graph.functions.values() if self.base else []
         traced = {f.file for f in [*self.graph.functions.values(), *old] if not _is_generated(f)}
-        suffixes = tuple(s for _, endings in joern.LANGUAGES.values() for s in endings)
         for change in self.changes:
             path = change.new_path or change.old_path
             if change.unread:
@@ -62,8 +67,9 @@ class Material:
             elif is_secret_path(path):
                 self.left_out[path] = 'secret file'
             elif change.new_path not in traced and change.old_path not in traced:
-                reason = ('tracing found no function in it' if path.endswith(suffixes)
-                          else 'not a traced language')
+                language = next(iter(tracers.languages_of([path])), '')
+                reason = (f'NOT CHECKED, {failed[language]}' if language in failed
+                          else 'tracing found no function in it' if language else 'not a traced language')
                 self.left_out[path] = f'{reason}: only the diff shows this change'
 
     # ---- one block ----
@@ -140,7 +146,7 @@ class Material:
 
     def gone_from(self, path: str) -> List[str]:
         """Functions of the base version that the file no longer has: a new name may be one of them renamed"""
-        return [old.id for old, change in self.removed() if change.new_path == path]
+        return [label(old) for old, change in self.removed() if change.new_path == path]
 
     def outside(self, path: str = '') -> str:
         """Changed lines that belong to no function: constants, fields, settings, annotations"""
@@ -192,9 +198,12 @@ class Material:
                 return [], f'{kind} of {name}: {_UNKNOWN_FAMILY}\n'
             found = [(f, f'{kind} of {name}', []) for f in related[kind == 'sibling']]
         elif kind == 'test':
-            calls = {c.caller for c in self.graph.calls if c.callee == function.id}
-            tests = [f for f in self.graph.functions.values() if f.id in calls and is_test_path(f.file)]
-            found = [(f, f'test calling {name}', []) for f in tests]
+            lines: Dict[str, List[int]] = {}
+            for c in self.graph.calls:
+                if c.callee == function.id:
+                    lines.setdefault(c.caller, []).append(c.line)
+            tests = [f for f in self.graph.functions.values() if f.id in lines and is_test_path(f.file)]
+            found = [(f, f'test calling {name}', lines[f.id]) for f in tests]
             found += [(f, f'test naming {name}, call NOT confirmed', [])
                       for f in self.naming(name) if is_test_path(f.file) and f not in tests]
         merged: Dict[str, Tuple[Function, str, List[int]]] = {}
@@ -214,7 +223,7 @@ class Material:
         for neighbor, role, focus in found[:_MAXIMUM_NEIGHBORS]:
             self.add_function(neighbor, role, focus)
         if len(found) > _MAXIMUM_NEIGHBORS:
-            names = ', '.join(f.id for f, _, _ in found[_MAXIMUM_NEIGHBORS:][:12])
+            names = ', '.join(label(f) for f, _, _ in found[_MAXIMUM_NEIGHBORS:][:12])
             self.left_out[f'{len(found) - _MAXIMUM_NEIGHBORS} more {kind} of {function.name}'] = f'count limit: {names}'
         if note:
             self._append(note, f'note on {kind} of {function.name}')
@@ -246,16 +255,18 @@ def prepare(repo_root: Path, diff_text: str, graph: CallGraph, budget: int,
             base: str = '', head: str = 'HEAD') -> Material:
     """Both sides traced (every traced language the change touches) and what cannot be shown noted"""
     changes = parse_changes(diff_text)
-    old = None
-    if graph.language in joern.LANGUAGES:
-        others = other_languages(changes, graph.language)
-        graph = merge_graphs([graph] + [joern.build_call_graph(Path(repo_root), other) for other in others])
-        if base:
-            old = read_bases(Path(repo_root), base, head, changes, [graph.language, *others])
+    others = [language for language in tracers.languages_of(c.new_path or c.old_path for c in changes)
+              if language != graph.language]
+    languages = [graph.language, *others]
+    graphs = [graph] + [tracers.build_graph(Path(repo_root), language) for language in others]
+    failed = {language: traced.not_checked[0] for language, traced in zip(languages, graphs)
+              if not traced.functions and traced.not_checked}
+    graph = merge_graphs(graphs)
+    old = read_bases(Path(repo_root), base, head, changes, languages) if base else None
     material = Material(repo_root, graph, budget, old, changes)
     for message in graph.not_checked + (old.graph.not_checked if old else []):
         material.left_out[message] = 'tracing'
-    material.note_untraced()
+    material.note_untraced(failed)
     return material
 
 

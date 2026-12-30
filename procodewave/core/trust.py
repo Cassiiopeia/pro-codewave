@@ -46,6 +46,9 @@ def restrict(data: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
     """A copy of the repository config without commands and LLM connection settings, plus the removed key names."""
     clean = copy.deepcopy(data)
     found: List[str] = []
+    # sends package names outside: the user decides, not the repository
+    if clean.pop('library_lookup_declared', None):
+        found.append('library_lookup_declared')
     if clean.get('analyzers'):
         clean['analyzers'] = _restrict_analyzers(clean['analyzers'], found)
     llm = clean.get('llm')

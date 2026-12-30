@@ -61,8 +61,11 @@ class Versions:
             if not folder.is_dir():
                 continue
             files = sorted(p.name for p in folder.iterdir() if p.is_file())
+            # a `requirements/` folder counts as requirement files of its parent
+            split = folder / 'requirements'
+            nested = sorted(f'requirements/{p.name}' for p in split.glob('*.txt')) if split.is_dir() else []
             for tier in ([f for f in files if f in _LOCK_FILES],
-                         [f for f in files if _REQUIREMENTS.match(f)],
+                         [f for f in files if _REQUIREMENTS.match(f)] + nested,
                          [f for f in files if f == 'pyproject.toml']):
                 found = [hit for f in tier for hit in self._scan((directory / f).as_posix(), name)]
                 if not found:

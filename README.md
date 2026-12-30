@@ -207,6 +207,8 @@ ESLint and Cargo Clippy execute code from the project they analyze (`eslint.conf
 
 No engine can open files of the repository or of your computer. Files that usually hold secrets (`.env`, key and credential files) are left out of what is sent.
 
+- Library source in the AI review is read from pypi.org: only a package name and version are sent, and only for packages a lock file places on pypi.org (the user setting `library_lookup_declared: true` also sends declared dependencies, never when another package index is configured).
+
 ## GitHub Action
 
 ### Copilot in GitHub Actions

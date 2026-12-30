@@ -10,7 +10,7 @@ from procodewave.secret_files import is_secret_path
 # roots every class shares: they would make unrelated classes siblings
 _ROOT_CLASSES = {'object', 'builtins.object', 'java.lang.Object', 'kotlin.Any', 'ANY', 'Object', '<empty>'}
 _WORD = re.compile(r'[\w$]+')
-_TEST_PATH = re.compile(r'(^|/)(tests?|__tests__|androidTest|testFixtures|spec)/|(^|/)test_[^/]*$|'
+_TEST_PATH = re.compile(r'(^|/)(tests?|__tests__|androidTest|testFixtures|integration_test|test_driver|spec)/|(^|/)test_[^/]*$|'
                         r'(_test|_spec|\.test|\.spec)\.\w+$|Tests?\.(java|kt|cs)$')
 
 

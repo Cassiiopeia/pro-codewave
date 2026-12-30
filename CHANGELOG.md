@@ -3,6 +3,8 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+### Changed
+- AI review, library source: the version comes from the lock file or pin next to the changed files (and is said to be assumed otherwise), a re-exported name is followed to its definition, `Class.method` works, and a miss says why. By default a package name is sent to pypi.org only when a lock file says it comes from there; the user setting `library_lookup_declared` adds declared names, and never when another package index is configured (#140, #182).
 
 ## [1.10.0] - 2026-12-30
 ### Added

@@ -10,7 +10,7 @@ from procodewave.secret_files import is_secret_path
 from .excerpt import excerpt
 from .library import Libraries
 from .lookup import answer
-from .material import NO_EARLIER_NAME, Material, prepare
+from .material import NO_EARLIER_NAME, Material, label, prepare
 from .related import is_test_path
 
 _MAXIMUM_CHANGED_LINES = 600
@@ -93,7 +93,7 @@ class _Builder:
     def neighbors(self, function: Function, kind: str) -> List[Neighbor]:
         found, note = self.material.of_kind(kind, function)
         if 'NOT CHECKED' in note:
-            self.not_shown[f'{kind} of {function.id}'] = 'the tracer does not report inheritance'
+            self.not_shown[f'{kind} of {function.id}'] = note.split('NOT CHECKED: ', 1)[1].strip()
         items = [(other, role, focus, 1) for other, role, focus in found]
         if kind == 'caller' and self.depth > 1:
             items += [(self.graph.functions[call.caller], f'{kind} of {function.name}', [call.line], step)
@@ -107,7 +107,7 @@ class _Builder:
             items.sort(key=lambda item: (item[3], self.one_of(function, item[0], kind)))  # near, then certain
         if len(items) > _MAXIMUM_NEIGHBORS:
             self.not_shown[f'{kind}s of {function.id}'] = 'count limit: ' + ', '.join(
-                item[0].id for item in items[_MAXIMUM_NEIGHBORS:][:12])
+                label(item[0]) for item in items[_MAXIMUM_NEIGHBORS:][:12])
         shown = []
         for other, role, focus, step in items[:_MAXIMUM_NEIGHBORS]:
             source, is_cut = self.body(other, focus, _MAXIMUM_NEIGHBOR_LINES)
