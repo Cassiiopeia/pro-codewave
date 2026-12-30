@@ -62,7 +62,9 @@ def table(cases: List[dict], truth: Dict[str, dict], key: dict, checkers: List[D
                 targets.add(ident)
 
     case_of = key.get('cases', {})
-    bugs = {c['id']: c for c in cases if c['kind'] == 'bugfix'}
+    # a case whose truth did not hold up on a second reading stays in its set but is not counted
+    excluded = sorted(c['id'] for c in cases if truth.get(c['id'], {}).get('excluded'))
+    bugs = {c['id']: c for c in cases if c['kind'] == 'bugfix' and c['id'] not in excluded}
     found_by: Dict[str, set] = {case: set() for case in bugs}
     lines = ['| setup | bug cases | found | missed | findings | correct | false | unsure | disputed | in test files |',
              '|---|---|---|---|---|---|---|---|---|---|']
@@ -100,6 +102,7 @@ def table(cases: List[dict], truth: Dict[str, dict], key: dict, checkers: List[D
         for kind, row in sorted(rows.items()):
             lines.append('| {} | {} | {} |'.format(
                 kind, len(row), ' | '.join(str(sum(s in found_by[c] for c in row)) for s in key['setups'])))
+    lines += ['', 'Excluded bug cases (truth not upheld): ' + (', '.join(excluded) or 'none')]
     lines += ['', 'Disputed findings: ' + (', '.join(sorted(disputed)) or 'none')]
     return '\n'.join(lines) + '\n'
 
