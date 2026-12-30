@@ -20,6 +20,7 @@ _MAXIMUM_FUNCTION_LINES = 120
 _MAXIMUM_WANTED_LINES = 600   # changed or asked for: a cut function cannot be judged
 _MAXIMUM_NEIGHBORS = 8  # functions of one kind shown per changed function
 _COMPONENT = re.compile(r'component\d+')
+NO_EARLIER_NAME = 'no function of this name in the base version (new, or renamed)'
 _UNKNOWN_FAMILY = 'NOT CHECKED: this tracer does not report inheritance'
 
 
@@ -121,7 +122,9 @@ class Material:
             return f'before {function.id}: NOT CHECKED, {self.base.unreadable[change.old_path]}\n'
         old = self._same(function, self.base.graph.functions.values(), change.old_path)
         if not old:
-            return f'before {function.id}: no definition of this name in the base version (new or renamed)\n'
+            gone = self.gone_from(function.file)
+            also = f'. Gone from the same file: {", ".join(gone)}' if gone else ''
+            return f'before {function.id}: {NO_EARLIER_NAME}{also}\n'
         return self.render(old, 'changed, before', change.removed, self.base.lines[change.old_path])[0]
 
     def removed(self) -> List[Tuple[Function, Change]]:
@@ -135,12 +138,18 @@ class Material:
                     gone.append((old, change))
         return gone
 
+    def gone_from(self, path: str) -> List[str]:
+        """Functions of the base version that the file no longer has: a new name may be one of them renamed"""
+        return [old.id for old, change in self.removed() if change.new_path == path]
+
     def outside(self, path: str = '') -> str:
         """Changed lines that belong to no function: constants, fields, settings, annotations"""
         blocks = []
+        # an exact path wins: `a.py` must not take `src/a.py` with it
+        is_exact = any(path == (c.new_path or c.old_path) for c in self.changes)
         for change in self.changes:
             name = change.new_path or change.old_path
-            if is_secret_path(name) or (path and not name.endswith(path)):
+            if is_secret_path(name) or (path and name != path and (is_exact or not name.endswith('/' + path))):
                 continue
             sides = []
             for sign, lines, graph, file in (('-', change.removed, self.base and self.base.graph, change.old_path),
@@ -164,7 +173,9 @@ class Material:
         note = ''
         if kind in ('caller', 'callee'):
             walk, side = ((self.graph.callers_of, 'caller') if kind == 'caller' else (self.graph.callees_of, 'callee'))
-            for step, call in walk(function.id, 1):
+            calls = sorted(walk(function.id, 1), key=lambda item: (self._is_test(getattr(item[1], side)),
+                                                                   item[1].alternatives))
+            for step, call in calls:
                 neighbor = self.graph.functions.get(getattr(call, side))
                 if neighbor:
                     either = f', one of {call.alternatives} possible targets' if call.certainty == ONE_OF else ''
@@ -193,6 +204,10 @@ class Material:
         if not found and not note:
             note = f'{kind} of {name}: none found in the traced files\n'
         return found, note
+
+    def _is_test(self, function_id: str) -> bool:
+        function = self.graph.functions.get(function_id)
+        return bool(function) and is_test_path(function.file)
 
     def add_kind(self, kind: str, function: Function) -> None:
         found, note = self.of_kind(kind, function)

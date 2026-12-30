@@ -10,7 +10,8 @@ from procodewave.secret_files import is_secret_path
 from .excerpt import excerpt
 from .library import Libraries
 from .lookup import answer
-from .material import Material, prepare
+from .material import NO_EARLIER_NAME, Material, prepare
+from .related import is_test_path
 
 _MAXIMUM_CHANGED_LINES = 600
 _MAXIMUM_NEIGHBOR_LINES = 120
@@ -42,10 +43,12 @@ class Unit:
     siblings: List[Neighbor] = field(default_factory=list)  # parents too, told apart by `relation`
     tests: List[Neighbor] = field(default_factory=list)
     uncertain_callers: List[str] = field(default_factory=list)
+    gone_in_file: List[str] = field(default_factory=list)  # with `before` None: one of these may be its old name
 
     def render(self) -> str:
-        parts = [f'## {self.id}  [{self.file}:{self.line}]\n### before\n{self.before or "(new)"}\n'
-                 f'### after\n{self.after or "(removed)"}\n']
+        gone = f'. Gone from the same file: {", ".join(self.gone_in_file)}' if self.gone_in_file else ''
+        parts = [f'## {self.id}  [{self.file}:{self.line}]\n### before\n{self.before or f"({NO_EARLIER_NAME}{gone})"}\n'
+                 f'### after\n{self.after or "(no function of this name now: removed, or renamed)"}\n']
         for neighbor in self.callers + self.callees + self.siblings + self.tests:
             either = f', one of {neighbor.one_of} possible targets' if neighbor.one_of > 1 else ''
             parts.append(f'### {neighbor.relation} ({neighbor.steps} step{either}): {neighbor.id}  '
@@ -79,6 +82,14 @@ class _Builder:
             return None
         return self.body(old, change.removed, _MAXIMUM_CHANGED_LINES, material.base.lines[change.old_path])[0]
 
+    def one_of(self, function: Function, other: Function, kind: str) -> int:
+        """How many targets the call between them may reach; 1 for certain and for non call relations"""
+        if kind not in ('caller', 'callee'):
+            return 1
+        side = 'callee' if kind == 'caller' else 'caller'
+        return min((c.alternatives for c in self.graph.calls
+                    if getattr(c, side) == function.id and getattr(c, kind) == other.id), default=1)
+
     def neighbors(self, function: Function, kind: str) -> List[Neighbor]:
         found, note = self.material.of_kind(kind, function)
         if 'NOT CHECKED' in note:
@@ -89,31 +100,34 @@ class _Builder:
                       for step, call in self.graph.callers_of(function.id, self.depth)
                       if step > 1 and call.caller in self.graph.functions]
         items = [item for item in items if not is_secret_path(item[0].file)]
+        if kind == 'caller' and not is_test_path(function.file):
+            # tests have their own list: here they would push real callers past the limit
+            items = [item for item in items if not is_test_path(item[0].file)]
+        if kind in ('caller', 'callee'):
+            items.sort(key=lambda item: (item[3], self.one_of(function, item[0], kind)))  # near, then certain
         if len(items) > _MAXIMUM_NEIGHBORS:
             self.not_shown[f'{kind}s of {function.id}'] = 'count limit: ' + ', '.join(
                 item[0].id for item in items[_MAXIMUM_NEIGHBORS:][:12])
         shown = []
         for other, role, focus, step in items[:_MAXIMUM_NEIGHBORS]:
             source, is_cut = self.body(other, focus, _MAXIMUM_NEIGHBOR_LINES)
-            side = 'callee' if kind == 'caller' else 'caller'
-            targets = [call.alternatives for call in self.graph.calls
-                       if kind in ('caller', 'callee') and getattr(call, side) == function.id
-                       and getattr(call, kind) == other.id]
             relation = 'test (call not confirmed)' if 'NOT confirmed' in role else kind
             if kind == 'sibling' and role.startswith('parent'):
                 relation = 'parent'
             shown.append(Neighbor(other.id, other.file, other.line, source, relation, step,
-                                  min(targets, default=1), is_cut))
+                                  self.one_of(function, other, kind), is_cut))
         return shown
 
     def unit(self, function: Function) -> Unit:
         change = self.material.change_of(function.file)
         after = self.body(function, change.touched, _MAXIMUM_CHANGED_LINES)[0]
-        return Unit(function.id, function.file, function.line, self.before(function), after,
+        before = self.before(function)
+        gone = self.material.gone_from(function.file) if before is None else []
+        return Unit(function.id, function.file, function.line, before, after,
                     self.neighbors(function, 'caller'), self.neighbors(function, 'callee'),
                     self.neighbors(function, 'parent') + self.neighbors(function, 'sibling'),
                     self.neighbors(function, 'test'),
-                    sorted({c.caller for c in self.graph.uncertain_callers_of(function.id)}))
+                    sorted({c.caller for c in self.graph.uncertain_callers_of(function.id)}), gone)
 
     def removed(self) -> List[Unit]:
         base = self.material.base
@@ -134,10 +148,22 @@ class _Builder:
         return units
 
 
+# the last preparation: collect and lookup_for of one review must not trace twice (minutes on a large repository)
+_last: Optional[Tuple[tuple, CallGraph, Material]] = None
+
+
+def _prepared(repo_root: Path, base_commit: str, head: str, graph: CallGraph, diff: str) -> Material:
+    global _last
+    key = (str(repo_root), base_commit, head, diff)
+    if _last is None or _last[0] != key or _last[1] is not graph:
+        _last = (key, graph, prepare(Path(repo_root), diff, graph, 0, base_commit, head))
+    return _last[2]
+
+
 def collect(repo_root: Path, base_commit: str, head: str, graph: CallGraph, diff: str,
             depth: int = 1) -> Tuple[List[Unit], List[Tuple[str, str]]]:
     """(units, [(name, why it is not shown)]). The working tree must be at `head`"""
-    builder = _Builder(prepare(Path(repo_root), diff, graph, 0, base_commit, head), depth)
+    builder = _Builder(_prepared(repo_root, base_commit, head, graph, diff), depth)
     units = [builder.unit(f) for f in builder.material.changed()] + builder.removed() + builder.outside()
     return units, list(builder.not_shown.items())
 
@@ -145,5 +171,5 @@ def collect(repo_root: Path, base_commit: str, head: str, graph: CallGraph, diff
 def lookup_for(repo_root: Path, base_commit: str, head: str, graph: CallGraph, diff: str,
                libraries: Libraries) -> Callable[[List[str], Set[str]], Tuple[str, Dict[str, str]]]:
     """lookup(requests, shown) > (text, {request: status}). Keeps no state: same request, same answer"""
-    material = prepare(Path(repo_root), diff, graph, 0, base_commit, head)
+    material = _prepared(repo_root, base_commit, head, graph, diff)
     return lambda requests, shown: answer(material, libraries, requests, shown)
