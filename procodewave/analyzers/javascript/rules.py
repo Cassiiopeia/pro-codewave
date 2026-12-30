@@ -1,4 +1,4 @@
-"""Facts of the TypeScript engine > findings. Same-file mistakes and hook dependencies are left to ESLint"""
+"""Facts of the TypeScript engine > findings. Hook dependencies and other same-file mistakes are left to ESLint"""
 import re
 from dataclasses import dataclass
 from typing import Any, Dict, List, Set

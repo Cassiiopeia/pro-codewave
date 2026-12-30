@@ -315,16 +315,16 @@ function onlyRethrows({ variableDeclaration, block }) {
     && ts.isIdentifier(statement.expression) && statement.expression.text === variableDeclaration.name.getText();
 }
 
-/** an async function of another file used without await where that changes what the code does */
+/** an async function used without await where that changes what the code does */
 function missingAwait(node, target) {
   if (!ts.isCallExpression(node) || !ts.isFunctionLike(target) || !isAsync(target)) return;
-  if (target.getSourceFile() === node.getSourceFile()) return;
   const fields = {
     name: nameOfFunction(target) || 'function', target_file: toRelative(target.getSourceFile().fileName),
     target_line: lineOf(target.getSourceFile(), target.getStart()),
   };
   if (isTested(node)) fact('async-result-tested', node, fields);
-  else if ((ts.isExpressionStatement(node.parent) || ts.isReturnStatement(node.parent)) && canReject(target)) {
+  else if (target.getSourceFile() !== node.getSourceFile()
+      && (ts.isExpressionStatement(node.parent) || ts.isReturnStatement(node.parent)) && canReject(target)) {
     // only when this call is all the try block does: with other work there, the catch is often meant for that
     const covering = coveringTry(node);
     if (covering && covering.tryBlock.statements.length === 1 && covering.tryBlock.statements[0] === node.parent
