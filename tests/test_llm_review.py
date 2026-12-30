@@ -2,6 +2,8 @@ import unittest
 from unittest import mock
 
 from procodewave import llm_review as lr
+from procodewave.ai.harness import load_cards
+from procodewave.ai.judge import Session
 
 META = {"repo": "sample", "branch": "feature/#12", "sha": "a" * 40, "subject": "fix x",
         "author": "Kim <k@x.com>", "changed_files": ["a.java", "b.jsp"]}
@@ -60,6 +62,12 @@ class SecretFiles(unittest.TestCase):
                              cli_runner=lambda args, prompt, cwd: sent.append(prompt) or LLM_MD)
         self.assertNotIn(value, sent[0])
         self.assertIn("b/a.java", sent[0])
+        # the other way to the model: whatever is asked through Session is masked there
+        token = "ghp_" + "A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8"  # built at run time, not a real token
+        session = Session("claude-cli", "sonnet", lambda e, m, system, user, schema: sent.append(system + user) or ({}, {}))
+        session.ask("material\ntoken = '" + token + "'", "library source: " + token, {})
+        self.assertNotIn(token, sent[-1])
+        self.assertEqual(12, len(load_cards()))
 
 
 if __name__ == "__main__":

@@ -2,6 +2,7 @@
 from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
+from procodewave.core.callgraph import CallGraph
 from procodewave.core.diffutil import parse_diff
 from procodewave.core.finding import Finding
 from procodewave.diff_reader import get_range_diff_text
@@ -10,12 +11,14 @@ from procodewave.repository import get_procodewave_home
 from procodewave.secret_files import withhold_secret_files
 
 from .deep import find_bugs_deeply
+from .harness import review_change
 from .judge import Session, find_bugs
 from .library import Libraries
 from .lookup import answer
 from .material import collect
+from .units import collect as collect_units, lookup_for
 
-MODES = ('diff', 'context', 'deep')
+MODES = ('diff', 'context', 'deep', 'harness')
 _MAXIMUM_DIFF_CHARS = 60_000
 _CONTEXT_BUDGET_CHARS = 60_000
 _DEEP_BUDGET_CHARS = 200_000
@@ -40,10 +43,28 @@ def _as_finding(item: Dict[str, Any]) -> Finding:
                    file=item.get('file', ''), line=int(item.get('line') or 0), analyzer='ai', message=message)
 
 
+def _run_harness(repo_root: Path, base: str, head: str, diff: str,
+                 session: Session) -> Tuple[List[Finding], Dict[str, Any], List[str]]:
+    paths = [f.path for f in parse_diff(diff) if not f.is_deleted]
+    language = _language_of(paths)
+    graph = joern.build_call_graph(repo_root, language) if language else CallGraph(engine='none', language='')
+    units, not_shown = collect_units(repo_root, base, head, graph, diff)
+    libraries = Libraries(repo_root, get_procodewave_home() / 'cache' / 'libraries')
+    lookup = lookup_for(repo_root, base, head, graph, diff, libraries)
+    found, notes = review_change(session, diff, units, lookup) if paths else ([], [])
+    notes = list(graph.not_checked) + notes + [f'AI review: not shown: {name} ({why})' for name, why in not_shown]
+    findings = [_as_finding(item) for item in found]
+    for finding, item in zip(findings, found):
+        finding.evidence = 'sources: ' + ', '.join(item['sources'])
+    return findings, {**session.usage, 'units': len(units), 'log': session.log}, notes + sorted(libraries.failures)
+
+
 def run_ai_review(repo_root: Path, base: str, head: str, mode: str, model: str = 'sonnet',
                   engine: str = 'claude-cli') -> Tuple[List[Finding], Dict[str, Any], List[str]]:
     """(findings, usage, notes). The material is read from the working tree, so check out `head` first"""
     diff, _, _ = withhold_secret_files(get_range_diff_text(Path(repo_root), base, head), '')
+    if mode == 'harness':
+        return _run_harness(Path(repo_root), base, head, diff, Session(engine, model))
     notes: List[str] = []
     if len(diff) > _MAXIMUM_DIFF_CHARS:
         notes.append(f'AI review: the diff was cut at {_MAXIMUM_DIFF_CHARS} characters')

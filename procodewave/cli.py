@@ -144,7 +144,7 @@ def _add_review_command(sub, lang: argparse.ArgumentParser) -> None:
     p_rev.add_argument("--llm-engine", choices=["api", "claude-cli", "codex-cli", "copilot-cli"],
                        help="api (default) or a logged-in agent CLI, read-only")
     p_rev.add_argument("--llm-base-url")
-    p_rev.add_argument("--ai-review", choices=["diff", "context", "deep"],
+    p_rev.add_argument("--ai-review", choices=["diff", "context", "deep", "harness"],
                        help="Experimental (#126): AI finds logic bugs with a second check; sends code to Claude")
     p_rev.add_argument("--format", choices=["auto", "text", "md", "json", "sarif"], default="auto",
                        help="auto: colored text on a terminal, Markdown otherwise")

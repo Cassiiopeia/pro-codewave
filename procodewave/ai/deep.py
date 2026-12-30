@@ -47,6 +47,8 @@ def _confirm(session: Session, suspicion: Dict[str, Any], diff: str, material: s
              fetch: Callable[[List[str]], Tuple[str, Dict[str, str]]]) -> Dict[str, Any]:
     """Read until confirmed or refuted by a shown line; otherwise unverified"""
     stated = json.dumps({k: suspicion.get(k) for k in ('file', 'line', 'hypothesis')}, ensure_ascii=False)
+    card = f"\n{suspicion['card']}" if suspicion.get('card') else ''
+    shared = _wrap(diff, material)  # identical for every suspicion of one change: read from the prompt cache
     asked, extra, rounds = list(suspicion.get('need') or []), '', []
     for _ in range(_MAXIMUM_ASKS):
         added, statuses = fetch(asked) if asked else ('', {})
@@ -55,7 +57,8 @@ def _confirm(session: Session, suspicion: Dict[str, Any], diff: str, material: s
         if is_capped:
             extra = extra[:_MAXIMUM_EXTRA_CHARS] + '\n(size limit reached: the rest was not included)'
         rounds.append({'asked': asked, 'results': statuses, 'chars': len(added), 'is_capped': is_capped})
-        verdict = session.ask(_CONFIRM, f'Suspicion: {stated}\n{_wrap(diff, material + extra)}', _CONFIRM_SCHEMA)
+        asked_for = f'<data>\n{extra.replace("</data>", "< /data>")}\n</data>' if extra.strip() else ''
+        verdict = session.ask(f'{_CONFIRM}\n{shared}', f'Suspicion: {stated}{card}\n{asked_for}', _CONFIRM_SCHEMA)
         outcome = verdict.get('verdict', 'unverified')
         if outcome == 'refuted' and not _is_shown(verdict.get('refuting_line') or '', diff + material + extra):
             outcome = 'unverified'

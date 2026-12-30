@@ -1,0 +1,112 @@
+{
+ "cards": [
+  {
+   "id": "caller-contract",
+   "name": "Contract with callers",
+   "look_for": "changed parameters, return value or type, raised exceptions, side effects that callers rely on",
+   "must_read": "every caller of the changed function",
+   "real_when": "a caller passes or expects something the new code no longer honors",
+   "common_false": "all callers were updated in the same change; the old behaviour was never relied on",
+   "show_by": "the caller line and what it receives now"
+  },
+  {
+   "id": "error-paths",
+   "name": "Errors and early exits",
+   "look_for": "exceptions that now escape or get swallowed, skipped cleanup or bookkeeping when something fails, partial results",
+   "must_read": "the functions called inside the changed code and what they raise, and who catches it",
+   "real_when": "a failure that can happen leaves work undone, state wrong or an error lost",
+   "common_false": "the exception cannot be raised there; an outer handler already does the same",
+   "show_by": "the failing call and the state left behind"
+  },
+  {
+   "id": "boundary-input",
+   "name": "Boundaries and unusual input",
+   "look_for": "empty, zero, negative, very large, duplicate, missing or oddly shaped input; off-by-one",
+   "must_read": "how the input reaches the changed code and any validation before it",
+   "real_when": "a value that can really arrive gives a wrong result or a crash",
+   "common_false": "validated earlier; the value is impossible by construction",
+   "show_by": "one concrete input and the wrong output"
+  },
+  {
+   "id": "none-and-absent",
+   "name": "Absent values",
+   "look_for": "None/null, unset attributes, missing keys, optional values used as present; falsy values treated as absent",
+   "must_read": "where the value is produced on every path",
+   "real_when": "a path leaves the value absent (or falsy but valid) and it is used",
+   "common_false": "every producer always sets it",
+   "show_by": "the path that leaves it absent"
+  },
+  {
+   "id": "state-and-order",
+   "name": "State and order of operations",
+   "look_for": "reordered steps, repeated or skipped calls, idempotency, caches not invalidated, shared state mutated",
+   "must_read": "the other readers and writers of the state",
+   "real_when": "a real call sequence observes wrong or stale state",
+   "common_false": "the order has no observable effect; the state is local",
+   "show_by": "the sequence of calls"
+  },
+  {
+   "id": "concurrency",
+   "name": "Concurrency and async",
+   "look_for": "interleaving, missing await, cancellation, callbacks that never fire or fire twice, locks and queues",
+   "must_read": "who calls this concurrently and how the framework schedules it",
+   "real_when": "a specific interleaving or cancellation breaks an invariant",
+   "common_false": "only one thread or task can be there",
+   "show_by": "the interleaving, step by step"
+  },
+  {
+   "id": "resources",
+   "name": "Resource lifetime",
+   "look_for": "files, connections, processes, memory, handles and subscriptions on every exit path",
+   "must_read": "every exit path, including errors, and what the called cleanup really does",
+   "real_when": "something is not released, or released while still used",
+   "common_false": "released by a context manager, owner or garbage collection without harm",
+   "show_by": "the path and what stays open"
+  },
+  {
+   "id": "defaults-and-config",
+   "name": "Defaults, flags and configuration",
+   "look_for": "changed default, removed or added setting, option or environment variable and what it switches in this code or in a library",
+   "must_read": "where the setting is read, here and in the library, at the pinned version",
+   "real_when": "users who did not set it now get different behaviour that breaks something",
+   "common_false": "the new default equals the old effective value",
+   "show_by": "the unchanged configuration that behaves differently"
+  },
+  {
+   "id": "siblings",
+   "name": "Incomplete change across siblings",
+   "look_for": "the same rule applied in one implementation, branch or platform but not its twins; new field not handled everywhere",
+   "must_read": "the parallel implementations, overrides and serializers",
+   "real_when": "a sibling on a real path still has the old behaviour and now disagrees",
+   "common_false": "the sibling does not need the change",
+   "show_by": "the sibling path and its differing result"
+  },
+  {
+   "id": "library-behaviour",
+   "name": "Library and runtime behaviour",
+   "look_for": "assumptions about what a called library or standard function does, returns, raises or supports",
+   "must_read": "the source of the pinned library version",
+   "real_when": "the library behaves differently than the change assumes",
+   "common_false": "the assumption matches the source",
+   "show_by": "the library line that contradicts it"
+  },
+  {
+   "id": "types-and-encoding",
+   "name": "Types, encodings and units",
+   "look_for": "str/bytes, encodings, paths, time zones, units, numeric precision, serialization round trips",
+   "must_read": "where values are converted on the way in and out",
+   "real_when": "a realistic value changes meaning or fails to convert",
+   "common_false": "a conversion already happens elsewhere on the path",
+   "show_by": "the value before and after"
+  },
+  {
+   "id": "untrusted-input",
+   "name": "Untrusted input",
+   "look_for": "input used in commands, queries, paths, templates, deserialization or permission decisions",
+   "must_read": "where the input comes from and every check before use",
+   "real_when": "someone who controls the input can do something not intended",
+   "common_false": "the input is not controllable or is already escaped or checked",
+   "show_by": "the hostile input and its effect"
+  }
+ ]
+}

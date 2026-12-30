@@ -90,11 +90,15 @@ def call_cli_json(engine: str, model: str, system: str, user: str, schema: dict,
         raise RuntimeError('claude CLI not found')
     args = build_command(engine, executable, model)
     args[args.index('--output-format') + 1] = 'json'
-    args += ['--system-prompt', system, '--json-schema', json.dumps(schema)]
+    args += ['--json-schema', json.dumps(schema)]
     with tempfile.TemporaryDirectory(prefix='procodewave-llm-') as empty_dir:
-        done = json.loads((runner or _run)(args, user, empty_dir))
+        # a file, not an argument: the shared material is long, and only there is it reused from the prompt cache
+        system_file = Path(empty_dir) / 'system.txt'
+        system_file.write_text(system, encoding='utf-8')
+        done = json.loads((runner or _run)(args + ['--system-prompt-file', str(system_file)], user, empty_dir))
     if done.get('is_error') or not isinstance(done.get('structured_output'), dict):
         raise RuntimeError('CLI gave no structured answer')
     used = done.get('usage') or {}
     input_tokens = sum(used.get(k, 0) for k in ('input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'))
-    return done['structured_output'], {'input_tokens': input_tokens, 'output_tokens': used.get('output_tokens', 0)}
+    return done['structured_output'], {'input_tokens': input_tokens, 'output_tokens': used.get('output_tokens', 0),
+                                       'cache_read_tokens': used.get('cache_read_input_tokens', 0)}
