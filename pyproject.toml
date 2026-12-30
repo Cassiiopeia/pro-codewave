@@ -33,7 +33,7 @@ include = ["procodewave*"]
 "procodewave.analyzers.java_web" = ["rules.json"]
 "procodewave.analyzers" = ["generic_rules.json"]
 "procodewave.core" = ["languages.json"]
-"procodewave.engines" = ["export_calls.sc"]
+"procodewave.engines" = ["export_calls.sc", "roslyn_walker/*.cs", "roslyn_walker/*.csproj", "roslyn_walker/*.props", "roslyn_walker/*.targets"]
 
 # Joern export script ships outside the package tree; installed under share/.
 [tool.setuptools.data-files]

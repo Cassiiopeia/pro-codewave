@@ -8,6 +8,7 @@ ENTRY_POINT_GROUP = 'procodewave.analyzers'
 
 def _builtin() -> Dict[str, Callable[[], Any]]:
     from .command import CommandAnalyzer
+    from .csharp import CSharpAnalyzer
     from .generic import GenericAnalyzer
     from .java_web import JavaWebAnalyzer
     from .presets import PRESETS
@@ -15,6 +16,7 @@ def _builtin() -> Dict[str, Callable[[], Any]]:
 
     reg: Dict[str, Callable[[], Any]] = {
         'java-web': JavaWebAnalyzer,
+        'csharp': CSharpAnalyzer,
         'generic': GenericAnalyzer,
         'semgrep': SemgrepAnalyzer,
         'command': CommandAnalyzer,

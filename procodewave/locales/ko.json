@@ -237,5 +237,16 @@
   "[procodewave] No findings: no issue created": "[procodewave] 지적 사항 없음: Issue 생성 생략",
   "[ProCodeWave] Code review: {repo} {range}": "[ProCodeWave] 코드리뷰: {repo} {range}",
   "{name}: skipped because this tool runs code from the repository (use {flag} if you trust it)": "{name}: 저장소의 코드를 실행하는 도구라 건너뜀 (믿을 수 있는 저장소라면 {flag})",
-  "{name} is a symbolic link and is not written": "{name} 이 심볼릭 링크라 쓰지 않습니다"
+  "{name} is a symbolic link and is not written": "{name} 이 심볼릭 링크라 쓰지 않습니다",
+  "`{name}` is `async void`: callers cannot await it and an exception in it ends the process. Return `Task`": "`{name}` 이(가) `async void` 입니다: 호출한 쪽에서 기다릴 수 없고, 안에서 난 예외는 프로세스를 종료시킵니다. `Task` 를 반환하세요",
+  "`{name}` is waited for by blocking inside async code: it can deadlock or starve the thread pool. Use `await`": "async 코드 안에서 `{name}` 을(를) 블로킹으로 기다립니다: 교착이나 스레드 풀 고갈이 생길 수 있습니다. `await` 를 쓰세요",
+  "`{name}` is created here and never disposed. Declare it with `using`": "`{name}` 을(를) 여기서 만들고 해제하지 않습니다. `using` 으로 선언하세요",
+  "SQL text is built by joining a value from the caller ({name}). Pass it as a query parameter": "호출자가 넘긴 값을 이어 붙여 SQL 을 만듭니다 ({name}). 쿼리 파라미터로 넘기세요",
+  "called from": "호출 위치",
+  "{count} steps away": "{count}단계 위",
+  "and {count} more": "외 {count}개",
+  "reached from": "진입점",
+  "{count} more calls may reach it, not certain": "확실하지 않은 호출 {count}개가 더 있을 수 있습니다",
+  "C# was not checked: no .NET SDK 8 or later (set PROCODEWAVE_DOTNET)": "C# 검사를 하지 않았습니다: .NET SDK 8 이상이 없습니다 (PROCODEWAVE_DOTNET 설정)",
+  "one of {count} possible targets": "가능한 대상 {count}개 중 하나"
 }
