@@ -205,7 +205,11 @@ ESLint and Cargo Clippy execute code from the project they analyze (`eslint.conf
 
 `copilot-cli` uses your GitHub Copilot sign-in and needs no API key: see [Copilot in GitHub Actions](#copilot-in-github-actions).
 
-No engine can open files of the repository or of your computer. Files that usually hold secrets (`.env`, key and credential files) are left out of what is sent.
+Unless you turn on reading (below), no engine can open files of the repository or of your computer. Files that usually hold secrets (`.env`, key and credential files) are left out of what is sent.
+
+### Reading the code itself (`claude-cli`, off by default)
+
+`pro-codewave config set llm.read_code true --global` lets Claude open files before it answers; a repository's config cannot turn it on. Claude gets a temporary copy of the tracked text files of the reviewed commit (or index, or working tree), without secret files and links and with secret values masked, and only `Read`, `Grep` and `Glob` inside that folder. **Much more of your code is sent to the model than the diff.** In our measurement it found more bugs, and used about 30 times the input tokens (mostly cached) and about 100 seconds per change (up to 4 minutes). If it cannot read (login that needs your Claude settings, limit, old version) the review is made from the diff and the last line says why. Not used on Windows yet: the folder boundary has not been checked there.
 
 ## GitHub Action
 

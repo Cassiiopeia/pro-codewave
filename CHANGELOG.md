@@ -4,7 +4,7 @@
 
 ## [Unreleased]
 ### Added
-- `llm.read_code` (user settings only, off unless set; `claude-cli` only): claude may read the code itself before answering, so a large change is no longer limited to the diff that fits. It gets a temporary copy of the tracked text files of the reviewed commit, index or working tree, without secret files and links and with secret values masked, and only the `Read`, `Grep` and `Glob` tools inside that folder; no settings files are read. The copy is removed afterwards. If reading fails (old claude, a login that needs the user settings, time or usage limit) the review is made from the diff and says so. Much more of your code is sent to the model, and many more input tokens are used (#182).
+- `llm.read_code` (user settings only, off unless set; `claude-cli` only): claude may read the code itself before answering, so a large change is no longer limited to the diff that fits. It gets a temporary copy of the tracked text files of the reviewed commit, index or working tree, without secret files and links and with secret values masked, and only the `Read`, `Grep` and `Glob` tools inside that folder; no settings files are read. The copy is removed afterwards. If reading fails (old claude, a login that needs the user settings, time or usage limit) the review is made from the diff and says so. Not used on Windows yet. A repository config cannot turn it on, also with `--trust-repo-config`. About 30 times the input tokens of a diff-only review and about 100 seconds per change in our measurement. Much more of your code is sent to the model, and many more input tokens are used (#182).
 
 ## [1.10.1] - 2026-12-31
 ### Fixed

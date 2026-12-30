@@ -11,6 +11,7 @@ from unittest import mock
 
 from procodewave import llm_cli, llm_read, llm_review
 from procodewave.core.redact import Redactor
+from procodewave.core.settings import load_effective_settings
 
 ANSWER = '## 1. 변경 요약 및 영향 범위\n- x\n\n## 2. 사이드이펙트 및 결함 분석\n발견된 결함 없음\n'
 
@@ -75,8 +76,37 @@ class CliEngine(unittest.TestCase):
             self.assertEqual('', command[command.index('--setting-sources') + 1])
             self.assertEqual('default', command[command.index('--permission-mode') + 1])
             self.assertIn('--safe-mode', command)
+        # a login that needs the user's settings: the reason is readable and carries no path or token
+        stopped = {'type': 'result', 'is_error': True, 'result': 'Invalid key in /home/someone/.claude/settings.json ' + token}
+
+        def fail(args, **kwargs):
+            is_version = '--version' in args
+            return subprocess.CompletedProcess(args, 0 if is_version else 1,
+                                               '2.1.358 (Claude Code)' if is_version else json.dumps(stopped), '')
+
+        with mock.patch('shutil.which', return_value='/bin/claude'), mock.patch.object(llm_read.subprocess, 'run', fail), \
+                tempfile.TemporaryDirectory() as folder, self.assertRaises(llm_read.ReadingUnavailable) as raised:
+            llm_read.ask_reading('', '', 'question', Path(folder))
+        self.assertIn('login that needs your settings', str(raised.exception))
+        self.assertNotIn(token, str(raised.exception))
+        self.assertNotIn('someone', str(raised.exception))
+        # a repository cannot turn reading on, not even when its config is trusted
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {'PROCODEWAVE_HOME': folder}):
+            repo = Path(folder) / 'repo'
+            repo.mkdir()
+            (repo / '.pro-codewave.json').write_text(json.dumps(
+                {'llm': {'read_code': True}, 'paths': {'src': {'llm': {'read_code': True}}}}))
+            for is_trusted in (False, True):
+                data = load_effective_settings(repo, None, is_trusted)[0]
+                self.assertNotIn('read_code', data.get('llm') or {}, is_trusted)
+                self.assertNotIn('read_code', str(data.get('paths')), is_trusted)
+        # on a system where the boundary was not checked nothing is read
+        with mock.patch('shutil.which', return_value='/bin/tool'), mock.patch.object(llm_read, 'is_checked_system', lambda: False):
+            result = llm_review.review_commit('diff', '', {}, engine='claude-cli', cli_runner=lambda *a: ANSWER,
+                                              code_copy=lambda folder, redactor: self.fail('copied'))
+        self.assertIn('not checked on Windows yet', result['markdown'])
         # reading fails > the review without tools still runs and says why
-        with mock.patch('shutil.which', return_value='/bin/tool'), \
+        with mock.patch('shutil.which', return_value='/bin/tool'), mock.patch.object(llm_read, 'is_checked_system', lambda: True), \
                 mock.patch.object(llm_review, 'ask_reading', side_effect=llm_read.ReadingUnavailable('usage limit')):
             result = llm_review.review_commit('diff', '', {}, engine='claude-cli', cli_runner=lambda *a: ANSWER,
                                               code_copy=lambda folder, redactor: None)

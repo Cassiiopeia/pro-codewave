@@ -7,9 +7,10 @@ import tempfile
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Tuple
 
-from procodewave.core.redact import Redactor
+from procodewave.core.redact import Redactor, mask_patterns
 from procodewave.core.trust import is_outside_repository, safe_which
-from procodewave.llm_cli import (CLI_TIMEOUT_SECONDS, CliFailure, _claude_environment, _claude_settings_file,
+from procodewave.i18n import t
+from procodewave.llm_cli import (CLI_TIMEOUT_SECONDS, _claude_environment, _claude_settings_file,
                                  used_effort, used_model)
 from procodewave.secret_files import is_secret_path
 
@@ -22,17 +23,31 @@ _REGULAR_MODES = ('100644', '100755')
 # --safe-mode came with this version; the reading isolation was checked with 2.1.358
 _MINIMUM_CLAUDE_VERSION = (2, 1, 169)
 _TOOLS = 'Read,Grep,Glob'
+# URLs and absolute paths (POSIX, Windows, UNC) of an error message do not belong in a report
+_PLACES = re.compile(r'(?i)\b[a-z]+://\S+|(?<![\w.])(?:~|[a-z]:|\\\\)?[\\/][^\s\'"<>:]+')
 
 
 class ReadingUnavailable(RuntimeError):
     """The review goes on without reading code; the message says why"""
 
 
+def is_checked_system() -> bool:
+    """The folder boundary of claude was not checked on Windows yet"""
+    return os.name != 'nt'
+
+
+def _failure(message: str) -> ReadingUnavailable:
+    """Why claude ended, without secret values, paths or URLs"""
+    shown = ' '.join(_PLACES.sub('<path>', mask_patterns(message or '')).split())[:200]
+    reason = t('claude ended with an error (a login that needs your settings, or a usage limit)')
+    return ReadingUnavailable(f'{reason}: {shown}' if shown else reason)
+
+
 def _git(repo_root: Path, *args: str, data: bytes = b'') -> bytes:
     done = subprocess.run(['git', '-C', str(repo_root), '-c', 'core.fsmonitor=false', *args], input=data,
                           capture_output=True)
     if done.returncode != 0:
-        raise ReadingUnavailable('git ' + args[0] + ' failed')
+        raise ReadingUnavailable(t('git could not list the files'))
     return done.stdout
 
 
@@ -95,7 +110,7 @@ def write_copy(repo_root: Path, source: str, destination: Path, redactor: Redact
             continue
         total += len(data)
         if total > _MAXIMUM_COPY_BYTES:
-            raise ReadingUnavailable('the repository is too large to copy')
+            raise ReadingUnavailable(t('the repository is too large to copy'))
         text = data.decode('utf-8', 'surrogateescape')
         redactor.learn(text)  # everything first: a value set in one file is often repeated in another
         texts.append((path, text))
@@ -114,18 +129,18 @@ def write_copy(repo_root: Path, source: str, destination: Path, redactor: Redact
 def _claude(repo_root: Optional[Path]) -> str:
     executable = safe_which('claude', repo_root)  # never a program that came with the reviewed repository
     if not executable:
-        raise ReadingUnavailable('claude CLI not found')
+        raise ReadingUnavailable(t('claude CLI not found'))
     done = subprocess.run([executable, '--version'], capture_output=True, text=True, timeout=60)
     version = re.search(r'(\d+)\.(\d+)\.(\d+)', done.stdout or '')
     if not version or tuple(map(int, version.groups())) < _MINIMUM_CLAUDE_VERSION:
-        raise ReadingUnavailable('this claude version is too old to keep reading inside a folder')
+        raise ReadingUnavailable(t('this claude version is too old to keep reading inside a folder'))
     return executable
 
 
 def _answer_of(output: str, folder: Path) -> Tuple[str, int]:
     """stream-json lines > (answer, number of different files of the copy that were read)"""
     root = folder.resolve()
-    asked, failed, answer = {}, set(), None
+    asked, failed, answer, error = {}, set(), None, ''
     for line in output.split('\n'):
         try:
             event = json.loads(line)
@@ -137,10 +152,13 @@ def _answer_of(output: str, folder: Path) -> Tuple[str, int]:
                 asked[block.get('id')] = str((block.get('input') or {}).get('file_path', ''))
             elif block.get('type') == 'tool_result' and block.get('is_error'):
                 failed.add(block.get('tool_use_id'))
-        if event.get('type') == 'result' and not event.get('is_error'):
-            answer = event.get('result')
+        if event.get('type') == 'result':
+            if event.get('is_error'):
+                error = str(event.get('result') or event.get('subtype') or '')
+            else:
+                answer = event.get('result')
     if not answer:
-        raise ReadingUnavailable('no answer while reading (failure or usage limit)')
+        raise _failure(error)
     read = {(root / path).resolve() for key, path in asked.items() if key not in failed and path}
     return answer, sum(1 for path in read if root in path.parents and path.name != CHANGE_FILE)
 
@@ -159,9 +177,12 @@ def ask_reading(model: str, effort: str, prompt: str, folder: Path,
                 '--settings', _claude_settings_file(settings_folder, effort)]
         if model:
             args += ['--model', model]
-        done = subprocess.run(args, input=prompt, cwd=str(folder), env={**os.environ, **_claude_environment(effort)},
-                              capture_output=True, text=True, encoding='utf-8', errors='replace',
-                              timeout=CLI_TIMEOUT_SECONDS)
-    if done.returncode != 0:
-        raise CliFailure(done.returncode, done.stderr)
+        try:
+            done = subprocess.run(args, input=prompt, cwd=str(folder), capture_output=True, text=True,
+                                  env={**os.environ, **_claude_environment(effort)}, encoding='utf-8',
+                                  errors='replace', timeout=CLI_TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired:
+            raise ReadingUnavailable(t('claude did not answer in time'))
+    if done.returncode != 0 and '"type":"result"' not in done.stdout.replace(' ', ''):
+        raise _failure(done.stderr)
     return _answer_of(done.stdout, folder)

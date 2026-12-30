@@ -14,6 +14,7 @@ from procodewave.core.lines import split_lines
 from procodewave.i18n import N_, t
 from procodewave.core.redact import Redactor
 from procodewave.llm_cli import call_cli, used_effort, used_model
+from procodewave import llm_read
 from procodewave.llm_read import CHANGE_FILE, ReadingUnavailable, ask_reading
 from procodewave.secret_files import withhold_secret_files
 
@@ -275,6 +276,8 @@ def _reviewed_with(engine: str, provider: str, model: str, effort: str = "") -> 
 def _review_reading(code_copy: Callable, redactor: Redactor, diff: str, user: str, max_diff_chars: int,
                     model: str, effort: str, repo_root: Optional[str]) -> Tuple[str, int]:
     """(answer, files read) from a throwaway copy that is removed whatever happens"""
+    if not llm_read.is_checked_system():
+        raise ReadingUnavailable(t("not checked on Windows yet"))
     with tempfile.TemporaryDirectory(prefix="procodewave-code-") as folder:
         code_copy(Path(folder), redactor)
         prompt = system_prompt() + "\n\n" + user + t(_READING)
@@ -324,7 +327,7 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
             except Exception as error:  # noqa: BLE001 - the review without reading still runs
                 text = ""
                 reason = str(error) if isinstance(error, ReadingUnavailable) else type(error).__name__
-                read_note = t("code not read directly: {reason}", reason=reason)
+                read_note = redactor.clean(t("code not read directly: {reason}", reason=reason))
         if not text:
             if engine == "api":
                 text = _call_llm(provider, model, api_key, base_url, system_prompt(), user,

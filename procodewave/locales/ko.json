@@ -304,5 +304,13 @@
   "The diff above is cut. The whole change is in the file {name}: read the rest there.\n": "위 diff 는 잘렸습니다. 전체 변경은 {name} 파일에 있으니 나머지는 거기서 읽으세요.\n",
   "code read directly: {count} files": "코드 직접 읽기: 읽은 파일 {count}개",
   "code not read directly: {reason}": "코드를 직접 읽지 못함: {reason}",
-  "claude-cli reads a masked copy of the code itself: true | false": "claude-cli 가 가린 사본의 코드를 직접 읽음: true | false"
+  "claude-cli reads a masked copy of the code itself: true | false": "claude-cli 가 가린 사본의 코드를 직접 읽음: true | false",
+  "claude ended with an error (a login that needs your settings, or a usage limit)": "claude 가 오류로 끝남(사용자 설정이 필요한 로그인 또는 사용 한도)",
+  "git could not list the files": "git 이 파일 목록을 주지 못함",
+  "the repository is too large to copy": "저장소가 너무 커서 복사하지 않음",
+  "claude CLI not found": "claude CLI 를 찾지 못함",
+  "this claude version is too old to keep reading inside a folder": "이 claude 판은 폴더 안으로 읽기를 묶지 못할 만큼 오래됨",
+  "claude did not answer in time": "claude 가 시간 안에 답하지 않음",
+  "not checked on Windows yet": "Windows 에서는 아직 확인 전",
+  "Warning: ignored {keys} from the repository config: only your user config can set it (`config set ... --global`)": "경고: 저장소 설정의 {keys} 은(는) 무시했습니다. 사용자 설정(`config set ... --global`)에서만 정할 수 있습니다"
 }

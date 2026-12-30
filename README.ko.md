@@ -203,7 +203,11 @@ ESLint 와 Cargo Clippy 는 분석 대상 프로젝트의 코드(`eslint.config.
 
 `copilot-cli` 는 GitHub Copilot 로그인을 쓰며 API 키가 필요 없습니다: [GitHub Actions 에서 Copilot 사용](#github-actions-에서-copilot-사용).
 
-어느 엔진도 저장소나 이 PC 의 파일을 열 수 없습니다. 비밀이 담기는 파일(`.env`, 키·인증 파일)은 전송에서 뺍니다.
+아래의 직접 읽기를 켜지 않는 한, 어느 엔진도 저장소나 이 PC 의 파일을 열 수 없습니다. 비밀이 담기는 파일(`.env`, 키·인증 파일)은 전송에서 뺍니다.
+
+### 코드를 직접 읽기 (`claude-cli`, 기본은 꺼짐)
+
+`pro-codewave config set llm.read_code true --global` 로 켜면 Claude 가 답하기 전에 파일을 직접 엽니다. 저장소 설정으로는 켤 수 없습니다. Claude 에게는 검토하는 커밋(또는 인덱스·작업 트리)의 추적 중인 글 파일을 비밀 파일·링크를 빼고 비밀값을 가려 임시로 복사해 주고, 그 폴더 안의 `Read`·`Grep`·`Glob` 만 허용합니다. **diff 보다 훨씬 많은 코드가 모델로 전송됩니다.** 우리 측정에서는 버그를 더 찾았고, 입력 토큰은 약 30배(대부분 캐시), 시간은 변경 하나에 약 100초(최대 4분)였습니다. 읽지 못하면(사용자 Claude 설정이 필요한 로그인, 사용 한도, 오래된 판) diff 만으로 리뷰하고 마지막 줄에 이유를 적습니다. Windows 에서는 폴더 경계를 아직 확인하지 않아 쓰지 않습니다.
 
 ## GitHub Action
 
