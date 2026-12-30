@@ -22,7 +22,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'never' && '["ubuntu-24.04"]' || github.event_name == 'schedule' && '["macos-latest","windows-latest"]' || '["ubuntu-24.04","macos-latest","windows-latest"]') }}
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-24.04"]' || github.event_name == 'schedule' && '["macos-latest","windows-latest"]' || '["ubuntu-24.04","macos-latest","windows-latest"]') }}
     env:
       PROCODEWAVE_HOME: ${{ github.workspace }}/.engine-home
       PYTHONUTF8: "1"
