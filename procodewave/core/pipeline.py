@@ -256,7 +256,8 @@ def _add_llm_review(repo_root: Path, head: str, diff: str, changed: List[str], m
     llm = review_commit(diff, static_md, m, provider=provider, model=str(opts.get('model') or ''),
                         api_key=key, base_url=str(opts.get('base_url') or ''),
                         max_diff_chars=int(opts.get('max_diff_chars') or 120000),
-                        engine=engine, repo_root=str(repo_root), cli_runner=cli_runner)
+                        engine=engine, repo_root=str(repo_root), cli_runner=cli_runner,
+                        effort=str(opts.get('effort') or ''))
     if llm.get('llm_used'):
         return llm, str(llm.get('markdown') or static_md)
     notes.append(t('LLM call failed; static results only'))

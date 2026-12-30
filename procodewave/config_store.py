@@ -12,6 +12,7 @@ from .core.languages import DEFAULT_ANALYZERS
 from .core import trust
 from .core.profile import FAIL_ON_VALUES, PROFILE_FILENAMES, ProfileError
 from .core.settings import user_config_path
+from .llm_cli import CLI_EFFORTS, CLI_REASONING_EFFORT
 
 LLM_ENGINES = ('api', 'claude-cli', 'codex-cli', 'copilot-cli')
 LLM_PROVIDERS = ('anthropic', 'openai', 'none')
@@ -95,6 +96,7 @@ KEYS: Dict[str, Key] = {
     'llm.engine': Key(_choice(LLM_ENGINES), 'api', ' | '.join(LLM_ENGINES)),
     'llm.provider': Key(_choice(LLM_PROVIDERS), 'anthropic', ' | '.join(LLM_PROVIDERS)),
     'llm.model': Key(_text, N_('(provider default)'), N_('model name')),
+    'llm.effort': Key(_choice(CLI_EFFORTS), CLI_REASONING_EFFORT, ' | '.join(CLI_EFFORTS)),
     'llm.base_url': Key(_url, N_('(provider default)'), N_('API URL')),
     'llm.api_key_env': Key(_env_name, '', N_('name of the environment variable holding the API key')),
     'llm.max_diff_chars': Key(_positive_int, 120000, N_('maximum diff characters sent to the LLM')),

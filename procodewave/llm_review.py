@@ -246,14 +246,14 @@ def _fallback_markdown(static_report_md: str, meta: dict, reason: str) -> str:
     ])
 
 
-def _reviewed_with(engine: str, provider: str, model: str) -> str:
+def _reviewed_with(engine: str, provider: str, model: str, effort: str = "") -> str:
     """Which engine, model and effort answered"""
     if engine == "api":
         provider = (provider or "anthropic").lower()
         name = model or (OPENAI_DEFAULT_MODEL if provider == "openai" else ANTHROPIC_DEFAULT_MODEL)
         effort = ""
     else:
-        name, effort = used_model(engine, model), used_effort(engine)
+        name, effort = used_model(engine, model), used_effort(engine, effort)
     return t("_Reviewed with {engine}, model: {model}, effort: {effort}_", engine=engine,
              model=name or t("engine default"), effort=effort or t("engine default"))
 
@@ -262,7 +262,8 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
                   provider: str = "anthropic", model: str = "", api_key: str = "",
                   base_url: str = "", max_diff_chars: int = 120000,
                   http_post: Optional[Callable] = None, engine: str = "api",
-                  repo_root: Optional[str] = None, cli_runner: Optional[Callable] = None) -> Dict[str, object]:
+                  repo_root: Optional[str] = None, cli_runner: Optional[Callable] = None,
+                  effort: str = "") -> Dict[str, object]:
     """Review one commit with an LLM.
 
     meta keys: repo, branch, sha, subject, author, changed_files(list).
@@ -285,9 +286,9 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
             text = _call_llm(provider, model, api_key, base_url, system_prompt(), user,
                              http_post or _default_http_post)
         else:
-            text = call_cli(engine, model, system_prompt(), user, repo_root, cli_runner)
+            text = call_cli(engine, model, system_prompt(), user, repo_root, cli_runner, effort)
         md = redactor.clean(_normalize_markdown(text))
-        md += "\n" + _reviewed_with(engine, provider, model) + "\n"
+        md += "\n" + _reviewed_with(engine, provider, model, effort) + "\n"
     except Exception as e:  # noqa: BLE001 - contract: never raise
         reason = t("LLM call failed: {error}", error=type(e).__name__)
         return {

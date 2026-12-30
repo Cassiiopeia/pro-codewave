@@ -36,9 +36,9 @@ class CliEngine(unittest.TestCase):
             self.assertIn('--safe-mode', seen['args'])
             # the reviewer's own model, effort and language do not reach the review (#190)
             self.assertEqual('claude-sonnet-5-6', seen['args'][seen['args'].index('--model') + 1])
-            self.assertEqual('high', seen['args'][seen['args'].index('--effort') + 1])
+            self.assertEqual('xhigh', seen['args'][seen['args'].index('--effort') + 1])
             self.assertIn('"language": "english"', seen['settings'])
-            self.assertIn('model: claude-sonnet-5-6, effort: high', result['markdown'])
+            self.assertIn('model: claude-sonnet-5-6, effort: xhigh', result['markdown'])
             with mock.patch.dict(os.environ, {'CLAUDE_CODE_USE_BEDROCK': '1'}):
                 self.assertNotIn('--model', self.run_engine('claude-cli')[1]['args'])
         with self.subTest('arguments reach a real process'):
@@ -61,7 +61,19 @@ class CliEngine(unittest.TestCase):
             self.assertTrue(result['llm_used'])
             self.assertEqual('read-only', seen['args'][seen['args'].index('--sandbox') + 1])
             self.assertIn('--ignore-user-config', seen['args'])
-            self.assertIn('model_reasoning_effort=high', seen['args'])
+            self.assertIn('model_reasoning_effort=xhigh', seen['args'])
+        with self.subTest('codex model without xhigh'):
+            tried = []
+
+            def runner(args, prompt, cwd):
+                tried.append(args)
+                if 'model_reasoning_effort=xhigh' in args:
+                    raise llm_cli.CliFailure(1, 'ERROR: unsupported reasoning effort xhigh')
+                return ANSWER
+
+            with mock.patch('shutil.which', return_value='/bin/tool'):
+                llm_cli.call_cli('codex-cli', 'old', 'system', 'user', None, runner)
+            self.assertIn('model_reasoning_effort=high', tried[-1])
             for feature in ('shell_tool', 'unified_exec', 'code_mode_host'):
                 self.assertIn(feature, seen['args'])
 
