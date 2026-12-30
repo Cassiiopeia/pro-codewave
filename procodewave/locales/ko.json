@@ -252,5 +252,12 @@
   "Calls across Kotlin files were not traced: Joern is not installed or the reviewed commit is not checked out": "Kotlin 파일 사이의 호출은 추적하지 않았습니다. Joern 이 없거나 리뷰 대상 커밋이 체크아웃돼 있지 않습니다",
   "a Room query": "Room 쿼리",
   "a network request": "네트워크 요청",
-  "{entry} runs on the main thread and can reach {work} through {path}: if that implementation runs, the screen freezes while it waits. Move the call off the main thread": "{entry} 은(는) 메인 스레드에서 돌면서 {path} 를 거쳐 {work} 에 닿을 수 있습니다. 그 구현이 실행되면 기다리는 동안 화면이 멈춥니다. 호출을 메인 스레드 밖으로 옮기세요"
+  "{entry} runs on the main thread and can reach {work} through {path}: if that implementation runs, the screen freezes while it waits. Move the call off the main thread": "{entry} 은(는) 메인 스레드에서 돌면서 {path} 를 거쳐 {work} 에 닿을 수 있습니다. 그 구현이 실행되면 기다리는 동안 화면이 멈춥니다. 호출을 메인 스레드 밖으로 옮기세요",
+  "{name} {version} ({file}:{line}). Changed in {changed}: {what} Source: {url}": "{name} {version} ({file}:{line}). {changed} 에서 바뀜: {what} 출처: {url}",
+  "action.destructive_requires_name now defaults to true, so this wildcard or _all delete is rejected and no index is removed. Resolve the index names first, or set the option to false.": "action.destructive_requires_name 의 기본값이 true 가 되어 와일드카드·_all 삭제는 거부되고 인덱스가 지워지지 않아요. 이름을 먼저 조회해 지우거나 설정을 false 로 두세요.",
+  "DataFrame.append and Series.append were removed, so this raises AttributeError. Use pandas.concat.": "DataFrame.append 와 Series.append 가 없어져 AttributeError 가 나요. pandas.concat 을 쓰세요.",
+  "an Optional field without a default is required, and this call leaves it out, so it raises ValidationError. Add \"= None\" to the field.": "기본값 없는 Optional 필드는 필수인데 이 호출에서 빠져 ValidationError 가 나요. 필드에 \"= None\" 을 주세요.",
+  "implicit and connectionless execution was removed, so Engine.execute raises AttributeError. Open a connection and execute on it.": "암시적·무연결 실행이 없어져 Engine.execute 는 AttributeError 가 나요. 연결을 열어 실행하세요.",
+  "yaml.load now requires the Loader argument, so this raises TypeError. Use yaml.safe_load.": "yaml.load 는 이제 Loader 인자가 필수라 TypeError 가 나요. yaml.safe_load 를 쓰세요.",
+  "the app and proxies arguments were removed, so this raises TypeError. Use proxy or a transport.": "app 과 proxies 인자가 없어져 TypeError 가 나요. proxy 나 transport 를 쓰세요."
 }

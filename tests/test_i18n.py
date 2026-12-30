@@ -24,7 +24,7 @@ def source_strings():
                 for arg in args:
                     if isinstance(arg, ast.Constant) and isinstance(arg.value, str):
                         yield arg.value
-    for name in ('analyzers/generic_rules.json', 'analyzers/java_web/rules.json'):
+    for name in ('analyzers/generic_rules.json', 'analyzers/java_web/rules.json', 'analyzers/versions/catalog.json'):
         for rule in json.loads((PACKAGE / name).read_text(encoding='utf-8'))['rules']:
             yield rule['message']
 

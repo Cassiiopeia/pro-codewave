@@ -13,6 +13,7 @@ def _builtin() -> Dict[str, Callable[[], Any]]:
     from .kotlin_android import KotlinAndroidAnalyzer
     from .presets import PRESETS
     from .semgrep import SemgrepAnalyzer
+    from .versions import VersionRulesAnalyzer
 
     reg: Dict[str, Callable[[], Any]] = {
         'java-web': JavaWebAnalyzer,
@@ -20,6 +21,7 @@ def _builtin() -> Dict[str, Callable[[], Any]]:
         'generic': GenericAnalyzer,
         'semgrep': SemgrepAnalyzer,
         'command': CommandAnalyzer,
+        'version-rules': VersionRulesAnalyzer,
     }
     for pname, preset in PRESETS.items():
         reg[pname] = (lambda n=pname, p=preset: CommandAnalyzer(n, p))
