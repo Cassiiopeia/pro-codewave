@@ -3,6 +3,9 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+### Fixed
+- The shared call graph trace never ran on Windows: `joern.bat` split the script parameters at `=` (#139).
+
 ### Changed
 - Joern is no longer tied to one version or file name: the installer reads the releases from GitHub, picks the archive for your OS and CPU by pattern, verifies the published checksums, and traces a small Java and Python sample. A release that fails steps back to earlier ones and then to the tested version. Only releases at least 3 days old are used, and a working install is kept (#139).
 ### Added

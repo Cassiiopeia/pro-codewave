@@ -74,9 +74,10 @@ def _not_checked(language: str, reason: str) -> CallGraph:
                      not_checked=[f'calls were not traced ({language}): {reason}'])
 
 
-def _run(command: List[str], cwd: Path, timeout: int) -> Optional[str]:
+def _run(command: List[str], cwd: Path, timeout: int, variables: Optional[dict] = None) -> Optional[str]:
     """None when it worked, otherwise the reason"""
-    environment = {**os.environ, 'JAVA_OPTS': os.environ.get('JAVA_OPTS') or _DEFAULT_JAVA_OPTIONS}
+    environment = {**os.environ, 'JAVA_OPTS': os.environ.get('JAVA_OPTS') or _DEFAULT_JAVA_OPTIONS,
+                   **(variables or {})}
     java_home = resolve_java_home()
     if java_home:
         environment['JAVA_HOME'] = str(java_home)
@@ -106,8 +107,8 @@ def build_call_graph(repo_root: Path, language: str, timeout: int = _DEFAULT_TIM
             return _not_checked(language, 'no source files')
         graph_file, export_file = work / 'cpg.bin', work / 'calls.tsv'
         reason = (_run([str(parse), str(work / 'source'), '--language', frontend, '-o', str(graph_file)], work, timeout)
-                  or _run([str(joern), '--script', str(_SCRIPT), '--param', f'cpgFile={graph_file}',
-                           '--param', f'out={export_file}'], work, timeout))
+                  or _run([str(joern), '--script', str(_SCRIPT)], work, timeout,
+                          {'PROCODEWAVE_CPG_FILE': str(graph_file), 'PROCODEWAVE_CALLS_FILE': str(export_file)}))
         if reason or not export_file.exists():
             return _not_checked(language, reason or 'Joern wrote no result')
         return load_export(export_file.read_text(encoding='utf-8'), language)
