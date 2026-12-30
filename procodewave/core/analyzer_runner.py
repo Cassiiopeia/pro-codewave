@@ -37,7 +37,8 @@ def run_analyzers(groups: list, diff: str, all_files: list, context: Dict[str, A
             try:
                 if not analyzer.applies(prof, files):
                     continue
-                ctx = AnalyzerContext(diff_text=group_diff, changed_files=files, options=dict(opts), **context)
+                ctx = AnalyzerContext(diff_text=group_diff, changed_files=files, options=dict(opts), notes=notes,
+                                      **context)
                 for finding in analyzer.run(ctx) or []:
                     if not finding.analyzer:
                         finding.analyzer = name
