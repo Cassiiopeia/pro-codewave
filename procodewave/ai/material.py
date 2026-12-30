@@ -12,48 +12,15 @@ from procodewave.repository_files import read_repository_lines
 from procodewave.secret_files import is_secret_path
 
 from .changes import BaseVersion, Change, merge_graphs, other_languages, parse_changes, read_bases
+from .excerpt import excerpt
 from .related import NameIndex, family, is_test_path
 
 KINDS = ('before', 'caller', 'callee', 'parent', 'sibling', 'test', 'outside')
 _MAXIMUM_FUNCTION_LINES = 120
 _MAXIMUM_WANTED_LINES = 600   # changed or asked for: a cut function cannot be judged
 _MAXIMUM_NEIGHBORS = 8  # functions of one kind shown per changed function
-_MAXIMUM_SIGNATURE_LINES = 6
-_FOCUS_RADII = (15, 8, 3, 0)  # lines kept around each line of interest, widest that fits
 _COMPONENT = re.compile(r'component\d+')
 _UNKNOWN_FAMILY = 'NOT CHECKED: this tracer does not report inheritance'
-
-
-def excerpt(lines: Sequence[str], first: int, focus: Iterable[int], limit: int) -> Tuple[str, bool]:
-    """Numbered source. Over `limit`: signature and lines of interest stay, omitted ranges are named"""
-    total = len(lines)
-    keep = set(range(total))
-    if total > limit:
-        signature = 1
-        while signature < min(total, _MAXIMUM_SIGNATURE_LINES) and not lines[signature - 1].rstrip().endswith(('{', ':')):
-            signature += 1
-        wanted = [n - first for n in focus if first <= n < first + total]
-        for radius in _FOCUS_RADII:
-            keep = set(range(signature))
-            for index in wanted:
-                keep.update(range(max(0, index - radius), min(total, index + radius + 1)))
-            if len(keep) <= limit:
-                break
-        if not wanted:
-            keep = set(range(limit))
-        keep = set(sorted(keep)[:limit])
-    shown: List[str] = []
-    gap = 0
-    for index in range(total + 1):
-        if index < total and index not in keep:
-            gap += 1
-            continue
-        if gap:
-            shown.append(f'      ... lines {first + index - gap}-{first + index - 1} omitted')
-            gap = 0
-        if index < total:
-            shown.append(f'{first + index:5} {lines[index]}')
-    return '\n'.join(shown), total > len(keep)
 
 
 def _is_generated(function: Function) -> bool:
@@ -260,8 +227,9 @@ class Material:
         return '\n'.join(self.parts) + (f'### left out\n{notes}' if notes else '')
 
 
-def collect(repo_root: Path, diff_text: str, graph: CallGraph, depth: int, budget: int,
+def prepare(repo_root: Path, diff_text: str, graph: CallGraph, budget: int,
             base: str = '', head: str = 'HEAD') -> Material:
+    """Both sides traced (every traced language the change touches) and what cannot be shown noted"""
     changes = parse_changes(diff_text)
     old = None
     if graph.language in joern.LANGUAGES:
@@ -273,6 +241,13 @@ def collect(repo_root: Path, diff_text: str, graph: CallGraph, depth: int, budge
     for message in graph.not_checked + (old.graph.not_checked if old else []):
         material.left_out[message] = 'tracing'
     material.note_untraced()
+    return material
+
+
+def collect(repo_root: Path, diff_text: str, graph: CallGraph, depth: int, budget: int,
+            base: str = '', head: str = 'HEAD') -> Material:
+    material = prepare(repo_root, diff_text, graph, budget, base, head)
+    graph, old = material.graph, material.base
     changed = material.changed()
     # changed code first, so the budget never drops it for a neighbor
     for function in changed:

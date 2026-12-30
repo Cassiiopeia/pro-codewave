@@ -51,12 +51,19 @@ def _by_kind(material: Material, kind: str, target: str, shown: Set[str]) -> Tup
     if kind == 'before':
         return material.before(found[0]), 'received'
     related, note = material.of_kind(kind, found[0])
-    parts = [f'`{f.id}` is already shown above ({role})\n' if f.id in shown else material.render(f, role, focus)[0]
-             for f, role, focus in related[:_MAXIMUM_NEIGHBORS]]
+    parts: List[str] = []
+    is_any_cut = False
+    for function, role, focus in related[:_MAXIMUM_NEIGHBORS]:
+        if function.id in shown:
+            parts.append(f'`{function.id}` is already shown above ({role})\n')
+            continue
+        block, is_cut = material.render(function, role, focus)
+        is_any_cut = is_any_cut or is_cut
+        parts.append(block)
     if len(related) > _MAXIMUM_NEIGHBORS:
         parts.append(f'{len(related) - _MAXIMUM_NEIGHBORS} more not shown: '
                      + ', '.join(f.id for f, _, _ in related[_MAXIMUM_NEIGHBORS:][:12]) + '\n')
-    status = 'received' if related else 'not checked' if 'NOT CHECKED' in note else 'not found'
+    status = ('cut' if is_any_cut else 'received') if related else 'not checked' if 'NOT CHECKED' in note else 'not found'
     return ''.join(parts) + note, status
 
 
