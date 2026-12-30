@@ -5,6 +5,7 @@
 ## [Unreleased]
 ### Added
 - Six version rules for Python (`version-rules`): Elasticsearch 8 wildcard delete, pandas 2.0 `append`, Pydantic 2 required `Optional`, SQLAlchemy 2.0 `engine.execute`, PyYAML 6 `yaml.load`, httpx 0.28 `app`/`proxies`. A call is reported only when the version in use is known from the repository, the change is stated on an official page and the call matches. Limit: an object is recognized only when the same file creates it, so one passed in or imported from another file is not reported (#140).
+- Kotlin (Android) analyzer (`kotlin-android`, #132): exported components that pass outside input to a dangerous call, unsafe WebView settings, leaked screens, `runBlocking` on the main thread, coroutines that nothing cancels, and (with Joern) blocking work a screen reaches through other files. It runs only in repositories with an `AndroidManifest.xml`. Rules without a hand-checked real finding are reported as low. Limits: on seven public apps it reported 4 places in total (one checker, rules tuned on those apps), the miss rate is not measured, and the cross-file main-thread rule found nothing in a real app.
 
 ### Changed
 - Python review reports far fewer style and test remarks (#151). `ruff` now runs a fixed list of failure rules, whatever the project's lint settings are, and `bandit` runs only rules that name a concrete risk and skips test files. This lowers wrong findings; it does not find more bugs. To get style rules back, set the `ruff` and `bandit` commands in your user config (see README).
