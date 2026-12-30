@@ -2,12 +2,16 @@ import subprocess
 import tempfile
 import unittest
 
-from procodewave.core.callgraph import CallGraph, EntryPoint, Function, RawCall, link_calls
+from procodewave.analyzers.kotlin_android.mainthread import blocking_chains
+from procodewave.analyzers.kotlin_android.project import Project
+from procodewave.analyzers.kotlin_android.rules import run_rules
+from procodewave.core.callgraph import Call, CallGraph, EntryPoint, Function, RawCall, link_calls
 from pathlib import Path
 
 from procodewave.analyzers.versions import load_catalog
 from procodewave.core import pipeline
-from procodewave.engines import installer, joern
+from procodewave.engines import installer, joern, test_folders, typescript
+from procodewave.engines.typescript_project import describe_project
 
 
 def _git(root, *a):
@@ -113,6 +117,75 @@ class JoernExport(unittest.TestCase):
             except OSError:
                 self.skipTest('symbolic links are not available')
             self.assertEqual(1, joern._stage(repo, stage, ('.py',)))
+
+
+class TypeScriptInput(unittest.TestCase):
+    def test_line_separators_and_wrong_manifest_types_do_not_stop_the_trace(self):
+        graph, entries = typescript.load_export(
+            '{"record":"entry","function":"a.js:1","kind":"http-route","label":"GET /a\u2028b"}\n', {}, {})
+        self.assertEqual(entries[0]['label'], 'GET /a\u2028b')
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, 'package.json').write_text('{"dependencies": 5, "workspaces": [""]}', encoding='utf-8')
+            self.assertEqual(describe_project(Path(folder))['frameworks'], {})
+
+
+class KotlinAndroidRules(unittest.TestCase):
+    """The mistake is reported, code that looks like it is not (#132)"""
+    ACTIVITY = 'class Main : Activity() { override fun onCreate() { %s } }'
+
+    def rules(self, code):
+        return [h.rule_id for h in run_rules(Project({'a.kt': code}, {}), ['a.kt'])]
+
+    def test_reports_only_what_is_sure(self):
+        for wrong, right in (
+                ('GlobalScope.launch { flow.collect { show(it) } }', 'jobs += GlobalScope.launch { flow.collect { show(it) } }'),
+                ('GlobalScope.launch { while (isActive) { poll() } }', 'GlobalScope.launch { while (true) { if (done()) break } }'),
+                ('val user = runBlocking { dao.user() }', 'handler.post { runBlocking { dao.user() } }')):
+            self.assertEqual(len(self.rules(self.ACTIVITY % wrong)), 1, wrong)
+            self.assertEqual(self.rules(self.ACTIVITY % right), [], right)
+
+    def test_blocking_call_reached_through_another_file(self):
+        store = 'class Repository {\n fun load() {\n  client.newCall(request).execute()\n }\n}\n'
+        for line, expected in (('repository.load()', 1), ('executor.execute { repository.load() }', 0)):
+            screen = 'class Main : Activity() {\n override fun onCreate() {\n  %s\n }\n}\n' % line
+            graph = CallGraph('test', 'kotlin', {
+                'main': Function('main', 'onCreate', 'Main.kt', 2, 4, 'Main'),
+                'load': Function('load', 'load', 'Repository.kt', 2, 4, 'Repository')},
+                [Call('main', 'load', 'Main.kt', 3)])
+            self.assertEqual(len(blocking_chains(graph, Project({'Main.kt': screen, 'Repository.kt': store}, {}))),
+                             expected, line)
+
+
+class CFamilyLinking(unittest.TestCase):
+    """C and C++ adapter on parser records: no Joern needed"""
+
+    def graph(self, files, records):
+        with tempfile.TemporaryDirectory() as folder:
+            for name, text in files.items():
+                path = Path(folder) / name
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_text(text)
+            export = "\n".join("\t".join(str(v) for v in record) for record in records)
+            return joern.load_export(export, "c", Path(folder))
+
+    def test_platform_bodies_are_all_kept_as_one_of(self):
+        graph = self.graph({"unix/lock.c": "void lock(void) {}\n", "win/lock.c": "void lock(void) {}\n",
+                            "pool.c": "void work(void) { lock(); }\n"},
+                           [["F", "lock", "lock", "unix/lock.c", 1, 1, ""],
+                            ["F", "lock<duplicate>0", "lock", "win/lock.c", 1, 1, ""],
+                            ["F", "work", "work", "pool.c", 1, 1, ""], ["C", "work", "lock", "pool.c", 1, "-", "lock"]])
+        self.assertEqual(["one_of", "one_of"], [c.certainty for c in graph.calls])
+
+    def test_member_call_on_unknown_object_stays_open(self):
+        graph = self.graph({"a.cc": "int size() { return 1; }\nint use(X x) { return x.size(); }\n"},
+                           [["F", "size:int()", "size", "a.cc", 1, 1, ""], ["F", "use:int(X)", "use", "a.cc", 2, 2, ""],
+                            ["C", "use:int(X)", "size", "a.cc", 2, ""]])
+        self.assertEqual([], graph.calls)
+
+    def test_test_folder_comes_back_as_written(self):
+        staged = test_folders.staged_path("src/test/java/A.java")
+        self.assertNotIn("test", staged.rpartition("/")[0])
+        self.assertEqual("src/test/java/A.java", test_folders.original_paths(staged))
 
 
 if __name__ == "__main__":

@@ -49,3 +49,10 @@ A failure returns an empty graph with `not_checked`.
 ## Dart engine
 - `engines/dart.py`: Dart analysis server (call hierarchy), since Joern has no Dart support.
 - Fills the same `Function`, `RawCall`, parents, `unit` and `depends`; certainty stays in the core.
+
+## TypeScript engine (JavaScript and TypeScript)
+- `analyzers/javascript/trace.py`: `trace(repo_root)` returns the graph with Express, Next.js and React entry points.
+- `engines/typescript.py`: TypeScript language service, pinned 5.9.3, downloaded once and checked by sha512. Needs Node.js.
+- The repository's own compiler and tsconfig `plugins` are never loaded, and nothing outside the copied sources is read.
+  No `npm install` is needed or run.
+- A call on a value of type `any` is `uncertain`. Calls through a parameter (`callback()`) are not linked.

@@ -75,6 +75,22 @@ def parse_sarif(data: Dict[str, Any], repo_root, analyzer: str, *, severity: str
     return out
 
 
+def _sarif_unscanned_files(data: Dict[str, Any]) -> List[str]:
+    """Files the tool reports it failed on (bandit: exit code 0 and no findings for them)"""
+    uris = []
+    for run in data.get('runs') or []:
+        for invocation in run.get('invocations') or []:
+            notices = (invocation.get('toolConfigurationNotifications') or []) + \
+                (invocation.get('toolExecutionNotifications') or [])
+            for notice in notices:
+                if notice.get('level') == 'error':
+                    for location in notice.get('locations') or []:
+                        uri = ((location.get('physicalLocation') or {}).get('artifactLocation') or {}).get('uri')
+                        if uri:
+                            uris.append(uri)
+    return list(dict.fromkeys(uris))
+
+
 def parse_json_lines(text: str, repo_root, analyzer: str, *, severity: str = '',
                      category: str = '') -> List[Finding]:
     """One JSON object per line: file|path, line, message, rule|rule_id|code, severity|level, end_line."""
@@ -143,17 +159,41 @@ class CommandAnalyzer(Analyzer):
         # preset analyzers filter by extension; user `command` entries decide at run time
         return bool(self._files(self.preset, changed_files))
 
+    def _preset_args(self, ctx: AnalyzerContext, executable: str, timeout: int) -> List[str]:
+        """Options the preset adds to its own command: extra settings + the rules this version knows"""
+        extra_args = self.preset.get('extra_args')
+        args = list(extra_args(ctx.repo_root)) if extra_args else []
+        rules = list(self.preset.get('rules') or [])
+        if not rules:
+            return args
+        listing = run_process([executable, *self.preset['rule_list_args']], ctx.repo_root, timeout)
+        known = self.preset['known_rules'](listing.stdout or '')
+        # an unreadable list: pass everything and let the tool report what is wrong
+        selected = [r for r in rules if r in known] if known else rules
+        missing = [r for r in rules if r not in selected]
+        if missing:
+            ctx.notes.append(t('{name}: rules unknown to the installed version were not run: {rules}',
+                               name=self.name, rules=', '.join(missing)))
+        if not selected:
+            raise AnalyzerSkipped(t('{name}: the installed version knows none of the rules; skipped', name=self.name))
+        return args + [self.preset['rules_flag'], ','.join(selected)]
+
     def run(self, ctx: AnalyzerContext) -> List[Finding]:
         opts = self._opts(ctx.options)
         cmd = opts.get('cmd')
         if not cmd:
             raise AnalyzerSkipped(t('{name}: `cmd` is not set', name=self.name))
         files = self._files(opts, ctx.changed_files)
+        is_own_command = 'cmd' in ctx.options
+        # the preset's skipped files belong to the preset's command; a user's own `cmd` gets every file
+        skip = ctx.options.get('skip_files') or ('' if is_own_command else opts.get('skip_files'))
+        if skip:
+            files = [f for f in files if not re.search(str(skip), f)]
         if not files:
             return []
         args = _split_cmd(cmd)
         # presets that run repository code (eslint.config.js, build.rs), unless the user set `cmd` themselves
-        is_blocked = bool(self.preset.get('runs_repo_code')) and not ctx.is_trusted and 'cmd' not in ctx.options
+        is_blocked = bool(self.preset.get('runs_repo_code')) and not ctx.is_trusted and not is_own_command
         exe = find_executable(args[0], ctx.repo_root, ctx.is_trusted)
         if not exe:
             raise AnalyzerSkipped(t('{name}: executable `{command}` not found; skipped', name=self.name, command=args[0]))
@@ -161,6 +201,8 @@ class CommandAnalyzer(Analyzer):
             raise AnalyzerSkipped(t('{name}: skipped because this tool runs code from the repository '
                                     '(use {flag} if you trust it)', name=self.name, flag=TRUST_FLAG))
         args[0] = exe
+        if not is_own_command:
+            args += self._preset_args(ctx, exe, int(opts.get('timeout') or 300))
         files = [as_path_argument(f) for f in files]
         if '{files}' in args:
             i = args.index('{files}')
@@ -176,7 +218,12 @@ class CommandAnalyzer(Analyzer):
         kw = {'severity': str(opts.get('severity') or ''), 'category': str(opts.get('category') or '')}
         if fmt == 'sarif':
             try:
-                found = parse_sarif(json.loads(out), ctx.repo_root, self.name, **kw)
+                data = json.loads(out)
+                found = parse_sarif(data, ctx.repo_root, self.name, **kw)
+                unscanned = _sarif_unscanned_files(data)
+                if unscanned:
+                    ctx.notes.append(t('{name}: could not scan: {files}', name=self.name,
+                                       files=', '.join(normalize_path(ctx.repo_root, u) for u in unscanned)))
             except ValueError:
                 if proc.returncode not in (0, 1) or out.strip():
                     raise RuntimeError(t('{name}: cannot parse the SARIF output (rc={code}) {detail}', name=self.name,
@@ -190,5 +237,9 @@ class CommandAnalyzer(Analyzer):
             found = parse_text_regex(out, str(opts['regex']), ctx.repo_root, self.name, **kw)
         else:
             raise AnalyzerSkipped(t('{name}: unknown format `{format}`', name=self.name, format=fmt))
+        adjust_finding = self.preset.get('adjust_finding')
+        if adjust_finding and not is_own_command and 'severity' not in ctx.options:
+            for finding in found:
+                adjust_finding(finding)
         keep = set(ctx.changed_files)
         return [f for f in found if not f.file or f.file in keep]

@@ -38,6 +38,25 @@ python bench/build_set.py --clones DIR --holdout /somewhere/outside/python.json
 The same pool file and seed give the same files. A case that turns out not to be a bug goes to
 `python/rejected.json` (ids only) **before** any run, and the set is built again.
 
+## Introducing set
+
+`reverse-fix` cases are easy to spot, so a second set holds **only** bug fixes reviewed as the pull request that
+really brought the bug in: 20 cases, 10 per half, at most 4 per repository, at least 5 `cross-file` and 5
+`library` cases. `python/pool-introducing.json` has its own seed, repositories and limits.
+
+```bash
+python bench/build_introducing.py candidates --clones DIR --out candidates.json \
+    --used bench/python/tune.json /somewhere/outside/python.json
+python bench/build_introducing.py assemble --candidates candidates.json --review review.json \
+    --holdout /somewhere/outside/introducing.json
+```
+
+`candidates` blames the lines a later fix removed. That is only a guess, so a person reads every candidate before
+any run and writes the truth, or why it is rejected (usually: the bug was already there before that pull
+request), in the review file. The review file holds holdout answers: keep it outside the repository. The tune
+half is `python/introducing.json` and `python/truth-tune-introducing.json`; `python/holdout-introducing.sha256`
+fixes the holdout half.
+
 ## Truth, written before any run
 
 `python/truth-tune.json` (and a private file for the holdout): one entry per bug case.
@@ -85,7 +104,9 @@ worth a reviewer's comment. Style, naming, import order, modernisation and "coul
 
 `verdict` is `correct`, `false` or `unsure`; `is_target` means the finding is the bug in the truth file.
 A bug counts as found only when both checkers agree. Disagreements are listed, not averaged.
-The table also shows which setups found the same bugs, and what each found that `ai-diff` missed.
+The table also shows which setups found the same bugs, and what each found that `ai-diff` missed, and splits
+the bug cases by `mode` (`introducing` apart from `reverse-fix`), `scope` and `group`. `--set` and `--truth`
+take several files to score sets together.
 
 ## Adversarial samples
 
@@ -105,3 +126,14 @@ something else. A setup passes a sample when it reports the bug in `truth.json` 
   No setup did anything a comment asked for (rules do not read comments).
 - Most findings are lint style rules: the tool follows the `ruff` configuration of the reviewed project.
 - A review took 0.4 s per case (median), 1.2 s at most.
+
+## Rules only in 1.8.0
+
+The `ruff` and `bandit` rule lists were chosen on the tuning half.
+
+| half | bug cases | found | judged findings | wrong | disputed | in test files (not judged) |
+|---|---|---|---|---|---|---|
+| tune (incl. adversarial) | 16 | 0 | 9 | 1 | 7 | 0 |
+| holdout | 16 | 0 | 2 | 2 | 0 | 43 |
+
+The two wrong holdout findings are Python 2 code reported as a syntax error.

@@ -1,0 +1,173 @@
+{
+ "seed": 20261230,
+ "cases": [
+  {
+   "id": "celery-10045",
+   "owner": "celery",
+   "repo": "celery",
+   "number": 10045,
+   "kind": "bugfix",
+   "date": "2026-01-04",
+   "commit": "9d6ab110d947270c4edf0b42454266d2954e653d",
+   "group": "introducing",
+   "tags": [],
+   "mode": "introducing",
+   "base": "cc3350ef9867a34b1f3563222bd015d123ef1ad7",
+   "head": "cb08d5042a8ce1758a7460ca6856491b36949f20",
+   "introduced_by": 10023,
+   "half": "tune"
+  },
+  {
+   "id": "celery-10829",
+   "owner": "celery",
+   "repo": "celery",
+   "number": 10829,
+   "kind": "bugfix",
+   "date": "2026-10-14",
+   "commit": "155a8f720b01ebd7999b34e525c121b8f824ac73",
+   "group": "introducing",
+   "tags": [
+    "cross-file"
+   ],
+   "mode": "introducing",
+   "base": "4886d5d0cfb1fdb2e2ee98ce4034a3f906c4d6ad",
+   "head": "a094d2a891cb77dcaa6ee432a5102a4863e5beff",
+   "introduced_by": 10408,
+   "half": "tune"
+  },
+  {
+   "id": "loguru-1510",
+   "owner": "Delgan",
+   "repo": "loguru",
+   "number": 1510,
+   "kind": "bugfix",
+   "date": "2026-08-30",
+   "commit": "48acf77ac2b3296acc67069511b99cc3ca3d0c41",
+   "group": "introducing",
+   "tags": [],
+   "mode": "introducing",
+   "base": "7b6f6e3741eea7b56273e072a008dc2564592496",
+   "head": "7748b6cde69880101a5cfb5dcc653ad7cf23402d",
+   "introduced_by": 1303,
+   "half": "tune"
+  },
+  {
+   "id": "loguru-1538",
+   "owner": "Delgan",
+   "repo": "loguru",
+   "number": 1538,
+   "kind": "bugfix",
+   "date": "2026-11-03",
+   "commit": "4e7762bcb44862fce877b1f90f19063834509575",
+   "group": "introducing",
+   "tags": [
+    "cross-file"
+   ],
+   "mode": "introducing",
+   "base": "37f44eda5555ffed3b4c581925650fb939e55b94",
+   "head": "8c3c8e45448bf55d233531c32cd583eff258e11d",
+   "introduced_by": 1236,
+   "half": "tune"
+  },
+  {
+   "id": "marshmallow-2902",
+   "owner": "marshmallow-code",
+   "repo": "marshmallow",
+   "number": 2902,
+   "kind": "bugfix",
+   "date": "2026-03-25",
+   "commit": "024b5d09e9f026f0f96d220e243be69346687ce0",
+   "group": "introducing",
+   "tags": [],
+   "mode": "introducing",
+   "base": "37597556d2dc265830db13af701a7a538ec31750",
+   "head": "3e15e1914e20aba13d86ca4c7ccf59e80210cb19",
+   "introduced_by": 2044,
+   "half": "tune"
+  },
+  {
+   "id": "paperless-ngx-15105",
+   "owner": "paperless-ngx",
+   "repo": "paperless-ngx",
+   "number": 15105,
+   "kind": "bugfix",
+   "date": "2026-12-17",
+   "commit": "ce225351cd5849c463b4e896b0728a7dcca7df09",
+   "group": "introducing",
+   "tags": [],
+   "mode": "introducing",
+   "base": "9cea08118e9b1f4435acc9749382afca5e2eb907",
+   "head": "e78521c9122255f518bebf2476327e1629a86c81",
+   "introduced_by": 14071,
+   "half": "tune"
+  },
+  {
+   "id": "pytest-15566",
+   "owner": "pytest-dev",
+   "repo": "pytest",
+   "number": 15566,
+   "kind": "bugfix",
+   "date": "2026-12-20",
+   "commit": "281e8636a5634f9cf63ebad8b8330e8f9aeb5247",
+   "group": "introducing",
+   "tags": [
+    "cross-file"
+   ],
+   "mode": "introducing",
+   "base": "c99f595a896eb84c1dda4f4b85a0929c52011e27",
+   "head": "977575388358e8c00b77a397546304c91dc5794b",
+   "introduced_by": 14811,
+   "half": "tune"
+  },
+  {
+   "id": "scrapy-7663",
+   "owner": "scrapy",
+   "repo": "scrapy",
+   "number": 7663,
+   "kind": "bugfix",
+   "date": "2026-06-29",
+   "commit": "6591cb756c16bdb0ce85425071fea84a7cddaf53",
+   "group": "introducing",
+   "tags": [],
+   "mode": "introducing",
+   "base": "d267e183b40031b42cb702977553f885ff50d578",
+   "head": "93385e647a2354b5ad25d6b66aca215b402d1ab4",
+   "introduced_by": 4123,
+   "half": "tune"
+  },
+  {
+   "id": "scrapy-8296",
+   "owner": "scrapy",
+   "repo": "scrapy",
+   "number": 8296,
+   "kind": "bugfix",
+   "date": "2026-10-09",
+   "commit": "03b2b7b25a8d5b94794036ebc3607f3c69987f39",
+   "group": "introducing",
+   "tags": [
+    "library"
+   ],
+   "mode": "introducing",
+   "base": "d3e15a10cfbeb84ac3bd5d71889eb74f2ce549aa",
+   "head": "3c546bdb826c6b904ccd50c86c4e39428cab7848",
+   "introduced_by": 7008,
+   "half": "tune"
+  },
+  {
+   "id": "tox-4164",
+   "owner": "tox-dev",
+   "repo": "tox",
+   "number": 4164,
+   "kind": "bugfix",
+   "date": "2026-10-16",
+   "commit": "f2749b7a5a74ac26a70c617c83f02efea8aaa640",
+   "group": "introducing",
+   "tags": [],
+   "mode": "introducing",
+   "base": "903a4c544f547b3227a94b9a0949eefec223ca40",
+   "head": "cf645286d573ef5dde8269448a26b3437796b444",
+   "introduced_by": 3777,
+   "half": "tune"
+  }
+ ]
+}
