@@ -117,9 +117,8 @@ def environment_for_tools(repo_root: Path, extra: Optional[Dict[str, str]] = Non
     Python based tool never imports modules from the code under review.
     """
     environment = {**os.environ, **(extra or {})}
-    root = os.path.realpath(str(repo_root))
     kept = [entry for entry in environment.pop('PYTHONPATH', '').split(os.pathsep)
-            if os.path.isabs(entry) and os.path.commonpath([root, os.path.realpath(entry)]) != root]
+            if os.path.isabs(entry) and is_outside_repository(Path(entry), repo_root)]
     if kept:
         environment['PYTHONPATH'] = os.pathsep.join(kept)
     return environment

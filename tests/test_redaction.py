@@ -27,14 +27,14 @@ SECRETS = {
 def _source() -> str:
     s = SECRETS
     return ('import subprocess\n'
-            'password = "{unchanged}"\n'
-            'db_password = "{password}"\n'
-            'AWS_KEY = "{aws}"\n'
-            'github_token = "{token}"\n'
-            'secret = "{korean}"\n'
-            'DATABASE_URL = "postgres://admin:{url}@db/x"\n'
-            'KEY = """-----BEGIN RSA PRIVATE KEY-----\n{line}\n-----END RSA PRIVATE KEY-----"""\n'
-            'subprocess.call("login --password={password}", shell=True)\n'
+            'password = "{unchanged}"\n'  # pro-codewave:ignore
+            'db_password = "{password}"\n'  # pro-codewave:ignore
+            'AWS_KEY = "{aws}"\n'  # pro-codewave:ignore
+            'github_token = "{token}"\n'  # pro-codewave:ignore
+            'secret = "{korean}"\n'  # pro-codewave:ignore
+            'DATABASE_URL = "postgres://admin:{url}@db/x"\n'  # pro-codewave:ignore
+            'KEY = """-----BEGIN RSA PRIVATE KEY-----\n{line}\n-----END RSA PRIVATE KEY-----"""\n'  # pro-codewave:ignore
+            'subprocess.call("login --password={password}", shell=True)\n'  # pro-codewave:ignore
             ).format(line=s['key line'], **s)
 
 
