@@ -112,6 +112,7 @@ def build_call_graph(repo_root: Path, language: str, timeout: int = _DEFAULT_TIM
         staged_path = test_folders.staged_path if is_losing_tests else str
         if not _stage(Path(repo_root), work / 'source', suffixes, staged_path):
             return _not_checked(language, 'no source files')
+
         def export(sources: Path, name: str) -> Tuple[Optional[str], str]:
             """Parse one folder and export its records: (failure reason, export text)"""
             graph_file, export_file = work / f'{name}.bin', work / f'{name}.tsv'
@@ -123,15 +124,19 @@ def build_call_graph(repo_root: Path, language: str, timeout: int = _DEFAULT_TIM
             return None, export_file.read_text(encoding='utf-8')
 
         reason, export_text = export(work / 'source', 'cpg')
-        if not reason and language == 'c':
-            c_family.copy_without_headers(work / 'source', work / 'sources')
-            reason, bodies_text = export(work / 'sources', 'sources')
-            export_text = c_family.merge_recovered_bodies(export_text, bodies_text)
         if reason:
             return _not_checked(language, reason)
+        missed: List[str] = []
+        if language == 'c':
+            c_family.copy_without_headers(work / 'source', work / 'sources')
+            reason, bodies_text = export(work / 'sources', 'sources')
+            if reason:
+                missed.append(f'C/C++: bodies hidden by a header declaration were not recovered: {reason}')
+            else:
+                export_text = c_family.merge_recovered_bodies(export_text, bodies_text)
         if is_losing_tests:
             export_text = test_folders.original_paths(export_text)
         graph = load_export(export_text, language, work / 'source')
         if language == 'c':
-            graph.not_checked.extend(c_family.not_checked(work / 'source'))
+            graph.not_checked.extend(missed + c_family.not_checked(work / 'source'))
         return graph

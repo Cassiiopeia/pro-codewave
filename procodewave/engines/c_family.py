@@ -1,6 +1,7 @@
 """C and C++ call records before judging: Joern names a C function by its bare name, so one of several bodies wins
 
-Order of choice for a call: a body in the calling file > the only body in the calling folder > every body (uncertain)
+Order of choice for a call: a body in the calling file > the only body in the calling folder > every body (one_of)
+A choice made that way is dropped when the body exists under a platform `#if` only
 """
 from __future__ import annotations
 
@@ -20,6 +21,12 @@ _VIRTUAL = re.compile(r'\b(?:virtual|override)\b')
 _TEST_FILE = re.compile(r'(?:^|/)(?:tests?|testing)/|(?:^|/)test_[^/]*$|(?:_test|_unittest)\.\w+$|(?:^|/)test_?util\.\w+$')
 
 
+_DIRECTIVE = re.compile(r'^\s*#\s*(if|ifdef|ifndef|elif|else|endif)\b(.*)')
+_PLATFORM_MACRO = re.compile(r'\b(?:_?WIN32|_WIN64|_MSC_VER|__MINGW(?:32|64)__|__CYGWIN__|__linux__|__APPLE__|__MACH__|'
+                             r'__unix__|__ANDROID__|__FreeBSD__|__OpenBSD__|__NetBSD__|__DragonFly__|__sun|_AIX|'
+                             r'__MVS__|__HAIKU__|__QNX__|TARGET_OS_\w+)\b')
+
+
 def _key(function: Function) -> Tuple[str, str]:
     """Qualified name and parameter types: overloads stay apart, a declaration meets its body"""
     identifier = _DUPLICATE.sub('', function.id)
@@ -36,8 +43,27 @@ class _Source:
     def lines(self, file: str, first: int, last: int) -> str:
         if file not in self._files:
             path = self._root / staged_path(file)
-            self._files[file] = path.read_text(errors='replace').splitlines() if path.is_file() else []
+            # split at \n only, as the parser counts: splitlines() also breaks at form feeds and other separators
+            text = path.read_bytes().decode('utf-8', errors='replace') if path.is_file() else ''
+            self._files[file] = text.replace('\r\n', '\n').split('\n')
         return '\n'.join(self._files[file][max(first - 1, 0):last])
+
+
+def _platform_branches(file: str, line: int, source: _Source) -> Set[Tuple[str, int]]:
+    """Platform `#if` branches around a line, each named by the file and line of its directive"""
+    open_blocks: List[Tuple[bool, int]] = []   # (asks for a platform, first line of the current branch)
+    for number, text in enumerate(source.lines(file, 1, line).split('\n'), 1):
+        found = _DIRECTIVE.match(text)
+        if not found:
+            continue
+        kind, rest = found.groups()
+        if kind in ('if', 'ifdef', 'ifndef'):
+            open_blocks.append((bool(_PLATFORM_MACRO.search(rest)), number))
+        elif kind in ('elif', 'else') and open_blocks:
+            open_blocks[-1] = (open_blocks[-1][0] or bool(_PLATFORM_MACRO.search(rest)), number)
+        elif kind == 'endif' and open_blocks:
+            open_blocks.pop()
+    return {(file, number) for is_platform, number in open_blocks if is_platform}
 
 
 def _place(function: Function) -> Tuple[str, int, str]:
@@ -86,11 +112,13 @@ def merge_recovered_bodies(first: str, sources_only: str) -> str:
 def not_checked(staged_root: Path) -> List[str]:
     """What the parser cannot follow, said in the report"""
     case = re.compile(r'^\s*(?:TEST|TEST_F|TEST_P|TEST_CASE)\s*\(', re.MULTILINE)
-    cases = sum(len(case.findall(p.read_text(errors='replace'))) for p in staged_root.rglob('*') if p.is_file())
+    cases = sum(len(case.findall(p.read_text(encoding='utf-8', errors='replace'))) for p in staged_root.rglob('*') if p.is_file())
     notes = ['C/C++: calls through function pointers, template instantiations and code switched off by '
              '#if are not traced',
              'C/C++: in template-heavy code many calls are missed (function templates, and calls on objects '
-             'whose type the parser cannot work out)']
+             'whose type the parser cannot work out)',
+             'C/C++: a function defined only under a platform #if is linked even where another platform uses a '
+             'macro of the same name']
     if cases:
         notes.append(f'C/C++: {cases} test cases written with a test framework macro are not traced')
     return notes
@@ -188,15 +216,20 @@ def resolve(functions: Dict[str, Function], raw_calls: List[RawCall], parents: D
     parents = _full_parents(parents, classes)
     below = _descendants(parents)
 
-    def bodies_of(key: Tuple[str, str], call_file: str) -> List[Function]:
+    def bodies_of(key: Tuple[str, str], call: RawCall) -> List[Function]:
+        call_file = call.file
         group = groups.get(key, [])
         bodies = [f for f in group if f.id not in declarations] or group
-        same_file = [f for f in bodies if f.file == call_file]
-        if same_file:
-            return same_file
         folder = call_file.rpartition('/')[0]
-        same_folder = [f for f in bodies if f.file.rpartition('/')[0] == folder]
-        return same_folder if len(same_folder) == 1 else bodies
+        picked = [f for f in bodies if f.file == call_file]
+        if not picked:
+            same_folder = [f for f in bodies if f.file.rpartition('/')[0] == folder]
+            picked = same_folder if len(same_folder) == 1 else []
+        # one body chosen over others, but it is built on a platform the call is not tied to: the others stay possible
+        is_one_platform = len(picked) == 1 and len(bodies) > 1 and not (
+            _platform_branches(picked[0].file, picked[0].line, source)
+            <= _platform_branches(call_file, call.line, source))
+        return picked if picked and not is_one_platform else bodies
 
     named: Dict[str, List[Function]] = {}
     for function in functions.values():
@@ -216,7 +249,7 @@ def resolve(functions: Dict[str, Function], raw_calls: List[RawCall], parents: D
                 continue
             key = _key(function)
             keys.add(key)
-            picked = bodies_of(key, call.file)
+            picked = bodies_of(key, call)
             widened.extend(f.id for f in picked)
             # virtual call through a base: every override may run. The parser can drop the base's declaration,
             # so `virtual` or `override` on either side is enough
@@ -224,7 +257,7 @@ def resolve(functions: Dict[str, Function], raw_calls: List[RawCall], parents: D
                 for child in below.get(function.owner, ()):
                     override = (f'{child}.{function.name}', key[1])
                     if override in groups and (key in virtual_keys or override in virtual_keys):
-                        widened.extend(f.id for f in bodies_of(override, call.file)
+                        widened.extend(f.id for f in bodies_of(override, call)
                                        if _TEST_FILE.search(call.file) or not _TEST_FILE.search(f.file))
         # one body listed twice by the parser (same place) is one candidate
         places = {(functions[i].file, functions[i].line, functions[i].name): i for i in reversed(widened)}
