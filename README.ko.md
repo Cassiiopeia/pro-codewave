@@ -152,6 +152,22 @@ YAML 파일의 주석은 보존합니다. `pyyaml` 이 없으면 새 파일은 `
 
 `--lang`, `PROCODEWAVE_LANG`, 저장소 설정, 사용자 설정 순으로 먼저 지정한 값이 적용됩니다. 언어 추가는 `procodewave/locales/` 에 파일 하나를 넣으면 됩니다.
 
+### Python 규칙
+
+기본으로 `ruff` 와 `bandit` 은 실제 고장이나 구체적 위험을 말하는 고정 목록만 실행합니다(정의되지 않은 이름, 깨진 포맷 문자열, `shell=True`, 안전하지 않은 YAML 로드). 프로젝트의 `ruff` 설정 중에서는 `builtins` 만 읽고(Python 3.11 이상, `_` 는 항상 인정), 문체 규칙은 꺼져 있으며, `bandit` 은 테스트 파일을 건너뜁니다. 설치된 버전이 모르는 규칙은 빼고 돌리며 보고서에 알려 줍니다. 목록과 규칙별 이유는 [`presets.py`](procodewave/analyzers/presets.py) 에 있습니다.
+
+문체 규칙과 `bandit` 전체 규칙을 다시 켜려면 `~/.pro-codewave/config.json` 에 명령을 지정하세요. 이때 `ruff` 는 프로젝트 설정을 따릅니다.
+
+```json
+{"analyzers": [
+  {"name": "ruff", "cmd": ["ruff", "check", "--no-cache", "--output-format", "sarif"]},
+  {"name": "bandit", "cmd": ["bandit", "-q", "-f", "sarif"]},
+  "generic"
+]}
+```
+
+이 목록은 기본 분석기를 대체하므로 쓰고 싶은 분석기를 모두 적어야 합니다. 저장소의 `.pro-codewave.yml` 에 같은 항목을 쓰면 `--trust-repo-config` 가 있을 때 적용됩니다.
+
 ### 신뢰할 수 없는 저장소
 
 검사 대상 저장소는 무엇을 실행할지, 코드가 어디로 갈지 정할 수 없습니다. 저장소 `.pro-codewave.yml` 의 분석기 `cmd` 와 `exts`, `severity`, `category`, `timeout`, `append_files`, 로컬 `config` 이외의 분석기 옵션, 그리고 `model`, `max_diff_chars`, `provider: none` 이외의 모든 `llm` 키는 **경고와 함께 무시**합니다. 사용자 설정(`config set … --global`)에 두거나, 믿을 수 있는 저장소에서만 `--trust-repo-config`(Action 입력 `trust-repo-config`)를 쓰세요. 포크 PR 을 검사하는 곳에서는 켜지 마세요.

@@ -30,6 +30,7 @@ class AnalyzerContext:
     target_label: str = ''
     extras: Dict[str, str] = field(default_factory=dict)  # analyzer name -> extra markdown detail
     is_trusted: bool = False  # --trust-repo-config
+    notes: List[str] = field(default_factory=list)  # shown under skipped checks
 
 
 class Analyzer:
