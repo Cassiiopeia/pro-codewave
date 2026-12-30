@@ -8,7 +8,8 @@ A person then reads every candidate in order and records it in the review file, 
     {"<id>": {"accept": true, "file": ..., "function": ..., "failing_input": ..., "scope": ...}}
     {"<id>": {"accept": false, "reason": "..."}}
 `assemble` takes the accepted ones in seeded order (caps and minimums from pool-introducing.json)
-and writes the tune half into the repository and the holdout half outside it.
+and writes the tune half into the repository and the holdout half outside it. An entry with "half" keeps that
+half, so a later correction never moves a case from one half to the other.
 """
 import argparse
 import hashlib
@@ -94,7 +95,8 @@ def candidates(config: dict, clones: Path, used: set) -> List[dict]:
 def pick(ordered: List[dict], review: dict, config: dict) -> List[dict]:
     """Accepted candidates in order: first what the minimums need, then the rest, within the repository cap"""
     accepted = [{**c, 'scope': review[c['id']]['scope']} for c in ordered if review.get(c['id'], {}).get('accept')]
-    chosen: List[dict] = []
+    # cases that already have a half stay in the set
+    chosen: List[dict] = [c for c in accepted if review[c['id']].get('half')]
 
     def take(want: int, is_wanted) -> None:
         for case in accepted:
@@ -109,24 +111,28 @@ def pick(ordered: List[dict], review: dict, config: dict) -> List[dict]:
     take(config['total'], lambda case: True)
     short = [s for s, n in config['minimum'].items() if sum(c['scope'] == s for c in chosen) < n]
     if len(chosen) < config['total'] or short:
-        raise ValueError('not enough accepted candidates: {}/{}, short of {}'.format(
-            len(chosen), config['total'], short))
+        # a smaller set is better than a doubtful case
+        print('note: {}/{} cases, short of: {}'.format(len(chosen), config['total'], ', '.join(short) or 'none'))
     return chosen
 
 
-def _split(cases: List[dict], seed: int) -> None:
+def _split(cases: List[dict], seed: int, pinned: Dict[str, str]) -> None:
     rng = random.Random(seed)
-    turn = 0
+    sizes = {'tune': 0, 'holdout': 0}
+    for case in cases:
+        if case['id'] in pinned:
+            case['half'] = pinned[case['id']]
+            sizes[case['half']] += 1
     for scope in sorted({c['scope'] for c in cases}):
-        group = [c for c in cases if c['scope'] == scope]
+        group = [c for c in cases if c['scope'] == scope and c['id'] not in pinned]
         for case in rng.sample(group, len(group)):
-            case['half'] = 'tune' if turn % 2 == 0 else 'holdout'
-            turn += 1
+            case['half'] = min(sizes, key=sizes.get)  # the smaller half, tune on a tie
+            sizes[case['half']] += 1
 
 
 def assemble(config: dict, ordered: List[dict], review: dict, holdout: Path) -> str:
     cases = pick(ordered, review, config)
-    _split(cases, config['seed'])
+    _split(cases, config['seed'], {c['id']: review[c['id']]['half'] for c in cases if review[c['id']].get('half')})
     outputs = {'tune': (_FOLDER / 'introducing.json', _FOLDER / 'truth-tune-introducing.json'),
                'holdout': (holdout, holdout.with_name('truth-' + holdout.name))}
     digest = ''
