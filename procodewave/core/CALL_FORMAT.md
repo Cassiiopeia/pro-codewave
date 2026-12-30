@@ -34,7 +34,7 @@ engine (Joern, Dart analysis server, ...) > functions, raw calls, class parents 
 | several candidates that are (overrides, implementations, platform builds) | `one_of` |
 | one candidate | `certain` |
 | definition reported as a call of itself | dropped |
-| caller's unit and target's unit do not depend on each other either way | that candidate dropped |
+| no unit contains both the caller's and the target's unit (itself or through `depends`) | that candidate dropped |
 
 `uncertain` is never evidence and never part of a path to an entry point. `one_of` is followed, is given to the AI as
 "one of N possible targets", and a finding resting on it has to say so.
@@ -53,7 +53,7 @@ A failure returns an empty graph with `not_checked`.
 ## C# engine
 - `engines/roslyn.py`: Roslyn from the user's .NET SDK, source text only (no restore, build or MSBuild). The walker in `engines/roslyn_walker/` is built once on the user's machine, without packages.
 - Fills `is_closed_set` when the compiler bound the call. Interface and override fan-out only for declarations in the repository, never for `base.X()` or framework members.
-- Leaves `unit`/`depends` empty: with dependency injection the caller and the implementation often reference only the interface's project. Instead it drops candidates whose project no single project combines with the caller's.
+- `unit` is the nearest project file, `depends` its `ProjectReference`s (read as XML). A project with a reference that needs evaluating (`$(...)`) gets no unit, so nothing is dropped for it.
 
 ## TypeScript engine (JavaScript and TypeScript)
 - `analyzers/javascript/trace.py`: `trace(repo_root)` returns the graph with Express, Next.js and React entry points.

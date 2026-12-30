@@ -86,6 +86,9 @@ class CallGraphLinking(unittest.TestCase):
                    'm': Function('m', 'main', 'a.py', 5, 6, '', 'app_a')}
         linked = link_calls([RawCall('m', 'run', 'a.py', 5, ['a', 'b'], 'Base', True)], sibling, depends={'app_a': ['core']})
         self.assertEqual([('a', 'certain')], [(c.callee, c.certainty) for c in linked])
+        # a unit above both wires them together (dependency injection): neither depends on the other
+        wired = link_calls([RawCall('m', 'run', 'a.py', 5, ['b'], 'Base')], sibling, depends={'host': ['app_a', 'app_b']})
+        self.assertEqual(['b'], [c.callee for c in wired])
         self.assertEqual([], graph.callers_of('Jar.get'))
         self.assertEqual(3, len(graph.uncertain_callers_of('Jar.get')) + len(graph.uncertain_callers_of('Base.run')))
         self.assertEqual(['.main'], [e.function for e in graph.entry_points_reaching('Child.run')])

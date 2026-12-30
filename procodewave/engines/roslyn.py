@@ -153,17 +153,10 @@ def _stage(repo_root: Path, stage_dir: Path, commit_hash: Optional[str]) -> Dict
 
 
 def load_export(data: dict, projects: ProjectMap, engine: str) -> Scan:
-    functions = {f['id']: Function(**f) for f in data['functions']}
-    raw_calls = []
-    for call in data['calls']:
-        raw = RawCall(**call)
-        # an implementation in a project that can never run together with the caller is not a candidate
-        possible = [c for c in raw.candidates
-                    if c in functions and projects.can_run_together(raw.file, functions[c].file)]
-        raw.candidates = possible or raw.candidates
-        raw_calls.append(raw)
+    functions = {f['id']: Function(unit=projects.unit_of(f['file']), **f) for f in data['functions']}
     graph = CallGraph(engine=engine, language='csharp', functions=functions,
-                      calls=link_calls(raw_calls, functions, data['parents']))
+                      calls=link_calls([RawCall(**c) for c in data['calls']], functions, data['parents'],
+                                       projects.depends))
     return Scan(graph, data['entry_points'], data['findings'])
 
 
