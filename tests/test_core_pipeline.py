@@ -39,7 +39,7 @@ class Repo(unittest.TestCase):
     def commit_file(self, rel, text):
         p = self.root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(text)
+        p.write_text(text, encoding="utf-8")
         _git(self.root, "add", "."); _git(self.root, "commit", "-qm", "c " + rel)
 
 
