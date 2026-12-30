@@ -1,4 +1,5 @@
 """What a diff changed on both sides, and the base version of the changed files read from git objects"""
+import codecs
 import re
 import tempfile
 from dataclasses import dataclass, field
@@ -6,11 +7,13 @@ from pathlib import Path
 from typing import Callable, Dict, List, Set
 
 from procodewave.core.callgraph import CallGraph
+from procodewave.core.lines import split_lines
 from procodewave.diff_reader import run_git
 from procodewave.engines import joern
 from procodewave.secret_files import is_secret_path
 
-_HEADER = re.compile(r'^diff --git a/(.*) b/(.*)$')
+# git quotes a name holding a tab, quote, backslash or control character
+_HEADER = re.compile(r'^diff --git ("a/(?:[^"\\]|\\.)*"|a/.*?) ("b/(?:[^"\\]|\\.)*"|b/.*)$')
 _HUNK = re.compile(r'^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@')
 
 
@@ -21,6 +24,7 @@ class Change:
     added: Dict[int, str] = field(default_factory=dict)    # new line number > text
     removed: Dict[int, str] = field(default_factory=dict)  # old line number > text
     touched: Set[int] = field(default_factory=set)         # new side positions, removals included
+    unread: str = ''                                       # header that could not be read
 
 
 @dataclass
@@ -28,6 +32,13 @@ class BaseVersion:
     graph: CallGraph
     lines: Dict[str, List[str]]   # old path > source lines
     unreadable: Dict[str, str]    # old path > why
+
+
+def _unquote(name: str) -> str:
+    """`"a/x\\ty"` > `x<tab>y`"""
+    if name.startswith('"'):
+        name = codecs.escape_decode(name[1:-1].encode('utf-8'))[0].decode('utf-8', 'replace')
+    return name[2:]
 
 
 def parse_changes(diff_text: str) -> List[Change]:
@@ -38,7 +49,11 @@ def parse_changes(diff_text: str) -> List[Change]:
         line = raw.rstrip('\r')
         header = _HEADER.match(line)
         if header:
-            changes.append(Change(header.group(1), header.group(2)))
+            changes.append(Change(_unquote(header.group(1)), _unquote(header.group(2))))
+            in_hunk = False
+            continue
+        if line.startswith('diff --git '):
+            changes.append(Change('', '', unread=line[len('diff --git '):]))
             in_hunk = False
             continue
         if not changes:
@@ -89,6 +104,34 @@ def read_base(repo_root: Path, base: str, head: str, changes: List[Change], lang
                 continue
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(blob.stdout, encoding='utf-8')
-            lines[path] = blob.stdout.splitlines()
+            lines[path] = split_lines(blob.stdout)
         graph = tracer(Path(folder), language) if lines else CallGraph('none', language)
     return BaseVersion(graph, lines, unreadable)
+
+
+def other_languages(changes: List[Change], language: str) -> List[str]:
+    """Other languages of the same tracer that the change also touches"""
+    paths = [c.new_path or c.old_path for c in changes]
+    return [other for other, (_, suffixes) in joern.LANGUAGES.items()
+            if other != language and any(p.endswith(suffixes) for p in paths)]
+
+
+def merge_graphs(graphs: List[CallGraph]) -> CallGraph:
+    """One graph per language > one graph. Calls across languages are not linked"""
+    first = graphs[0]
+    if len(graphs) == 1:
+        return first
+    known = [g.parents for g in graphs if g.parents is not None]
+    return CallGraph(engine=first.engine, language=first.language,
+                     functions={i: f for g in graphs for i, f in g.functions.items()},
+                     calls=[c for g in graphs for c in g.calls],
+                     entry_points=[e for g in graphs for e in g.entry_points],
+                     not_checked=[m for g in graphs for m in g.not_checked],
+                     parents={k: v for parents in known for k, v in parents.items()} if known else None)
+
+
+def read_bases(repo_root: Path, base: str, head: str, changes: List[Change], languages: List[str]) -> BaseVersion:
+    versions = [read_base(repo_root, base, head, changes, language) for language in languages]
+    return BaseVersion(merge_graphs([v.graph for v in versions]),
+                       {path: lines for v in versions for path, lines in v.lines.items()},
+                       {path: why for v in versions for path, why in v.unreadable.items()})

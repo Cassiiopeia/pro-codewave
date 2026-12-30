@@ -11,8 +11,8 @@ from procodewave.engines import joern
 from procodewave.repository_files import read_repository_lines
 from procodewave.secret_files import is_secret_path
 
-from .changes import BaseVersion, Change, parse_changes, read_base
-from .related import family, is_test_path, naming
+from .changes import BaseVersion, Change, merge_graphs, other_languages, parse_changes, read_bases
+from .related import NameIndex, family, is_test_path
 
 KINDS = ('before', 'caller', 'callee', 'parent', 'sibling', 'test', 'outside')
 _MAXIMUM_FUNCTION_LINES = 120
@@ -76,6 +76,27 @@ class Material:
         self.shown: set = set()      # head function ids already sent
         self.parts: List[str] = []
         self.left_out: Dict[str, str] = {}
+        self._index: Optional[NameIndex] = None
+
+    def naming(self, name: str) -> List[Function]:
+        self._index = self._index or NameIndex(self.graph, self.repo_root)
+        return self._index.naming(name)
+
+    def note_untraced(self) -> None:
+        """A changed file with no traced function would otherwise be silent: only the diff shows it"""
+        old = self.base.graph.functions.values() if self.base else []
+        traced = {f.file for f in [*self.graph.functions.values(), *old] if not _is_generated(f)}
+        suffixes = tuple(s for _, endings in joern.LANGUAGES.values() for s in endings)
+        for change in self.changes:
+            path = change.new_path or change.old_path
+            if change.unread:
+                self.left_out[change.unread] = 'file name could not be read from the diff header'
+            elif is_secret_path(path):
+                self.left_out[path] = 'secret file'
+            elif change.new_path not in traced and change.old_path not in traced:
+                reason = ('tracing found no function in it' if path.endswith(suffixes)
+                          else 'not a traced language')
+                self.left_out[path] = f'{reason}: only the diff shows this change'
 
     # ---- one block ----
 
@@ -197,7 +218,7 @@ class Material:
             tests = [f for f in self.graph.functions.values() if f.id in calls and is_test_path(f.file)]
             found = [(f, f'test calling {name}', []) for f in tests]
             found += [(f, f'test naming {name}, call NOT confirmed', [])
-                      for f in naming(self.graph, self.repo_root, name) if is_test_path(f.file) and f not in tests]
+                      for f in self.naming(name) if is_test_path(f.file) and f not in tests]
         merged: Dict[str, Tuple[Function, str, List[int]]] = {}
         for other, role, focus in found:
             merged.setdefault(other.id, (other, role, []))[2].extend(focus)
@@ -242,10 +263,16 @@ class Material:
 def collect(repo_root: Path, diff_text: str, graph: CallGraph, depth: int, budget: int,
             base: str = '', head: str = 'HEAD') -> Material:
     changes = parse_changes(diff_text)
-    old = read_base(Path(repo_root), base, head, changes, graph.language) if base and graph.language in joern.LANGUAGES else None
+    old = None
+    if graph.language in joern.LANGUAGES:
+        others = other_languages(changes, graph.language)
+        graph = merge_graphs([graph] + [joern.build_call_graph(Path(repo_root), other) for other in others])
+        if base:
+            old = read_bases(Path(repo_root), base, head, changes, [graph.language, *others])
     material = Material(repo_root, graph, budget, old, changes)
     for message in graph.not_checked + (old.graph.not_checked if old else []):
         material.left_out[message] = 'tracing'
+    material.note_untraced()
     changed = material.changed()
     # changed code first, so the budget never drops it for a neighbor
     for function in changed:
@@ -254,7 +281,7 @@ def collect(repo_root: Path, diff_text: str, graph: CallGraph, depth: int, budge
     for function, change in material.removed():
         block = material.render(function, 'removed', change.removed, old.lines[change.old_path])[0]
         material._append(block, f'removed: {function.id}')
-        mentions = [f.id for f in naming(graph, material.repo_root, function.name)]
+        mentions = [f.id for f in material.naming(function.name)]
         if mentions:
             material._append(f'Still naming the removed {function.name}: {", ".join(mentions[:_MAXIMUM_NEIGHBORS])}\n',
                              f'mentions of {function.name}')

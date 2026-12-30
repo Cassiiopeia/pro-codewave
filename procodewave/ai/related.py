@@ -1,7 +1,7 @@
 """Code related to a function other than by a call: same family, tests, places that name it"""
 import re
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from procodewave.core.callgraph import CallGraph, Function
 from procodewave.repository_files import read_repository_lines
@@ -9,6 +9,7 @@ from procodewave.secret_files import is_secret_path
 
 # roots every class shares: they would make unrelated classes siblings
 _ROOT_CLASSES = {'object', 'builtins.object', 'java.lang.Object', 'kotlin.Any', 'ANY', 'Object', '<empty>'}
+_WORD = re.compile(r'[\w$]+')
 _TEST_PATH = re.compile(r'(^|/)(tests?|__tests__|androidTest|testFixtures|spec)/|(^|/)test_[^/]*$|'
                         r'(_test|_spec|\.test|\.spec)\.\w+$|Tests?\.(java|kt|cs)$')
 
@@ -47,14 +48,20 @@ def family(graph: CallGraph, function: Function) -> Optional[Tuple[List[Function
     return overridden, others
 
 
-def naming(graph: CallGraph, repo_root: Path, name: str) -> List[Function]:
-    """Functions whose text names `name`. A mention, not a proven call"""
-    word = re.compile(r'(?<![\w$])%s(?![\w$])' % re.escape(name))
-    found = []
-    for function in graph.functions.values():
-        if function.name == name or function.name.startswith('<') or is_secret_path(function.file):
-            continue
-        body = read_repository_lines(repo_root, function.file)[function.line - 1:function.end_line]
-        if any(word.search(line) for line in body):
-            found.append(function)
-    return found
+class NameIndex:
+    """Name > functions whose text names it. Built once, reading each file once. A mention, not a proven call"""
+
+    def __init__(self, graph: CallGraph, repo_root: Path):
+        by_file: Dict[str, List[Function]] = {}
+        for function in graph.functions.values():
+            if not function.name.startswith('<') and not is_secret_path(function.file):
+                by_file.setdefault(function.file, []).append(function)
+        self._found: Dict[str, List[Function]] = {}
+        for file, functions in by_file.items():
+            words = [set(_WORD.findall(line)) for line in read_repository_lines(repo_root, file)]
+            for function in functions:
+                for word in set().union(*words[function.line - 1:function.end_line]):
+                    self._found.setdefault(word, []).append(function)
+
+    def naming(self, name: str) -> List[Function]:
+        return [f for f in self._found.get(name, []) if f.name != name]
