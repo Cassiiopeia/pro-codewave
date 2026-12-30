@@ -9,6 +9,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from procodewave import i18n
 from procodewave.i18n import t
 from procodewave.core.settings import resolve_language
+from procodewave import llm_copilot
 from procodewave.github_api import MARKER, select_sticky, truncate_body, make_api, make_api_from_environment, _paginate, post_comment, post_issue  # noqa: F401
 from procodewave.github_context import ZERO_SHA, PR_EVENTS, _git, _prev_ref, resolve_range, _append_file  # noqa: F401
 from procodewave.github_core import _llm_key, run_review, _commit_meta, _core_available, _core_run, _core_review_dict, _publish_extras, run_check  # noqa: F401
@@ -62,8 +63,9 @@ def _run_core_pr(a, api, payload, repo, root, token, base: str, head: str) -> in
             had_findings = bool(prev) and _had_findings(prev.get("body") or "")
         except RuntimeError:
             had_findings = False
-    # an incomplete run cannot claim the findings are resolved
-    resolved = had_findings and not res.failed_analyzers
+    # an incomplete run (an analyzer or the LLM failed) cannot claim the findings are resolved
+    is_llm_failed = bool(res.llm) and not res.llm.get("llm_used")
+    resolved = had_findings and not res.failed_analyzers and not is_llm_failed
     heading = t("## 🌊 ProCodeWave review (resolved)") if resolved else t("## 🌊 ProCodeWave review")
     state = _state_marker(has_findings or had_findings)
     body = truncate_body(f"{MARKER}\n{state}\n{heading}\n\n{res.report_md}", a.max_body_chars)
@@ -84,8 +86,29 @@ def _run_core_pr(a, api, payload, repo, root, token, base: str, head: str) -> in
         return 2
     print(t("[procodewave] Posted: {url}", url=url))
     _append_file("GITHUB_OUTPUT", f"comment_url={url}")
+    if a.llm_engine == llm_copilot.COPILOT_ENGINE and not llm_copilot.skip_reason():
+        _post_copilot_notice_once(api, repo, int(number))
     _publish_extras(a, api, repo, res, head, int(number), root, base)
     return 0
+
+
+# visible text, because the search that finds an earlier notice does not read HTML comments
+_NOTICE_TAG = "procodewave-copilot-training-notice"
+
+
+def _post_copilot_notice_once(api, repo: str, number: int) -> None:
+    """One comment per repository, the first time Copilot is on. Unsure whether it was posted: stay silent"""
+    try:
+        here = _paginate(api, f"/repos/{repo}/issues/{number}/comments")
+        if any(_NOTICE_TAG in (c.get("body") or "") for c in here):
+            return
+        found = api("GET", f'/search/issues?q=repo:{repo}+in:comments+%22{_NOTICE_TAG}%22&per_page=1')
+        if (found or {}).get("total_count") != 0:
+            return
+        post = f"/repos/{repo}/issues/{number}/comments"
+        api("POST", post, {"body": f"{llm_copilot.training_notice()}\n\n<sub>{_NOTICE_TAG}</sub>"})
+    except RuntimeError as error:
+        print(t("[procodewave] Extra output failed (ignored): {error}", error=error), file=sys.stderr)
 
 
 def main(argv: Optional[List[str]] = None, api=None, check: Callable = run_check) -> int:
@@ -100,6 +123,7 @@ def main(argv: Optional[List[str]] = None, api=None, check: Callable = run_check
     ap.add_argument("--max-body-chars", type=int, default=60000)
     ap.add_argument("--format", choices=["review-issue", "legacy"], default="review-issue")
     ap.add_argument("--llm-provider", default=os.environ.get("PROCODEWAVE_LLM_PROVIDER") or "anthropic")
+    ap.add_argument("--llm-engine", choices=["api", llm_copilot.COPILOT_ENGINE], default="api")
     ap.add_argument("--llm-model", default=os.environ.get("PROCODEWAVE_LLM_MODEL", ""))
     ap.add_argument("--llm-base-url", default=os.environ.get("PROCODEWAVE_LLM_BASE_URL", ""))
     ap.add_argument("--engine", choices=["auto", "core", "legacy"], default="auto")

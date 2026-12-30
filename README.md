@@ -192,9 +192,35 @@ ESLint and Cargo Clippy execute code from the project they analyze (`eslint.conf
 | `claude-cli` | logged-in Claude Code | sends the diff only; runs with no tools |
 | `codex-cli` | logged-in Codex (tested with 0.177.4) | sends the diff only; file and command tools turned off |
 
+`copilot-cli` uses your GitHub Copilot sign-in and needs no API key: see [Copilot in GitHub Actions](#copilot-in-github-actions).
+
 No engine can open files of the repository or of your computer. Files that usually hold secrets (`.env`, key and credential files) are left out of what is sent.
 
 ## GitHub Action
+
+### Copilot in GitHub Actions
+
+An AI review of pull requests with the workflow's own token, no API key. Off unless you turn it on:
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write
+  copilot-requests: write
+steps:
+  - uses: actions/checkout@v7
+    with: {fetch-depth: 0}
+  - uses: Cassiiopeia/pro-codewave@v1
+    with:
+      llm-engine: copilot-cli
+```
+
+- **What is sent**, to GitHub Copilot: the review instructions, the commit metadata, the static report and the diff. Secret values are hidden and files that usually hold secrets are left out. The CLI runs with no tools, no MCP servers and no instruction files, in an empty folder.
+- **Training**: on a personal Copilot plan GitHub may use this content to train its models unless you turn that off in [Copilot settings](https://github.com/settings/copilot). The first pull request with Copilot on says so once.
+- **Billing**: a repository of a personal account uses the owner's Copilot allowance; an organization repository is billed to the organization. The model is chosen by Copilot (`llm-model` is ignored). How many reviews Copilot Free covers per month is unknown: GitHub does not publish the number.
+- **When the allowance runs out** the comment carries the rules result and says so. The pull request does not fail and nothing else is used instead.
+- **Pull requests from forks** get the rules result only: their token cannot use Copilot, and pro-codewave does not call it for them. Do not run this action under `pull_request_target` on fork code.
+
 
 PR comment:
 

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 from procodewave.core.trust import environment_for_tools
 from procodewave.i18n import get_language, t
+from procodewave.llm_copilot import COPILOT_ENGINE
 from procodewave.github_context import _git
 
 
@@ -66,15 +67,19 @@ def _link_base(meta: Dict[str, Any], head: str) -> str:
 def _core_run(a, root: str, base: str, head: str, meta: Dict[str, Any]):
     from pathlib import Path
     from procodewave.core.pipeline import run_review as core_review
-    key = _llm_key(a.llm_provider)
-    opts = {"provider": a.llm_provider, "model": a.llm_model, "api_key": key,
-            "base_url": a.llm_base_url} if key else None
+    # copilot signs in with the workflow token, so it takes no API key
+    if getattr(a, "llm_engine", "api") == COPILOT_ENGINE:
+        opts = {"engine": COPILOT_ENGINE}
+    else:
+        key = _llm_key(a.llm_provider)
+        opts = {"provider": a.llm_provider, "model": a.llm_model, "api_key": key,
+                "base_url": a.llm_base_url} if key else None
     return core_review(Path(root), base, head, profile_path=a.profile or None, is_config_trusted=a.trust_repo_config == "true",
-                       should_use_llm=bool(key), llm_opts=opts, meta=meta, link_base=_link_base(meta, head))
+                       should_use_llm=bool(opts), llm_opts=opts, meta=meta, link_base=_link_base(meta, head))
 
 
 def _core_review_dict(res) -> Dict[str, Any]:
-    if res.llm:
+    if res.llm and res.llm.get("llm_used"):
         return {"markdown": res.report_md, "defect_count": res.llm.get("defect_count", 0),
                 "security_count": res.llm.get("security_count", 0), "llm_used": True}
     sec = sum(1 for f in res.findings if f.category == "security")

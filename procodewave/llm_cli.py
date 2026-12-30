@@ -1,12 +1,13 @@
-"""Run an installed agent CLI (claude, codex) with no way to read files: it judges only the text we send"""
+"""Run an installed agent CLI (claude, codex, copilot) with no way to read files: it judges only the text we send"""
 import subprocess
 import tempfile
 from pathlib import Path
 from typing import Callable, List, Optional
 
+from procodewave import llm_copilot
 from procodewave.core.trust import safe_which
 
-CLI_ENGINES = ('claude-cli', 'codex-cli')
+CLI_ENGINES = ('claude-cli', 'codex-cli', llm_copilot.COPILOT_ENGINE)
 CLI_TIMEOUT_SECONDS = 900
 # codex: every feature that reads files, runs commands or reaches outside. An unknown flag stops codex (no review),
 # so a version that does not know one of these never runs unrestricted
@@ -15,7 +16,17 @@ _CODEX_DISABLED_FEATURES = ('shell_tool', 'unified_exec', 'shell_snapshot', 'vie
                             'computer_use', 'multi_agent', 'multi_agent_v2', 'code_mode_host')
 
 
+class CliFailure(RuntimeError):
+    def __init__(self, exit_code: int, error_output: str):
+        super().__init__('CLI exit {}'.format(exit_code))
+        self.exit_code = exit_code
+        self.error_output = error_output
+
+
 def build_command(engine: str, executable: str, model: str) -> List[str]:
+    if engine == llm_copilot.COPILOT_ENGINE:
+        # the model setting is ignored: automatic selection only
+        return llm_copilot.command(executable)
     if engine == 'claude-cli':
         # no tools: the model judges only the text it is given, whatever the settings files say
         # safe-mode: no hooks, CLAUDE.md or plugins; user settings only (login), never project settings
@@ -33,11 +44,24 @@ def build_command(engine: str, executable: str, model: str) -> List[str]:
 
 
 def _run(args: List[str], prompt: str, cwd: Optional[str]) -> str:
-    done = subprocess.run(args, input=prompt, cwd=cwd, capture_output=True, text=True,
+    # only copilot gets a narrowed environment; the others run as the person's own tool
+    env = llm_copilot.environment(cwd) if Path(args[0]).stem == 'copilot' else None
+    done = subprocess.run(args, input=prompt, cwd=cwd, env=env, capture_output=True, text=True,
                           encoding='utf-8', errors='replace', timeout=CLI_TIMEOUT_SECONDS)
     if done.returncode != 0:
-        raise RuntimeError('CLI exit {}'.format(done.returncode))
+        raise CliFailure(done.returncode, done.stderr)
     return done.stdout
+
+
+def recording_runner(failures: List[CliFailure]) -> Callable:
+    """The normal runner, keeping the failure for the report note"""
+    def run(args: List[str], prompt: str, cwd: Optional[str]) -> str:
+        try:
+            return _run(args, prompt, cwd)
+        except CliFailure as error:
+            failures.append(error)
+            raise
+    return run
 
 
 def call_cli(engine: str, model: str, system: str, user: str, cwd: Optional[str],
