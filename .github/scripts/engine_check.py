@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path[:0] = [str(ROOT), str(ROOT / 'tests')]
 
 from procodewave.analyzers.versions import load_catalog  # noqa: E402
+from procodewave.engines import c_family  # noqa: E402
 from test_core_pipeline import (BLOCKING_REPOSITORY, BLOCKING_SCREEN, CSHARP_SAMPLES,  # noqa: E402
                                 FREEING_SOURCE)
 
@@ -80,6 +81,13 @@ def _javascript():
 REVIEWS = {'python': _python, 'kotlin': _kotlin, 'c-cpp': _c_cpp, 'csharp': _csharp, 'javascript': _javascript}
 
 
+def _without_known_limits(report: str) -> str:
+    """What the C/C++ parser never follows is written in every report: a limit, not a failure"""
+    for limit in c_family.not_checked(ROOT / 'no-such-folder'):
+        report = report.replace(limit, '')
+    return report
+
+
 def _commit(folder: Path, files: dict) -> None:
     def git(*arguments):
         subprocess.run(['git', '-C', str(folder), '-c', 'user.name=ci', '-c', 'user.email=ci@example.com', *arguments],
@@ -116,7 +124,7 @@ def check_review(language: str) -> None:
     if found != expected or not analyzers <= ran:
         raise AssertionError(f'expected {sorted(expected)} from {sorted(analyzers)}, got {sorted(found)} from '
                              f'{sorted(ran)}\n{report}')
-    unchecked = [line for line in report.split('\n') + result['notes']
+    unchecked = [line for line in _without_known_limits(report).split('\n') + result['notes']
                  if _UNCHECKED.search(line) and not any(note in line for note in _EXPECTED_NOTES)
                  and '<summary>' not in line]
     if unchecked:

@@ -8,7 +8,8 @@ import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
-from urllib.parse import unquote, urlparse
+from urllib.parse import urlparse
+from urllib.request import url2pathname
 
 from procodewave.core.callgraph import CallGraph, Function, RawCall, link_calls
 from procodewave.core.trust import is_from_repository
@@ -80,7 +81,8 @@ class _DartGraph:
 
     def _file_of(self, uri: str) -> Optional[str]:
         try:
-            return Path(unquote(urlparse(uri).path)).resolve().relative_to(self.mirror.root).as_posix()
+            # url2pathname drops the `/` before a Windows drive
+            return Path(url2pathname(urlparse(uri).path)).resolve().relative_to(self.mirror.root).as_posix()
         except ValueError:
             return None
 

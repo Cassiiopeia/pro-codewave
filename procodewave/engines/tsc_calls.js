@@ -12,7 +12,11 @@ const SOURCE = /\.(js|jsx|mjs|cjs|ts|tsx)$/;
 // a call on an unknown receiver with more same-named definitions than this says nothing
 const MAXIMUM_GUESSES = 5;
 
-const isWithin = (file, folder) => file === folder || file.startsWith(folder + path.sep);
+// the compiler writes `/` and path.* writes `\` on Windows: compare both resolved
+const isWithin = (file, folder) => {
+  const full = path.resolve(file), base = path.resolve(folder);
+  return full === base || full.startsWith(base + path.sep);
+};
 let unparsed = new Set();
 const isReadable = file => !unparsed.has(path.resolve(file))
   && (isWithin(path.resolve(file), root) || isWithin(path.resolve(file), compilerFolder));
