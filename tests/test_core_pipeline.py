@@ -1,6 +1,8 @@
 import subprocess
 import tempfile
 import unittest
+
+from procodewave.core.callgraph import CallGraph, EntryPoint, Function, RawCall, link_calls
 from pathlib import Path
 
 from procodewave.core import pipeline
@@ -45,6 +47,28 @@ class PipelineTests(Repo):
         self.assertIn("**1. ", res.report_md)
         self.assertEqual(res.count("high"), 1)
         self.assertEqual(res.count("critical"), 0)
+
+
+class CallGraphLinking(unittest.TestCase):
+    def test_only_resolved_calls_are_evidence(self):
+        def function(name, owner, line):
+            return Function(owner + '.' + name, name, 'a.py', line, line + 4, owner)
+
+        functions = {f.id: f for f in (function('run', 'Base', 1), function('run', 'Child', 10),
+                                       function('get', 'Jar', 20), function('main', '', 30))}
+        raw = [RawCall('.main', 'run', 'a.py', 31, ['Base.run', 'Child.run'], 'Base'),  # overrides
+               RawCall('.main', 'get', 'a.py', 32, ['Jar.get'], ''),                    # could be a dict
+               RawCall('.main', 'x', 'a.py', 33, ['Jar.get', 'Base.run'], 'object'),    # unrelated
+               RawCall('.main', 'main', 'a.py', 30, ['.main'])]                         # the definition line
+        calls = link_calls(raw, functions, {'Child': ['Base']})
+        graph = CallGraph('test', 'python', functions, calls, [EntryPoint('.main', 'cli')])
+
+        self.assertEqual(['Base.run', 'Child.run'], [c.callee for c in calls if c.certainty == 'certain'])
+        self.assertEqual([], graph.callers_of('Jar.get'))
+        self.assertEqual(3, len(graph.uncertain_callers_of('Jar.get')) + len(graph.uncertain_callers_of('Base.run')))
+        self.assertEqual(['.main'], [e.function for e in graph.entry_points_reaching('Child.run')])
+        self.assertEqual(['Base.run'], [f.id for f in graph.functions_at('a.py', [3])])
+        self.assertEqual(graph, CallGraph.from_dict(graph.to_dict()))
 
 
 if __name__ == "__main__":
