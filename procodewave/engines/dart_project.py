@@ -127,7 +127,8 @@ def _resolved_by_user(repo: Path, mirror: Mirror, packages: Dict[str, Dict[str, 
 def _walk_configs(repo: Path) -> List[Path]:
     pubspecs = _walk(repo, lambda n: n == 'pubspec.yaml')
     configs = [p.parent / '.dart_tool' / 'package_config.json' for p in pubspecs]
-    return [c for c in configs if c.is_file() and not c.is_symlink()]
+    # neither the file nor its folder may be a link: it could point outside the repository
+    return [c for c in configs if c.is_file() and not c.is_symlink() and not c.parent.is_symlink()]
 
 
 def _locked_packages(repo: Path, mirror: Mirror, packages: Dict[str, Dict[str, str]], fetch_cache: Optional[Path]) -> None:

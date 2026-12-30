@@ -43,13 +43,18 @@ class DartServer:
             raise DartServerError(f'the Dart analysis server stopped: {error}')
 
     def _read(self) -> None:
+        try:
+            self._read_messages()
+        finally:  # end of stream or a broken message: wake whoever waits
+            for waiter in list(self._waiting.values()):
+                waiter.put(None)
+
+    def _read_messages(self) -> None:
         stream = self._process.stdout
         while True:
             length = 0
             for line in iter(stream.readline, b'\r\n'):
                 if not line:
-                    for waiter in list(self._waiting.values()):
-                        waiter.put(None)
                     return
                 if line.lower().startswith(b'content-length'):
                     length = int(line.split(b':')[1])

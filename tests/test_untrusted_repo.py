@@ -15,6 +15,8 @@ from unittest import mock
 from procodewave.cli import main
 from procodewave.core import trust
 from procodewave.core.settings import load_effective_settings
+from procodewave.engines import dart_fetch
+from procodewave.engines.dart import _DartGraph
 from procodewave.engines.dart_fetch import fetch_package
 from procodewave.engines.dart_project import build_mirror
 
@@ -230,6 +232,16 @@ class DartSourceTest(unittest.TestCase):
             target = fetch_package('p', '1.0.0', digest, cache, download=lambda url: data)
             self.assertEqual(sorted(p.relative_to(cache).as_posix() for p in cache.rglob('*') if p.is_file()),
                              [f'{target.name}/lib/ok.dart', f'{target.name}/pubspec.yaml'])
+
+            for label, limit, payload in (('too large', 0, data), ('cut off', 10, data[:len(data) // 2])):
+                with self.subTest(label), mock.patch.object(dart_fetch, '_MAXIMUM_EXTRACTED_FILES', limit):
+                    other = Path(folder) / label
+                    digest = hashlib.sha256(payload).hexdigest()
+                    self.assertIsNone(fetch_package('p', '1.0.0', digest, other, download=lambda url: payload))
+                    self.assertEqual(list(other.iterdir()), [])
+            with self.subTest('cyclic inheritance'):
+                graph = mock.Mock(parents={'A': ['B'], 'B': ['A']})
+                self.assertFalse(_DartGraph._is_a(graph, 'A', 'C'))
 
 
 class ShadowModuleTest(RepoCase):

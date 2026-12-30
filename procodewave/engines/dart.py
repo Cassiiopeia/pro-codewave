@@ -148,7 +148,16 @@ class _DartGraph:
         return self._overrides[target]
 
     def _is_a(self, class_id: str, ancestor: str) -> bool:
-        return class_id == ancestor or any(self._is_a(p, ancestor) for p in self.parents.get(class_id, []))
+        # visited: broken code can declare a cycle (A extends B, B extends A)
+        seen, queue = {class_id}, [class_id]
+        while queue:
+            current = queue.pop()
+            if current == ancestor:
+                return True
+            fresh = [p for p in self.parents.get(current, []) if p not in seen]
+            seen.update(fresh)
+            queue.extend(fresh)
+        return False
 
     def _candidates(self, caller: str, target: str, file: str, line: int, column: int) -> List[str]:
         """The resolved method, plus the overrides this particular call can actually reach"""
@@ -292,6 +301,8 @@ def build_call_graph(repo_dir: Path, fetch_packages: bool = False) -> CallGraph:
                                          'functions are not listed.')
         except (DartServerError, OSError) as error:
             graph.not_checked.append(f'Calls were not traced: {error}')
+        except Exception as error:  # a surprising repository or answer must not end the whole review
+            graph.not_checked.append(f'Calls were not traced: {type(error).__name__}: {error}')
         finally:
             if server:
                 server.close()
