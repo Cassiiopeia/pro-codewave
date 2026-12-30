@@ -56,7 +56,7 @@ exclude:
 
 # [Meaning] LLM review step (optional, costs money). Without a key only static results are produced.
 llm:
-  # [Meaning] How to run it. [Choices] api | claude-cli | codex-cli
+  # [Meaning] How to run it. [Choices] api | claude-cli | codex-cli | copilot-cli (model chosen by Copilot)
   # [Decide] a locally logged-in CLI if there is one (no key needed), api for CI.
   engine: api
   # [Choices] anthropic | openai (compatible endpoints) | none

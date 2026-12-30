@@ -4,7 +4,11 @@
 
 ## [Unreleased]
 ### Added
+- `copilot-cli` LLM engine (#128): AI review with GitHub Copilot, in GitHub Actions with the workflow's own token (`llm-engine: copilot-cli`, `copilot-requests: write`). Off by default. No tools for the model; fork pull requests are skipped, organization repositories too unless `copilot-organization-billing: 'true'`; a spent allowance leaves the rules result with a note.
 - Dart call graph from the Dart analysis server, without running `pub get` or any repository code. Downloading the locked package sources from pub.dev is opt-in (#133). Not used by a review yet.
+
+### Fixed
+- An analyzer that prints JSON lines no longer loses a record whose text holds U+2028 or U+2029.
 
 ## [1.9.1] - 2026-12-30
 1.9.0 was tagged but never published (its release tests failed), so 1.9.1 is the first release with everything listed under 1.9.0.

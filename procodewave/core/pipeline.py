@@ -6,7 +6,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from procodewave import __version__
+from procodewave import __version__, llm_copilot
+from procodewave.llm_cli import recording_runner
 from procodewave.i18n import t
 from procodewave.core.diffutil import DiffFile, make_excluder, parse_diff
 from procodewave.core.analyzer_runner import run_analyzers
@@ -238,6 +239,15 @@ def _add_llm_review(repo_root: Path, head: str, diff: str, changed: List[str], m
         notes.append(t('LLM review skipped: provider is none or there is no API key (static results only)'))
         return None, render()
 
+    cli_runner = None
+    failures: list = []
+    if engine == llm_copilot.COPILOT_ENGINE:
+        reason = llm_copilot.skip_reason()
+        if reason:
+            notes.append(reason)
+            return None, render()
+        cli_runner = recording_runner(failures)
+
     from procodewave.llm_review import review_commit
     m = dict(_default_meta(repo_root, head or 'HEAD', changed))
     m.update(meta or {})
@@ -246,8 +256,9 @@ def _add_llm_review(repo_root: Path, head: str, diff: str, changed: List[str], m
     llm = review_commit(diff, static_md, m, provider=provider, model=str(opts.get('model') or ''),
                         api_key=key, base_url=str(opts.get('base_url') or ''),
                         max_diff_chars=int(opts.get('max_diff_chars') or 120000),
-                        engine=engine, repo_root=str(repo_root))
+                        engine=engine, repo_root=str(repo_root), cli_runner=cli_runner)
     if llm.get('llm_used'):
         return llm, str(llm.get('markdown') or static_md)
     notes.append(t('LLM call failed; static results only'))
+    notes.extend(llm_copilot.failure_note(f.exit_code, f.error_output) for f in failures)
     return llm, render()

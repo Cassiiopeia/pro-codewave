@@ -7,10 +7,10 @@ import os
 import sys
 from dataclasses import asdict
 from pathlib import Path
-from procodewave import __version__, i18n
+from procodewave import __version__, i18n, llm_copilot
 from procodewave.i18n import t
 from procodewave.core.profile import ProfileError
-from procodewave.core.settings import resolve_language
+from procodewave.core.settings import resolve_language, user_config_path
 from procodewave.repository import resolve_repository_root
 from procodewave.cli_index import _write_meta, _check_index_staleness, cmd_init, cmd_check, cmd_cache_dir, cmd_doctor  # noqa: F401
 from procodewave.cli_profile import _detect_profile, _init_from_example, cmd_profile, cmd_config, cmd_hook  # noqa: F401
@@ -27,6 +27,10 @@ def cmd_review(args: argparse.Namespace) -> int:
     llm_opts = {k: v for k, v in (
         ("engine", args.llm_engine), ("provider", args.llm_provider), ("model", args.llm_model), ("base_url", args.llm_base_url),
     ) if v}
+    if args.llm and args.llm_engine == llm_copilot.COPILOT_ENGINE:
+        notice = llm_copilot.training_notice_once(user_config_path().parent)
+        if notice:
+            print(notice, file=sys.stderr)
     result = _run_review(
         repo_root, args.base, args.head or "HEAD",
         is_staged=args.staged, is_working_tree=args.working, profile_path=args.profile,
@@ -127,7 +131,7 @@ def _add_review_command(sub, lang: argparse.ArgumentParser) -> None:
     p_rev.add_argument("--llm", action="store_true", help="Add LLM review")
     p_rev.add_argument("--llm-provider", help="anthropic | openai")
     p_rev.add_argument("--llm-model")
-    p_rev.add_argument("--llm-engine", choices=["api", "claude-cli", "codex-cli"],
+    p_rev.add_argument("--llm-engine", choices=["api", "claude-cli", "codex-cli", "copilot-cli"],
                        help="api (default) or a logged-in agent CLI, read-only")
     p_rev.add_argument("--llm-base-url")
     p_rev.add_argument("--format", choices=["auto", "text", "md", "json", "sarif"], default="auto",
