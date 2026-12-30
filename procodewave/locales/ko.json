@@ -262,5 +262,9 @@
   "an Optional field without a default is required, and this call leaves it out, so it raises ValidationError. Add \"= None\" to the field.": "기본값 없는 Optional 필드는 필수인데 이 호출에서 빠져 ValidationError 가 나요. 필드에 \"= None\" 을 주세요.",
   "implicit and connectionless execution was removed, so Engine.execute raises AttributeError. Open a connection and execute on it.": "암시적·무연결 실행이 없어져 Engine.execute 는 AttributeError 가 나요. 연결을 열어 실행하세요.",
   "yaml.load now requires the Loader argument, so this raises TypeError. Use yaml.safe_load.": "yaml.load 는 이제 Loader 인자가 필수라 TypeError 가 나요. yaml.safe_load 를 쓰세요.",
-  "the app and proxies arguments were removed, so this raises TypeError. Use proxy or a transport.": "app 과 proxies 인자가 없어져 TypeError 가 나요. proxy 나 transport 를 쓰세요."
+  "the app and proxies arguments were removed, so this raises TypeError. Use proxy or a transport.": "app 과 proxies 인자가 없어져 TypeError 가 나요. proxy 나 transport 를 쓰세요.",
+  "Calls across JavaScript files were not traced: the reviewed commit is not checked out": "JavaScript 파일 사이의 호출을 추적하지 않았습니다: 검토하는 커밋이 체크아웃되어 있지 않습니다",
+  "`{name}` is async ({target}), so this condition tests a Promise and is always true. Add `await`": "async 함수 `{name}`({target})의 결과를 `await` 없이 조건으로 검사합니다. Promise 라서 항상 참입니다. `await` 를 붙이세요",
+  "`{name}` is async ({target}) and is not awaited, so the `catch` around it never sees its error. Add `await`": "async 함수 `{name}`({target}) 호출에 `await` 가 없어, 감싼 `catch` 가 그 오류를 받지 못합니다. `await` 를 붙이세요",
+  "A value from the request or URL is written as HTML by `{name}` ({target}, parameter `{parameter}`). Escape or sanitize it": "요청이나 URL 에서 온 값이 `{name}`({target}, 매개변수 `{parameter}`)에서 HTML 로 써집니다. 이스케이프하거나 정화하세요"
 }

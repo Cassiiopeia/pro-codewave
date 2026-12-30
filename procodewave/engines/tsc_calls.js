@@ -264,6 +264,150 @@ eachFile(source => {
   })(source);
 });
 
+// ---- facts for the rules that need two files ----
+const fact = (kind, node, fields) => emit('fact', {
+  kind, file: toRelative(node.getSourceFile().fileName), line: lineOf(node.getSourceFile(), node.getStart()), ...fields,
+});
+const isAsync = node => !!(ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Async);
+
+/** an await or throw that no catch of this function takes care of */
+function canReject(fn) {
+  const throwsAgain = block => !!block && (function has(n) {
+    return ts.isThrowStatement(n) || (!ts.isFunctionLike(n) && !!ts.forEachChild(n, c => (has(c) ? true : undefined)));
+  })(block);
+  return (function walk(node, isCaught) {
+    if (node !== fn && ts.isFunctionLike(node)) return false;
+    if (!isCaught && ts.isThrowStatement(node)) return true;
+    if (!isCaught && ts.isAwaitExpression(node) && !/\.catch\(/.test(node.expression.getText())) return true;
+    if (ts.isTryStatement(node)) {
+      const covers = !!node.catchClause && !throwsAgain(node.catchClause.block);
+      return walk(node.tryBlock, isCaught || covers)
+        || !!(node.catchClause && walk(node.catchClause.block, isCaught))
+        || !!(node.finallyBlock && walk(node.finallyBlock, isCaught));
+    }
+    return !!ts.forEachChild(node, child => (walk(child, isCaught) ? true : undefined));
+  })(fn.body, false);
+}
+
+const BOOLEAN_OPERATORS = new Set([ts.SyntaxKind.AmpersandAmpersandToken, ts.SyntaxKind.BarBarToken]);
+/** is the value of `node` only tested for truth */
+function isTested(node) {
+  const parent = node.parent;
+  if (ts.isParenthesizedExpression(parent)) return isTested(parent);
+  if (ts.isPrefixUnaryExpression(parent)) return parent.operator === ts.SyntaxKind.ExclamationToken;
+  if (ts.isBinaryExpression(parent)) return BOOLEAN_OPERATORS.has(parent.operatorToken.kind) && isTested(parent);
+  if (ts.isIfStatement(parent) || ts.isWhileStatement(parent) || ts.isDoStatement(parent)) return parent.expression === node;
+  return ts.isConditionalExpression(parent) && parent.condition === node;
+}
+
+/** the try whose catch looks like it covers `node`, inside the same function */
+function coveringTry(node) {
+  for (let child = node, parent = node.parent; parent && !ts.isFunctionLike(parent); child = parent, parent = parent.parent) {
+    if (ts.isTryStatement(parent) && parent.tryBlock === child && parent.catchClause) return parent;
+  }
+  return null;
+}
+
+/** an async function of another file used without await where that changes what the code does */
+function missingAwait(node, target) {
+  if (!ts.isCallExpression(node) || !ts.isFunctionLike(target) || !isAsync(target)) return;
+  if (target.getSourceFile() === node.getSourceFile()) return;
+  const fields = {
+    name: nameOfFunction(target) || 'function', target_file: toRelative(target.getSourceFile().fileName),
+    target_line: lineOf(target.getSourceFile(), target.getStart()),
+  };
+  if (isTested(node)) fact('async-result-tested', node, fields);
+  else if ((ts.isExpressionStatement(node.parent) || ts.isReturnStatement(node.parent)) && canReject(target)) {
+    // only when this call is all the try block does: with other work there, the catch is often meant for that
+    const covering = coveringTry(node);
+    if (covering && covering.tryBlock.statements.length === 1 && covering.tryBlock.statements[0] === node.parent) {
+      fact('catch-cannot-catch', node, fields);
+    }
+  }
+}
+
+const SANITIZER = /sanitiz|escape|purify|encode|strip/i;
+const REQUEST_VALUE = /^(req|request|ctx\.request|ctx)\.(query|body|params)\b|^(window\.|document\.)?location\.(search|hash|href)\b/;
+const SEARCH_PARAMS = /(searchParams|urlParams|queryParams|URLSearchParams\([^)]*\))\.get$/i;
+const isSanitized = node => ts.isCallExpression(node) && SANITIZER.test(node.expression.getText());
+
+/** text the person calling the page or the server chooses */
+function isRequestValue(node, depth = 0) {
+  if (!node || depth > 3 || isSanitized(node)) return false;
+  if (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node)) return REQUEST_VALUE.test(node.getText());
+  if (ts.isCallExpression(node)) return SEARCH_PARAMS.test(node.expression.getText());
+  if (ts.isTemplateExpression(node)) return node.templateSpans.some(s => isRequestValue(s.expression, depth));
+  if (ts.isBinaryExpression(node)) return isRequestValue(node.left, depth) || isRequestValue(node.right, depth);
+  if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isNonNullExpression(node)) {
+    return isRequestValue(node.expression, depth);
+  }
+  if (ts.isIdentifier(node)) {
+    const symbol = checker.getSymbolAtLocation(node);
+    const declaration = symbol && symbol.valueDeclaration;
+    if (declaration && ts.isVariableDeclaration(declaration)) return isRequestValue(declaration.initializer, depth + 1);
+  }
+  return false;
+}
+
+/** the value written as HTML by `node`, if it is an HTML sink */
+function htmlSink(node) {
+  if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+      && /\.(innerHTML|outerHTML)$/.test(node.left.getText())) return node.right;
+  if (ts.isCallExpression(node)) {
+    const called = node.expression.getText();
+    if (/\.insertAdjacentHTML$/.test(called)) return node.arguments[1];
+    if (called === 'document.write') return node.arguments[0];
+    if (/^(res|response)\.(send|write|end)$/.test(called) && node.arguments[0]
+        && /<\/?[a-z]/i.test(node.arguments[0].getText())) return node.arguments[0];
+  }
+  if (ts.isPropertyAssignment(node) && node.name.getText() === '__html') return node.initializer;
+  return null;
+}
+
+/** names of the parameters (or destructured props) a function writes as HTML */
+const sinkNamesByFunction = new Map();
+function sinkNames(fn) {
+  if (sinkNamesByFunction.has(fn)) return sinkNamesByFunction.get(fn);
+  const names = new Set();
+  sinkNamesByFunction.set(fn, names);
+  (function visit(node) {
+    const value = htmlSink(node);
+    if (value) {
+      (function used(part) {
+        if (isSanitized(part)) return;
+        if (ts.isIdentifier(part) || (ts.isPropertyAccessExpression(part) && part.expression.getText() === 'props')) {
+          names.add(part.getText().replace(/^props\./, ''));
+          return;
+        }
+        ts.forEachChild(part, used);
+      })(value);
+    }
+    ts.forEachChild(node, visit);
+  })(fn);
+  return names;
+}
+
+function requestValueToHtml(node, target) {
+  if (!ts.isFunctionLike(target) || target.getSourceFile() === node.getSourceFile()) return;
+  const names = sinkNames(target);
+  if (!names.size) return;
+  const report = (value, name) => fact('html-from-request', value, {
+    name: nameOfFunction(target) || 'function', parameter: name, target_file: toRelative(target.getSourceFile().fileName),
+    target_line: lineOf(target.getSourceFile(), target.getStart()),
+  });
+  if (ts.isCallExpression(node)) {
+    node.arguments.forEach((argument, index) => {
+      const parameter = target.parameters[index];
+      if (parameter && names.has(parameter.name.getText()) && isRequestValue(argument)) report(argument, parameter.name.getText());
+    });
+  } else if (node.attributes) {
+    for (const attribute of node.attributes.properties) {
+      const value = attribute.initializer && attribute.initializer.expression;
+      if (value && names.has(attribute.name.getText()) && isRequestValue(value)) report(value, attribute.name.getText());
+    }
+  }
+}
+
 // ---- pass 2: calls ----
 let failedCalls = 0;
 let crowdedCalls = 0;
@@ -273,7 +417,12 @@ eachFile(source => {
     const name = calleeOf(node);
     if (name) {
       try {
-        let candidates = (isParameterCall(name) ? [] : targetsAt(source.fileName, name.getStart())).map(n => declare(n, nameOfFunction(n)));
+        const targets = isParameterCall(name) ? [] : targetsAt(source.fileName, name.getStart());
+        if (targets.length === 1) {
+          missingAwait(node, targets[0]);
+          requestValueToHtml(node, targets[0]);
+        }
+        let candidates = targets.map(n => declare(n, nameOfFunction(n)));
         let receiver = null;
         if (!candidates.length && isUnknownReceiver(name)) {
           // kept as uncertain: the reader can see who may call, nothing is built on it
