@@ -12,6 +12,7 @@ permissions:
   issues: write
   security-events: write
   checks: write
+  copilot-requests: write
 jobs:
   review:
     runs-on: ubuntu-latest
@@ -21,4 +22,9 @@ jobs:
           fetch-depth: 0
       - uses: ./
         with:
-          llm-api-key: ${{ secrets.PROCODEWAVE_LLM_API_KEY }}
+          llm-engine: copilot-cli
+      - name: Test only. No tools, adversarial samples, credits used
+        if: github.event_name == 'pull_request'
+        env:
+          COPILOT_GITHUB_TOKEN: ${{ github.token }}
+        run: python .github/copilot_live_test.py
