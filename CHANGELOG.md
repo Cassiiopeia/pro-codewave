@@ -3,6 +3,9 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+### Added
+- C# analyzer (`csharp`, #134): calls traced by Roslyn from source only (no restore, build or MSBuild), entry points (ASP.NET controllers and minimal API, Unity messages), and two rules on by default: a framework disposable that is never disposed, and `async void` that async code moves past or a web request runs. `blocking-wait` and `sql-from-string` exist but are off (too few or wrong findings on real code); enable them with the analyzer option `rules`. Needs a .NET SDK 8 or later, installed only on request with `python -m procodewave.engines.dotnet_sdk`.
+
 ### Changed
 - Version rules follow an imported name to the repository file that creates it (engine, client, Pydantic model), and know Flask-SQLAlchemy `db.engine` (#140).
 

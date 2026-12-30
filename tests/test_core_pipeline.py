@@ -10,7 +10,7 @@ from pathlib import Path
 
 from procodewave.analyzers.versions import load_catalog
 from procodewave.core import pipeline
-from procodewave.engines import installer, joern, test_folders, typescript
+from procodewave.engines import installer, joern, roslyn, test_folders, typescript
 from procodewave.engines.typescript_project import describe_project
 
 
@@ -186,6 +186,45 @@ class CFamilyLinking(unittest.TestCase):
         staged = test_folders.staged_path("src/test/java/A.java")
         self.assertNotIn("test", staged.rpartition("/")[0])
         self.assertEqual("src/test/java/A.java", test_folders.original_paths(staged))
+
+
+
+CSHARP_SAMPLES = {
+    'App/Api.cs': '''using Microsoft.AspNetCore.Mvc;
+using System.IO;
+using System.Threading.Tasks;
+public interface IStore { int Count(); }
+public class Store : IStore { public int Count() => 1; }
+public class ItemsController : ControllerBase
+{
+    [HttpGet("items")]
+    public int Total(IStore store) => store.Count();
+    public async void Fire() { await Task.Yield(); } // finds async-void
+    async void Clicked(object sender, System.EventArgs e) { await Task.Yield(); }
+    public string Leak(string path) { var reader = new StreamReader(path); return reader.ReadToEnd(); } // finds not-disposed
+    public void Closed(string path) { var reader = new StreamReader(path); try { } finally { reader?.Dispose(); } }
+    public Stream Handed(string path) { var stream = File.OpenRead(path); return stream; }
+    public void Tokens() { var source = new System.Threading.CancellationTokenSource(); source.Cancel(); }
+}
+''',
+}
+
+
+@unittest.skipUnless(roslyn.find_sdk(Path(tempfile.gettempdir())), 'no .NET SDK')
+class CSharpEngine(unittest.TestCase):
+    def test_reports_marked_lines_only_and_links_through_the_interface(self):
+        with tempfile.TemporaryDirectory() as folder:
+            expected = set()
+            for name, content in CSHARP_SAMPLES.items():
+                (Path(folder) / name).parent.mkdir(exist_ok=True)
+                (Path(folder) / name).write_text(content, encoding='utf-8')
+                expected |= {(number, line.split('// finds ')[1])
+                             for number, line in enumerate(content.split('\n'), 1) if '// finds ' in line}
+            result = roslyn.scan(Path(folder))
+        self.assertEqual({(f['line'], f['rule']) for f in result.findings}, expected, result.graph.not_checked)
+        self.assertEqual([e['label'] for e in result.entry_points if e['label'].startswith('GET')], ['GET /items'])
+        owners = {result.graph.functions[c.callee].owner for c in result.graph.calls if c.certainty != 'uncertain'}
+        self.assertEqual(owners, {'IStore', 'Store'})
 
 
 if __name__ == "__main__":
