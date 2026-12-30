@@ -1,14 +1,15 @@
-"""Common call graph result: engines fill it, languages read it, only certain calls count (see CALL_FORMAT.md)"""
+"""Common call graph result: engines fill it, languages read it, uncertain calls never count (see CALL_FORMAT.md)"""
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 # bump when a field changes meaning (cached graphs are rebuilt)
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
 
-CERTAIN = 'certain'
-UNCERTAIN = 'uncertain'
+CERTAIN = 'certain'    # one target
+ONE_OF = 'one_of'      # a closed set of targets (overrides, platform builds): one of them runs
+UNCERTAIN = 'uncertain'  # never evidence
 
 # why a call is uncertain
 UNKNOWN_RECEIVER = 'unknown-receiver-type'
@@ -23,6 +24,7 @@ class Function:
     line: int        # first line of the definition
     end_line: int
     owner: str = ''  # full name of the class that declares it, '' for a top level function
+    unit: str = ''   # package or project it is built in, '' when the engine does not say
 
 
 @dataclass
@@ -34,6 +36,7 @@ class RawCall:
     line: int
     candidates: List[str]          # Function.id of every definition inside the repository it may reach
     receiver: Optional[str] = None  # None: no receiver; '': receiver of unknown type; else its type
+    is_closed_set: bool = False     # the engine knows the candidates are alternatives of one definition
 
 
 @dataclass
@@ -44,6 +47,7 @@ class Call:
     line: int
     certainty: str = CERTAIN
     reason: str = ''
+    alternatives: int = 1  # how many targets share this call site
 
 
 @dataclass
@@ -73,7 +77,7 @@ class CallGraph:
         return list(found.values())
 
     def callers_of(self, function: str, depth: int = 1) -> List[Tuple[int, Call]]:
-        """(steps away, call) for certain calls that lead to the function, nearest first"""
+        """(steps away, call) for certain and one_of calls that lead to the function, nearest first"""
         return self._walk(function, depth, 'callee', 'caller')
 
     def callees_of(self, function: str, depth: int = 1) -> List[Tuple[int, Call]]:
@@ -81,7 +85,7 @@ class CallGraph:
 
     def uncertain_callers_of(self, function: str) -> List[Call]:
         """Shown separately; never evidence for a finding or a path to an entry point"""
-        return [c for c in self.calls if c.callee == function and c.certainty != CERTAIN]
+        return [c for c in self.calls if c.callee == function and c.certainty == UNCERTAIN]
 
     def entry_points_reaching(self, function: str, depth: int = 5) -> List[EntryPoint]:
         reached = {function} | {call.caller for _, call in self.callers_of(function, depth)}
@@ -90,7 +94,7 @@ class CallGraph:
     def _walk(self, start: str, depth: int, match: str, follow: str) -> List[Tuple[int, Call]]:
         links: Dict[str, List[Call]] = {}
         for call in self.calls:
-            if call.certainty == CERTAIN:
+            if call.certainty != UNCERTAIN:
                 links.setdefault(getattr(call, match), []).append(call)
         seen, frontier, found = {start}, [start], []
         for step in range(1, depth + 1):
@@ -144,21 +148,38 @@ def _is_one_family(candidates: List[Function], parents: Dict[str, List[str]]) ->
     return any(all(other == base or base in _ancestors(other, parents) for other in owners) for base in owners)
 
 
+def _dependencies(unit: str, depends: Dict[str, List[str]]) -> Set[str]:
+    return {unit} | _ancestors(unit, depends)
+
+
+def _can_link(caller: Optional[Function], target: Function, depends: Dict[str, List[str]]) -> bool:
+    """Units where neither builds on the other cannot reach each other (sibling packages with the same base)"""
+    if not caller or not caller.unit or not target.unit:
+        return True
+    return target.unit in _dependencies(caller.unit, depends) or caller.unit in _dependencies(target.unit, depends)
+
+
 def link_calls(raw_calls: Iterable[RawCall], functions: Dict[str, Function],
-               parents: Optional[Dict[str, List[str]]] = None) -> List[Call]:
-    """Raw calls > calls with certainty. `parents`: class full name > its direct base classes and interfaces"""
+               parents: Optional[Dict[str, List[str]]] = None,
+               depends: Optional[Dict[str, List[str]]] = None) -> List[Call]:
+    """Raw calls > calls with certainty
+
+    `parents`: class full name > direct base classes and interfaces; `depends`: unit > units it depends on
+    """
     calls: List[Call] = []
     for raw in raw_calls:
         candidates = [functions[i] for i in dict.fromkeys(raw.candidates) if i in functions]
         # engines report a definition line as a call of itself
         candidates = [f for f in candidates if not (f.id == raw.caller and f.file == raw.file and f.line == raw.line)]
+        candidates = [f for f in candidates if _can_link(functions.get(raw.caller), f, depends or {})]
         if not candidates:
             continue
         reason = ''
         if raw.receiver == '':
             reason = UNKNOWN_RECEIVER  # also with a single candidate: it may be a library type
-        elif not _is_one_family(candidates, parents or {}):
+        elif not raw.is_closed_set and not _is_one_family(candidates, parents or {}):
             reason = UNRELATED_CANDIDATES
-        calls.extend(Call(raw.caller, f.id, raw.file, raw.line, UNCERTAIN if reason else CERTAIN, reason)
+        certainty = UNCERTAIN if reason else ONE_OF if len(candidates) > 1 else CERTAIN
+        calls.extend(Call(raw.caller, f.id, raw.file, raw.line, certainty, reason, len(candidates))
                      for f in candidates)
     return calls

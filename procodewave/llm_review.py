@@ -9,6 +9,7 @@ import urllib.request
 from typing import Callable, Dict, List, Optional, Tuple
 
 from procodewave.i18n import N_, t
+from procodewave.core.redact import Redactor
 from procodewave.llm_cli import call_cli
 from procodewave.secret_files import withhold_secret_files
 
@@ -255,8 +256,10 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
     Returns {'markdown': str, 'defect_count': int, 'security_count': int, 'llm_used': bool}.
     Never raises: without api_key or on any failure a static-report fallback is returned.
     """
-    meta = meta or {}
-    static_report_md = static_report_md or ""
+    # nothing is sent, returned or put into the fallback report with a secret value in it
+    redactor = Redactor([diff_text or "", static_report_md or ""])
+    meta = redactor.clean_any(meta or {})
+    static_report_md = redactor.clean(static_report_md or "")
     if engine == "api" and not api_key:
         return {
             "markdown": _fallback_markdown(static_report_md, meta, t("no API key")),
@@ -264,13 +267,13 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
         }
     try:
         safe_diff, safe_report, _ = withhold_secret_files(diff_text or "", static_report_md)
-        user = _build_user_message(safe_diff, safe_report, meta, max_diff_chars)
+        user = _build_user_message(redactor.clean(safe_diff), safe_report, meta, max_diff_chars)
         if engine == "api":
             text = _call_llm(provider, model, api_key, base_url, system_prompt(), user,
                              http_post or _default_http_post)
         else:
             text = call_cli(engine, model, system_prompt(), user, repo_root, cli_runner)
-        md = _normalize_markdown(text)
+        md = redactor.clean(_normalize_markdown(text))
     except Exception as e:  # noqa: BLE001 - contract: never raise
         reason = t("LLM call failed: {error}", error=type(e).__name__)
         return {
