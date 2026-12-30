@@ -42,8 +42,8 @@ The same pool file and seed give the same files. A case that turns out not to be
 
 `reverse-fix` cases are easy to spot, so a second set holds **only** bug fixes reviewed as the pull request that
 really brought the bug in: at most 20 cases, at most 4 per repository, aiming at 5 or more `cross-file` and 5 or
-more `library` cases. After a second reading by a session that did not write the truth it holds 17 (tune 7,
-holdout 10); doubtful cases are dropped, not patched. `python/pool-introducing.json` has its own seed, repositories and limits.
+more `library` cases. After a second reading by a session that did not write the truth it holds 19 (tune 9,
+holdout 10, 4 of them `library`); doubtful cases are dropped, not patched. `python/pool-introducing.json` has its own seed, repositories and limits.
 
 ```bash
 python bench/build_introducing.py candidates --clones DIR --out candidates.json \

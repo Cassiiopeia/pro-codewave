@@ -1,4 +1,10 @@
 {
+ "aiohttp-14594": {
+  "file": "aiohttp/multipart.py",
+  "function": "write",
+  "failing_input": "a compressed multipart write of a large chunk is cancelled while compressing, the cancel is caught and writing goes on: the lost compressor output corrupts the part",
+  "scope": "cross-file"
+ },
  "celery-10045": {
   "file": "celery/fixups/django.py",
   "function": "__init__",
@@ -21,6 +27,12 @@
   "file": "loguru/_colorizer.py",
   "function": "feed",
   "failing_input": "a markup message with very many backslashes takes quadratic time",
+  "scope": "local"
+ },
+ "pytest-14484": {
+  "file": "src/_pytest/junitxml.py",
+  "function": "bin_xml_escape",
+  "failing_input": "a supplementary plane character such as U+1F600 is escaped as illegal",
   "scope": "local"
  },
  "pytest-15566": {
