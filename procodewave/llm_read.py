@@ -23,8 +23,8 @@ _REGULAR_MODES = ('100644', '100755')
 # --safe-mode came with this version; the reading isolation was checked with 2.1.358
 _MINIMUM_CLAUDE_VERSION = (2, 1, 169)
 _TOOLS = 'Read,Grep,Glob'
-# URLs and absolute paths (POSIX, Windows, UNC) of an error message do not belong in a report
-_PLACES = re.compile(r'(?i)\b[a-z]+://\S+|(?<![\w.])(?:~|[a-z]:|\\\\)?[\\/][^\s\'"<>:]+')
+# URLs and absolute paths (POSIX, Windows, UNC) of an error message do not belong in a report; `/login` stays
+_PLACES = re.compile(r'(?i)\b[a-z]+://\S+|(?<![\w.])(?:~|[a-z]:|\\\\)?[\\/][^\s\'"<>:\\/]+[\\/][^\s\'"<>:]*')
 
 
 class ReadingUnavailable(RuntimeError):
