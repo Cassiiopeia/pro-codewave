@@ -198,6 +198,26 @@ class Module:
         value = self.value_of(node, at)
         return self.dotted(value.func) if isinstance(value, ast.Call) else ''
 
+    def reads_version_of(self, module_name: str, distribution: str) -> bool:
+        """The file asks which version is installed, so it may behave differently on each. Stay silent."""
+        roots = {name for name, target in self.imports.items()
+                 if target == module_name or target.startswith(module_name + '.')}
+        if any(target in (f'{module_name}.__version__', f'{module_name}.VERSION') for target in self.imports.values()):
+            return True
+        for node in ast.walk(self.tree):
+            if isinstance(node, ast.Attribute) and node.attr in ('__version__', 'VERSION'):
+                root: ast.AST = node.value
+                while isinstance(root, ast.Attribute):
+                    root = root.value
+                if isinstance(root, ast.Name) and root.id in roots:
+                    return True
+            elif isinstance(node, ast.Call) and _last_name(node.func) in ('version', 'get_distribution') and node.args:
+                asked = node.args[0]
+                if isinstance(asked, ast.Constant) and isinstance(asked.value, str) \
+                        and asked.value.lower() in (module_name, distribution):
+                    return True
+        return False
+
     def calls(self) -> Iterator[ast.Call]:
         return (node for node in ast.walk(self.tree) if isinstance(node, ast.Call))
 
@@ -318,21 +338,23 @@ def httpx_removed_arguments(module: Module) -> Iterator[ast.Call]:
 
 
 _Check = Callable[[Module], Iterator[ast.Call]]
-# check, and the errors that make a surrounding `except` mean the failure is handled
-CHECKS: Dict[str, Tuple[_Check, Set[str]]] = {
-    check.__name__: (check, errors) for check, errors in (
-        (elasticsearch_wildcard_delete, {'ApiError', 'BadRequestError', 'RequestError', 'TransportError',
-                                         'ElasticsearchException'}),
-        (pandas_append, {'AttributeError'}),
-        (pydantic_optional_required, {'ValidationError', 'ValueError'}),
-        (sqlalchemy_engine_execute, {'AttributeError'}),
-        (yaml_load_without_loader, {'TypeError'}),
-        (httpx_removed_arguments, {'TypeError'}))
+# check: (import name, package name, errors that make a surrounding `except` mean the failure is handled)
+CHECKS: Dict[str, Tuple[_Check, str, str, Set[str]]] = {
+    check.__name__: (check, module_name, distribution, errors) for check, module_name, distribution, errors in (
+        (elasticsearch_wildcard_delete, 'elasticsearch', 'elasticsearch',
+         {'ApiError', 'BadRequestError', 'RequestError', 'TransportError', 'ElasticsearchException'}),
+        (pandas_append, 'pandas', 'pandas', {'AttributeError'}),
+        (pydantic_optional_required, 'pydantic', 'pydantic', {'ValidationError', 'ValueError'}),
+        (sqlalchemy_engine_execute, 'sqlalchemy', 'sqlalchemy', {'AttributeError'}),
+        (yaml_load_without_loader, 'yaml', 'pyyaml', {'TypeError'}),
+        (httpx_removed_arguments, 'httpx', 'httpx', {'TypeError'}))
 }
 
 
 def find_broken_calls(module: Module, name: str) -> Iterator[Span]:
-    check, errors = CHECKS[name]
+    check, module_name, distribution, errors = CHECKS[name]
+    if module.reads_version_of(module_name, distribution):
+        return
     for call in check(module):
         if not module.is_expected(call, errors):
             yield call.lineno, getattr(call, 'end_lineno', None) or call.lineno

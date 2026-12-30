@@ -82,7 +82,8 @@
     },
     "allows": {
      "requirements.txt": "SQLAlchemy==2.0.25\n",
-     "app.py": "from sqlalchemy import create_engine, text\n\nengine = create_engine(\"sqlite://\")\nwith engine.connect() as conn:\n    conn.execute(text(\"select 1\"))\n"
+     "app.py": "from sqlalchemy import create_engine, text\n\nengine = create_engine(\"sqlite://\")\nwith engine.connect() as conn:\n    conn.execute(text(\"select 1\"))\n",
+     "flag.py": "import sqlalchemy\nfrom sqlalchemy import create_engine\n\nengine = create_engine(\"sqlite://\")\n\n\ndef run(newer):\n    if sqlalchemy.__version__ >= \"2\":\n        return newer()\n    return engine.execute(\"select 1\")\n"
     }
    }
   },
