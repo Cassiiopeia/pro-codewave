@@ -6,6 +6,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, Iterator, List, Optional, Tuple
 
+from procodewave.core.lines import split_lines
+
 _BLANKED = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])*\'', re.DOTALL)
 
 
@@ -37,7 +39,7 @@ class Source:
         if file not in self._raw:
             path = self._root / file
             text = path.read_bytes().decode('utf-8', errors='replace') if path.is_file() else ''
-            self._raw[file] = text.replace('\r\n', '\n').split('\n')
+            self._raw[file] = split_lines(text)
         return self._raw[file]
 
     def code(self, file: str) -> List[str]:

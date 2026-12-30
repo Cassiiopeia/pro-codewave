@@ -42,7 +42,7 @@ analyzers:
   # command: connect any tool without an adapter.
   #   cmd: command to run ({files} expands to the changed files), format: sarif | json-lines.
   #   e.g. - command: {cmd: "mytool --json {files}", format: json-lines}
-  # javascript: rules that need two JavaScript/TypeScript files (needs Node.js; downloads TypeScript once).
+  # javascript: rules that follow JavaScript/TypeScript calls to their definition (needs Node.js; downloads TypeScript once).
   #   html_from_request: also report request or URL values written as HTML. Default false (not yet measured).
   #   e.g. - javascript: {html_from_request: true}
   # generic: exposed secrets/tokens, risky APIs, large changes, sibling file asymmetry.
@@ -56,7 +56,7 @@ exclude:
 
 # [Meaning] LLM review step (optional, costs money). Without a key only static results are produced.
 llm:
-  # [Meaning] How to run it. [Choices] api | claude-cli | codex-cli
+  # [Meaning] How to run it. [Choices] api | claude-cli | codex-cli | copilot-cli (model chosen by Copilot)
   # [Decide] a locally logged-in CLI if there is one (no key needed), api for CI.
   engine: api
   # [Choices] anthropic | openai (compatible endpoints) | none

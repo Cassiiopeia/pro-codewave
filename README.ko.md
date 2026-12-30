@@ -63,7 +63,7 @@ npx github:Cassiiopeia/pro-codewave review --working
 |---|---|
 | Java · Spring · MyBatis · JSP | SQL 주입, XSS, null 가드, 형제 파일 호출 비대칭, SQL ↔ DAO ↔ Controller ↔ 화면 추적 |
 | Python · JS/TS · Go · Rust | 비밀키 노출, 위험 API, TLS 검증 해제 + 설치된 린터 |
-| JavaScript · TypeScript | 파일을 넘는 두 가지: async 함수를 조건으로 씀, 감싼 `catch` 가 오류를 받지 못하는 호출 (`await` 를 빠뜨린 두 가지뿐). Node.js 필요, 없으면 이 검사만 건너뜀. 첫 실행 때 npm 저장소에서 TypeScript 5.9.3 (약 20MB)을 받음. 실제 레포 3곳에서 2건(둘 다 진짜)이라 정밀도는 아직 못 잼. 요청 값이 HTML 로 써지는 규칙은 기본 꺼짐 |
+| JavaScript · TypeScript | async 함수를 조건으로 씀, 다른 파일 함수를 부르며 감싼 `catch` 가 오류를 받지 못함 (`await` 를 빠뜨린 두 가지뿐). 과거 커밋이 `await` 를 덧붙인 69곳 중에서는 0곳을 찾았음. Node.js 필요, 없으면 이 검사만 건너뜀. 첫 실행 때 npm 저장소에서 TypeScript 5.9.3 (약 20MB)을 받음. 실제 레포 18곳에서 3건(모두 진짜)이라 정밀도는 아직 못 잼. 요청 값이 HTML 로 써지는 규칙은 기본 꺼짐 |
 | Kotlin (Android) | 외부 입력을 위험한 호출로 넘기는 exported 컴포넌트, 안전하지 않은 WebView 설정, 화면 누수, 메인 스레드의 `runBlocking`, 아무도 취소하지 않는 코루틴. `AndroidManifest.xml` 이 있어야 하며 누락률은 미측정 |
 | C# | 해제하지 않는 프레임워크 객체, async 코드가 그냥 지나가는 `async void`, 바뀐 함수의 호출자·ASP.NET 경로·Unity 메시지. 소스만 읽음(복원·빌드 없음). .NET SDK 8 이상 필요: `python -m procodewave.engines.dotnet_sdk` |
 | C/C++ | 함수 안의 누수·이중 해제·해제 뒤 사용·버퍼 넘침·형식 인자 개수(`cppcheck` 필요). 파일을 잇는 규칙 2종은 [기본 꺼짐](#cc-파일-간-규칙) |
@@ -201,9 +201,37 @@ ESLint 와 Cargo Clippy 는 분석 대상 프로젝트의 코드(`eslint.config.
 | `claude-cli` | 로그인된 Claude Code | diff 만 전송, 도구 없이 실행 |
 | `codex-cli` | 로그인된 Codex (0.177.4 로 확인) | diff 만 전송, 파일·명령 도구 끔 |
 
+`copilot-cli` 는 GitHub Copilot 로그인을 쓰며 API 키가 필요 없습니다: [GitHub Actions 에서 Copilot 사용](#github-actions-에서-copilot-사용).
+
 어느 엔진도 저장소나 이 PC 의 파일을 열 수 없습니다. 비밀이 담기는 파일(`.env`, 키·인증 파일)은 전송에서 뺍니다.
 
 ## GitHub Action
+
+### GitHub Actions 에서 Copilot 사용
+
+API 키 없이 워크플로 자체 토큰으로 PR 을 AI 리뷰합니다. 켜야만 동작합니다:
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write
+  copilot-requests: write
+steps:
+  - uses: actions/checkout@v7
+    with: {fetch-depth: 0}
+  - uses: Cassiiopeia/pro-codewave@v1
+    with:
+      llm-engine: copilot-cli
+```
+
+- **GitHub Copilot 에 보내는 것**: 리뷰 지시문, 커밋 정보, 정적 검사 보고서, diff. 비밀값은 가리고 비밀이 담기는 파일은 뺍니다. CLI 는 빈 폴더에서 도구·MCP 서버·지침 파일 없이 실행합니다.
+- **학습 사용**: 개인 요금제에서는 [Copilot 설정](https://github.com/settings/copilot)에서 끄지 않으면 GitHub 가 이 내용을 모델 학습에 쓸 수 있습니다. Copilot 을 켠 첫 PR 에 한 번 알려 줍니다.
+- **비용**: 리뷰마다 Copilot 한도를 씁니다(시험에서 CLI 는 리뷰 1건에 premium request 1건으로 셌고, GitHub 는 사용량을 AI credit 으로 계산합니다). `push` 이벤트에서도 같습니다. **개인 계정도** [초과 사용](https://docs.github.com/en/copilot/concepts/billing-and-usage/individuals/billing) 예산을 설정해 두었으면 **돈이 나갈 수 있습니다**. 한도에서 멈추려면 [예산 설정](https://docs.github.com/en/billing/how-tos/set-up-budgets)을 보세요.
+- **조직**: 사용량이 조직에 청구되므로, `copilot-organization-billing: 'true'` 를 주지 않으면 Copilot 을 부르지 않습니다.
+- **모델과 품질**: 모델은 Copilot 이 고르며(`llm-model` 은 무시) 시험에서는 작은 모델이 뽑혔습니다. 이 리뷰의 품질은 우리가 재지 않았습니다. Copilot Free 로 한 달에 몇 번 리뷰할 수 있는지는 GitHub 가 수치를 공개하지 않아 알 수 없습니다.
+- **한도가 끝나면** 댓글에 규칙 결과와 그 사실을 적습니다. PR 은 실패하지 않고 다른 수단으로 넘어가지 않습니다.
+- **fork 에서 온 PR** 은 규칙 결과만 받습니다. 그 토큰으로는 Copilot 을 쓸 수 없고 pro-codewave 도 호출하지 않습니다. `pull_request_target` 에서 fork 코드에 이 액션을 돌리지 마세요.
+
 
 PR 코멘트:
 

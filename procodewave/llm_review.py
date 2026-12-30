@@ -8,6 +8,7 @@ import urllib.error
 import urllib.request
 from typing import Callable, Dict, List, Optional, Tuple
 
+from procodewave.core.lines import split_lines
 from procodewave.i18n import N_, t
 from procodewave.core.redact import Redactor
 from procodewave.llm_cli import call_cli
@@ -93,7 +94,7 @@ def _split_diff_by_file(diff_text: str) -> List[Tuple[str, str]]:
     chunks: List[Tuple[str, str]] = []
     cur: List[str] = []
     cur_name = ""
-    for line in diff_text.splitlines(keepends=True):
+    for line in split_lines(diff_text, keepends=True):
         if line.startswith("diff --git "):
             if cur:
                 chunks.append((cur_name, "".join(cur)))

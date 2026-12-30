@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 from typing import Dict, List
 
+from procodewave.core.lines import split_lines
 from procodewave.core.file_cache import parse_with_cache
 from procodewave.core.trust import is_outside_repository
 from procodewave.repository_files import SKIP_DIRS, find_webapp_dirs, iter_repository_files
@@ -63,7 +64,7 @@ def _parse_controller(content: str, rel: str) -> Dict[str, List[dict]]:
     if c_rm:
         class_prefix = normalize_url_path(c_rm.group(1) or c_rm.group(2) or "")
 
-    lines = content.splitlines()
+    lines = split_lines(content)
     for idx, line in enumerate(lines, 1):
         if not any(ann in line for ann in ("@RequestMapping", "@GetMapping", "@PostMapping", "@PutMapping", "@DeleteMapping")):
             continue
@@ -112,7 +113,7 @@ def parse_controllers(repo_root: Path, cache_file: Path) -> Dict[str, List[dict]
 
 def _parse_frontend_file(content: str, rel: str) -> Dict[str, List[dict]]:
     frontend_calls: Dict[str, List[dict]] = {}
-    lines = content.splitlines()
+    lines = split_lines(content)
     for idx, line in enumerate(lines, 1):
         matches = set()
         for m in _URL_PATTERN.finditer(line):

@@ -1,6 +1,7 @@
 """Missed-change checks: companion calls, unused DTO getters"""
 import re
 from pathlib import Path
+from procodewave.core.lines import split_lines
 from procodewave.repository_files import read_repository_lines
 from procodewave.i18n import t
 from typing import Dict, List, Optional, Set, Tuple
@@ -98,7 +99,7 @@ def _find_companion_rules(diff_text: str, repo_root: Path, commit_hash: Optional
     file_cache: Dict[str, List[str]] = {}
     current_file = None
     current_line_no = 1
-    for line in diff_text.splitlines():
+    for line in split_lines(diff_text):
         if line.startswith("diff --git"):
             current_file = line.split()[-1].lstrip("b/")
             current_line_no = 1
@@ -193,7 +194,7 @@ def check_companion_call_inconsistencies(diff_text: str, repo_root: Path, commit
 
 
 def _sibling_methods_missing(java_src: str, getter_name: str, min_shared: int = 5, ratio: float = 0.6) -> List[Tuple[str, int]]:
-    lines = java_src.splitlines()
+    lines = split_lines(java_src)
     starts = [(i, m.group(1)) for i, ln in enumerate(lines) if (m := _JAVA_SIMPLE_METHOD_RE.match(ln))]
     methods = []
     for k, (i, name) in enumerate(starts):
@@ -216,7 +217,7 @@ def _added_dto_getters(diff_text: str) -> List[Tuple[str, str]]:
     """(DTO file, getter name) of every getter the diff adds"""
     current_file = None
     added = set()
-    for line in diff_text.splitlines():
+    for line in split_lines(diff_text):
         if line.startswith("diff --git"):
             current_file = line.split()[-1].lstrip("b/")
         elif line.startswith("+") and not line.startswith("+++"):

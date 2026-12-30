@@ -1,6 +1,7 @@
 """Call asymmetry between sibling files, constant references, symbol outlines"""
 import re
 from pathlib import Path
+from procodewave.core.lines import split_lines
 from procodewave.repository_files import read_repository_lines
 from typing import Any, Dict, List, Optional
 from .source import _git_grep_working_and_tracked
@@ -78,7 +79,7 @@ def _find_calls_missing_in_some_siblings(file_calls: Dict[str, set]) -> List[dic
 def _collect_added_constants(diff_text: str) -> List[str]:
     """Constant-like names (STATUS_, TYPE_, CODE_ ...) on added lines, sorted"""
     consts = set()
-    for ln in diff_text.splitlines():
+    for ln in split_lines(diff_text):
         if not ln.startswith("+") or ln.startswith("+++"):
             continue
         for m in _CONST_TOKEN_RE.finditer(ln):

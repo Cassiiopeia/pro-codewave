@@ -5,6 +5,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Iterable, List, Optional, Set, Tuple
 
+from procodewave.core.lines import split_lines
+
 _HEADER_RE = re.compile(r'^diff --git a/(.*) b/(.*)$')
 _HUNK_RE = re.compile(r'^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@')
 
@@ -74,7 +76,7 @@ def filter_diff(files: Iterable[DiffFile], keep: Set[str]) -> str:
 
 def locate_added(files: Iterable[DiffFile], snippet: str, path: str = '') -> Tuple[str, int]:
     """First added line containing `snippet` (optionally limited to `path`)."""
-    want = next((s.strip() for s in (snippet or '').splitlines() if s.strip()), '')
+    want = next((s.strip() for s in split_lines(snippet or '') if s.strip()), '')
     if not want:
         return '', 0
     for f in files:

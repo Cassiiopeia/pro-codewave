@@ -65,7 +65,7 @@ Set `NO_COLOR` to any value to turn colors off in the text view, for example `NO
 |---|---|
 | Java · Spring · MyBatis · JSP | SQL injection, XSS, null guards, sibling call asymmetry, SQL ↔ DAO ↔ Controller ↔ screen tracing |
 | Python · JS/TS · Go · Rust | Secrets, risky APIs, TLS verification off, plus installed linters |
-| JavaScript · TypeScript | An async function used as a condition, and a call whose error the surrounding `catch` cannot see, across files (two cases of a missing `await`, nothing else). Needs Node.js; without it only this check is skipped. The first run downloads TypeScript 5.9.3 (about 20 MB) from the npm registry. On three real projects it reported 2 findings, both real: too few to state a precision. Request values written as HTML: off by default |
+| JavaScript · TypeScript | An async function used as a condition, and a call to another file whose error the surrounding `catch` cannot see (two cases of a missing `await`, nothing else). In 69 places where a past commit added an `await`, they would have found none. Needs Node.js; without it only this check is skipped. The first run downloads TypeScript 5.9.3 (about 20 MB) from the npm registry. On 18 real projects they reported 3 findings, all real: too few to state a precision. Request values written as HTML: off by default |
 | Kotlin (Android) | Exported components passing outside input to a dangerous call, unsafe WebView settings, leaked screens, `runBlocking` on the main thread, coroutines nothing cancels. Needs an `AndroidManifest.xml`; miss rate not measured |
 | C# | Disposable framework objects that are never disposed and `async void` that a caller moves past; callers, ASP.NET routes and Unity messages of changed functions. Reads source only (no restore or build). Needs a .NET SDK 8+: `python -m procodewave.engines.dotnet_sdk` |
 | C/C++ | Leaks, double free, use after free, buffer overflow and format argument count inside one function (needs `cppcheck`). Two cross-file rules are [off by default](#cc-rules-across-files) |
@@ -203,9 +203,37 @@ ESLint and Cargo Clippy execute code from the project they analyze (`eslint.conf
 | `claude-cli` | logged-in Claude Code | sends the diff only; runs with no tools |
 | `codex-cli` | logged-in Codex (tested with 0.177.4) | sends the diff only; file and command tools turned off |
 
+`copilot-cli` uses your GitHub Copilot sign-in and needs no API key: see [Copilot in GitHub Actions](#copilot-in-github-actions).
+
 No engine can open files of the repository or of your computer. Files that usually hold secrets (`.env`, key and credential files) are left out of what is sent.
 
 ## GitHub Action
+
+### Copilot in GitHub Actions
+
+An AI review of pull requests with the workflow's own token, no API key. Off unless you turn it on:
+
+```yaml
+permissions:
+  contents: read
+  pull-requests: write
+  copilot-requests: write
+steps:
+  - uses: actions/checkout@v7
+    with: {fetch-depth: 0}
+  - uses: Cassiiopeia/pro-codewave@v1
+    with:
+      llm-engine: copilot-cli
+```
+
+- **What is sent**, to GitHub Copilot: the review instructions, the commit metadata, the static report and the diff. Secret values are hidden and files that usually hold secrets are left out. The CLI runs with no tools, no MCP servers and no instruction files, in an empty folder.
+- **Training**: on a personal Copilot plan GitHub may use this content to train its models unless you turn that off in [Copilot settings](https://github.com/settings/copilot). The first pull request with Copilot on says so once.
+- **Money**: each review spends your Copilot allowance (the CLI counted 1 premium request per review in our runs; GitHub meters usage in AI credits), on `push` events too. **A personal account can be charged** if you have set a budget for [additional usage](https://docs.github.com/en/copilot/concepts/billing-and-usage/individuals/billing); to stop at the limit, see [budgets](https://docs.github.com/en/billing/how-tos/set-up-budgets).
+- **Organizations**: the usage is billed to the organization, so Copilot is not called there unless you add `copilot-organization-billing: 'true'`.
+- **Model and quality**: Copilot chooses the model (`llm-model` is ignored), and small models were chosen in our runs. We have not measured how good these reviews are. How many reviews Copilot Free covers per month is unknown: GitHub does not publish the number.
+- **When the allowance runs out** the comment carries the rules result and says so. The pull request does not fail and nothing else is used instead.
+- **Pull requests from forks** get the rules result only: their token cannot use Copilot, and pro-codewave does not call it for them. Do not run this action under `pull_request_target` on fork code.
+
 
 PR comment:
 
