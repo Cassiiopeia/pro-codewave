@@ -1,6 +1,6 @@
 """Material the diff does not show: source of the changed functions, their callers and callees"""
 from pathlib import Path
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 from procodewave.core.callgraph import ONE_OF, CallGraph, Function
 from procodewave.core.diffutil import parse_diff
@@ -21,15 +21,19 @@ class Material:
         self.shown: set = set()
         self.parts: List[str] = []
 
-    def add_function(self, function: Function, role: str) -> None:
-        if function.id in self.shown or is_secret_path(function.file):
-            return
+    def render(self, function: Function, role: str) -> Tuple[str, bool]:
+        """(source block, whether lines were cut)"""
         lines = read_repository_lines(self.repo_root, function.file)[function.line - 1:function.end_line]
         limit = _MAXIMUM_WANTED_LINES if role in ('changed', 'requested') else _MAXIMUM_FUNCTION_LINES
         source = '\n'.join(f'{function.line + i:5} {line}' for i, line in enumerate(lines[:limit]))
         if len(lines) > limit:
             source += f'\n      ... {len(lines) - limit} more lines not shown'
-        block = f'### {role}: {function.id}  [{function.file}:{function.line}]\n{source}\n'
+        return f'### {role}: {function.id}  [{function.file}:{function.line}]\n{source}\n', len(lines) > limit
+
+    def add_function(self, function: Function, role: str) -> None:
+        if function.id in self.shown or is_secret_path(function.file):
+            return
+        block, _ = self.render(function, role)
         if self.used + len(block) > self.budget:
             self.cut += 1
             return
@@ -64,7 +68,7 @@ class Material:
             # `module.function` has no class: fall back to the file name
             in_class = [f for f in found if f.owner.split('.')[-1] == qualifiers[-1]]
             found = in_class or [f for f in found if f.file.rsplit('/', 1)[-1] == qualifiers[-1] + '.py']
-        return found[:3]
+        return found
 
     def text(self) -> str:
         note = f'({self.cut} function(s) left out: size limit)\n' if self.cut else ''

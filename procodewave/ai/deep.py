@@ -1,6 +1,6 @@
 """Deep review in two stages: suspect widely > confirm each suspicion on its own code > one finding per cause"""
 import json
-from typing import Any, Callable, Dict, List
+from typing import Any, Callable, Dict, List, Tuple
 
 from .judge import _CLEAN_KEYS, _DATA_RULE, _FINDING, _clean, _wrap, Session
 
@@ -44,14 +44,17 @@ def _is_shown(line: str, code: str) -> bool:
 
 
 def _confirm(session: Session, suspicion: Dict[str, Any], diff: str, material: str,
-             fetch: Callable[[List[str]], str]) -> Dict[str, Any]:
+             fetch: Callable[[List[str]], Tuple[str, Dict[str, str]]]) -> Dict[str, Any]:
     """Read until confirmed or refuted by a shown line; otherwise unverified"""
     stated = json.dumps({k: suspicion.get(k) for k in ('file', 'line', 'hypothesis')}, ensure_ascii=False)
     asked, extra, rounds = list(suspicion.get('need') or []), '', []
     for _ in range(_MAXIMUM_ASKS):
-        added = fetch(asked) if asked else ''
-        extra = (extra + '\n' + added)[:_MAXIMUM_EXTRA_CHARS]
-        rounds.append({'asked': asked, 'chars': len(added)})
+        added, statuses = fetch(asked) if asked else ('', {})
+        extra += '\n' + added
+        is_capped = len(extra) > _MAXIMUM_EXTRA_CHARS
+        if is_capped:
+            extra = extra[:_MAXIMUM_EXTRA_CHARS] + '\n(size limit reached: the rest was not included)'
+        rounds.append({'asked': asked, 'results': statuses, 'chars': len(added), 'is_capped': is_capped})
         verdict = session.ask(_CONFIRM, f'Suspicion: {stated}\n{_wrap(diff, material + extra)}', _CONFIRM_SCHEMA)
         outcome = verdict.get('verdict', 'unverified')
         if outcome == 'refuted' and not _is_shown(verdict.get('refuting_line') or '', diff + material + extra):
@@ -59,11 +62,12 @@ def _confirm(session: Session, suspicion: Dict[str, Any], diff: str, material: s
         asked = [n for n in verdict.get('need') or [] if not any(n in r['asked'] for r in rounds)]
         if outcome != 'unverified' or not asked:
             break
-    return {**verdict, 'verdict': outcome, 'rounds': rounds}
+    is_out_of_rounds = outcome == 'unverified' and bool(asked) and len(rounds) == _MAXIMUM_ASKS
+    return {**verdict, 'verdict': outcome, 'rounds': rounds, 'is_out_of_rounds': is_out_of_rounds}
 
 
 def confirm_suspicions(session: Session, suspicions: List[Dict[str, Any]], diff: str, material: str,
-                       fetch: Callable[[List[str]], str]) -> List[Dict[str, Any]]:
+                       fetch: Callable[[List[str]], Tuple[str, Dict[str, str]]]) -> List[Dict[str, Any]]:
     """Confirmed findings (one per cause) and unverified ones, marked with what was not established"""
     confirmed: List[Dict[str, Any]] = []
     unverified: List[Dict[str, Any]] = []
@@ -73,7 +77,7 @@ def confirm_suspicions(session: Session, suspicions: List[Dict[str, Any]], diff:
         else:
             verdict = _confirm(session, suspicion, diff, material, fetch)
         session.log.append({**{k: suspicion.get(k) for k in ('file', 'line', 'hypothesis', 'need')},
-                            **{k: verdict.get(k) for k in ('verdict', 'refutation', 'refuting_line', 'unchecked', 'rounds')}})
+                            **{k: verdict.get(k) for k in ('verdict', 'refutation', 'refuting_line', 'unchecked', 'rounds', 'is_out_of_rounds')}})
         finding = verdict.get('finding') or {'file': suspicion.get('file'), 'line': suspicion.get('line'),
                                              'failing_input': suspicion.get('hypothesis'), 'expected': '', 'actual': '',
                                              'severity': 'low'}
@@ -90,6 +94,6 @@ def confirm_suspicions(session: Session, suspicions: List[Dict[str, Any]], diff:
 
 
 def find_bugs_deeply(session: Session, diff: str, material: str,
-                     fetch: Callable[[List[str]], str]) -> List[Dict[str, Any]]:
+                     fetch: Callable[[List[str]], Tuple[str, Dict[str, str]]]) -> List[Dict[str, Any]]:
     suspicions = session.ask(_SUSPECT, _wrap(diff, material), _SUSPECT_SCHEMA).get('suspicions') or []
     return confirm_suspicions(session, suspicions, diff, material, fetch)

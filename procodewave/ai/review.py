@@ -62,14 +62,16 @@ def run_ai_review(repo_root: Path, base: str, head: str, mode: str, model: str =
         if is_deep:
             libraries = Libraries(Path(repo_root), get_procodewave_home() / 'cache' / 'libraries')
 
-            def fetch(requests: List[str]) -> str:
-                return answer(material, libraries, requests)
+            shown = set(material.shown)  # what every suspicion already has
+
+            def fetch(requests: List[str]) -> Tuple[str, Dict[str, str]]:
+                return answer(material, libraries, requests, shown)
     session = Session(engine, model)
     text = material.text() if material else ''
     if not paths:
         found = []
     elif mode == 'deep':
-        found = find_bugs_deeply(session, diff, text, fetch or (lambda requests: ''))
+        found = find_bugs_deeply(session, diff, text, fetch or (lambda requests: ('', {})))
     else:
         found = find_bugs(session, diff, text)
     notes += sorted(libraries.failures) if libraries else []
