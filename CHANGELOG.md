@@ -3,17 +3,18 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
-### Added
-- C/C++ analyzer (`c-cpp`, #135): `cppcheck` results for leaks, double free, use after free, out-of-bounds and format argument count, and two rules across functions and files (use after another function freed it, returned allocation never freed) that are off unless `cross_file` is set: they have no hit on a public project yet. Ignored failure returns and unbounded copies across functions are not checked.
 
 ## [1.9.1] - 2026-12-30
 1.9.0 was tagged but never published (its release tests failed), so 1.9.1 is the first release with everything listed under 1.9.0.
+
+### Added
+- C/C++ analyzer (`c-cpp`, #135): `cppcheck` results for leaks, double free, use after free, out-of-bounds and format argument count, and two rules across functions and files (use after another function freed it, returned allocation never freed) that are off unless `cross_file` is set: they have no hit on a public project yet. Ignored failure returns and unbounded copies across functions are not checked.
 
 ### Fixed
 - C#: with an SDK that ships the netstandard reference pack (the usual installers, GitHub runners) basic types did not resolve and the rules reported nothing without saying so. The pack is left out now, and references that still do not resolve are reported as C# not checked (#134).
 
 ## [1.9.0] - 2026-12-30 (not published)
-Calls are now traced across files for C#, JavaScript/TypeScript and (engine only) C/C++. C# and JavaScript/TypeScript have their first rules; C/C++ has none yet, so a review of C/C++ code reports nothing new.
+Calls are now traced across files for C#, JavaScript/TypeScript and (engine only) C/C++. C# and JavaScript/TypeScript have their first rules; the C/C++ rules are listed under 1.9.1.
 
 ### Added
 - JavaScript and TypeScript: call graph on the TypeScript language service with Express, Next.js and React entry points (#136). Needs Node.js; without it only this check is skipped. TypeScript is downloaded once, on the first run.
