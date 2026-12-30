@@ -115,6 +115,8 @@
   "Copilot review did not run: the CLI failed (exit {code}).": "Copilot 리뷰를 하지 못했습니다: CLI 실패 (종료 코드 {code}).",
   "Copilot review skipped: the event could not be read.": "Copilot 리뷰를 건너뜀: 이벤트를 읽지 못했습니다.",
   "Copilot review skipped: pull request from a fork (rules results only).": "Copilot 리뷰를 건너뜀: fork 에서 온 PR 입니다(규칙 결과만).",
+  "Copilot review skipped: the event does not say who owns the repository (rules results only).": "Copilot 리뷰를 건너뜀: 이벤트에 저장소 소유자 정보가 없습니다(규칙 결과만).",
+  "Copilot review skipped: in an organization repository the organization is billed. Set `copilot-organization-billing: 'true'` to run it.": "Copilot 리뷰를 건너뜀: 조직 저장소에서는 조직에 요금이 청구됩니다. 실행하려면 `copilot-organization-billing: 'true'` 를 지정하세요.",
   "{name}: `cmd` is not set": "{name}: `cmd` 가 지정되지 않음",
   "{name}: executable `{command}` not found; skipped": "{name}: 실행 파일 `{command}` 없음 — 건너뜀",
   "{name}: cannot parse the SARIF output (rc={code}) {detail}": "{name}: SARIF 출력을 해석할 수 없음 (rc={code}) {detail}",

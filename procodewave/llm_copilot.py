@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 from typing import Dict, List, Tuple
 
+from procodewave.core.redact import mask_patterns
 from procodewave.i18n import N_, t
 
 COPILOT_ENGINE = 'copilot-cli'
@@ -36,7 +37,8 @@ def command(executable: str) -> List[str]:
 def read_events(output: str) -> Tuple[str, str]:
     """JSON lines of the CLI > (final answer, error messages)"""
     answers, errors = [], []
-    for line in (output or '').splitlines():
+    # only '\n' ends an event: U+2028 and U+2029 may stand inside the answer
+    for line in (output or '').split('\n'):
         try:
             event = json.loads(line)
             kind, data = str(event.get('type') or ''), event.get('data') or {}
@@ -65,7 +67,12 @@ def environment(empty_dir: str) -> Dict[str, str]:
 def failure_note(exit_code: int, error_output: str) -> str:
     """One line for the report: what stopped the review, with the last line the CLI printed"""
     lines = [line.strip() for line in (error_output or '').splitlines() if line.strip()]
-    detail = next((line for line in lines if line.lower().startswith('error')), lines[-1] if lines else '')[:200]
+    detail = next((line for line in lines if line.lower().startswith('error')), lines[-1] if lines else '')
+    # masked before it is cut: half a token no longer looks like one
+    token = os.environ.get('COPILOT_GITHUB_TOKEN')
+    if token:
+        detail = detail.replace(token, '***')
+    detail = mask_patterns(detail)[:200]
     if _LIMIT_WORDS.search(error_output or ''):
         reason = t('Copilot review did not run: the allowance or a usage limit appears to be used up.')
     elif _DENIED_WORDS.search(error_output or ''):
@@ -77,14 +84,29 @@ def failure_note(exit_code: int, error_output: str) -> str:
 
 
 def skip_reason() -> str:
-    """Never spend the owner's allowance on a fork's pull request (GitHub Actions)"""
-    path = os.environ.get('GITHUB_EVENT_PATH', '')
-    if os.environ.get('GITHUB_ACTIONS') != 'true' or not path:
+    """GitHub Actions: never on a fork's pull request, and on an organization's bill only when asked"""
+    if os.environ.get('GITHUB_ACTIONS') != 'true':
         return ''
     try:
-        event = json.loads(Path(path).read_text(encoding='utf-8'))
-    except (OSError, ValueError):
+        event = json.loads(Path(os.environ['GITHUB_EVENT_PATH']).read_text(encoding='utf-8'))
+    except (KeyError, OSError, ValueError):
         return t('Copilot review skipped: the event could not be read.')
+    return _fork_reason(event) or _billing_reason(event)
+
+
+def _billing_reason(event: dict) -> str:
+    owner = ((event.get('repository') or {}).get('owner') or {}).get('type')
+    if owner == 'User':
+        return ''
+    if owner != 'Organization':
+        return t('Copilot review skipped: the event does not say who owns the repository (rules results only).')
+    if os.environ.get('PROCODEWAVE_COPILOT_ORGANIZATION_BILLING') == 'true':
+        return ''
+    return t("Copilot review skipped: in an organization repository the organization is billed. "
+             "Set `copilot-organization-billing: 'true'` to run it.")
+
+
+def _fork_reason(event: dict) -> str:
     here = (event.get('repository') or {}).get('full_name')
     if event.get('pull_request'):
         head = (event['pull_request'].get('head') or {}).get('repo')

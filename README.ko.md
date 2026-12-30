@@ -217,7 +217,9 @@ steps:
 
 - **GitHub Copilot 에 보내는 것**: 리뷰 지시문, 커밋 정보, 정적 검사 보고서, diff. 비밀값은 가리고 비밀이 담기는 파일은 뺍니다. CLI 는 빈 폴더에서 도구·MCP 서버·지침 파일 없이 실행합니다.
 - **학습 사용**: 개인 요금제에서는 [Copilot 설정](https://github.com/settings/copilot)에서 끄지 않으면 GitHub 가 이 내용을 모델 학습에 쓸 수 있습니다. Copilot 을 켠 첫 PR 에 한 번 알려 줍니다.
-- **과금**: 개인 저장소는 소유자의 Copilot 한도를 쓰고, 조직 저장소는 조직에 청구됩니다. 시험에서는 리뷰 한 번에 premium request 1건이 쓰였습니다. `push` 이벤트에서도 리뷰가 돌고 같은 방식으로 한도를 씁니다. 모델은 Copilot 이 고릅니다(`llm-model` 은 무시). Copilot Free 로 한 달에 몇 번 리뷰할 수 있는지는 GitHub 가 수치를 공개하지 않아 알 수 없습니다.
+- **비용**: 리뷰마다 Copilot 한도를 씁니다(시험에서 CLI 는 리뷰 1건에 premium request 1건으로 셌고, GitHub 는 사용량을 AI credit 으로 계산합니다). `push` 이벤트에서도 같습니다. **개인 계정도** [초과 사용](https://docs.github.com/en/copilot/concepts/billing-and-usage/individuals/billing) 예산을 설정해 두었으면 **돈이 나갈 수 있습니다**. 한도에서 멈추려면 [예산 설정](https://docs.github.com/en/billing/how-tos/set-up-budgets)을 보세요.
+- **조직**: 사용량이 조직에 청구되므로, `copilot-organization-billing: 'true'` 를 주지 않으면 Copilot 을 부르지 않습니다.
+- **모델과 품질**: 모델은 Copilot 이 고르며(`llm-model` 은 무시) 시험에서는 작은 모델이 뽑혔습니다. 이 리뷰의 품질은 우리가 재지 않았습니다. Copilot Free 로 한 달에 몇 번 리뷰할 수 있는지는 GitHub 가 수치를 공개하지 않아 알 수 없습니다.
 - **한도가 끝나면** 댓글에 규칙 결과와 그 사실을 적습니다. PR 은 실패하지 않고 다른 수단으로 넘어가지 않습니다.
 - **fork 에서 온 PR** 은 규칙 결과만 받습니다. 그 토큰으로는 Copilot 을 쓸 수 없고 pro-codewave 도 호출하지 않습니다. `pull_request_target` 에서 fork 코드에 이 액션을 돌리지 마세요.
 

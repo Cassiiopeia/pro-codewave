@@ -54,6 +54,9 @@ inputs:
   llm-engine:
     description: "api (needs llm-api-key) | copilot-cli (no key; the calling workflow needs `copilot-requests: write`; model chosen by Copilot; skipped on fork pull requests)"
     default: api
+  copilot-organization-billing:
+    description: "'true' lets copilot-cli run in an organization repository, where the usage is billed to the organization"
+    default: 'false'
   llm-provider:
     description: LLM provider (anthropic | openai | openai-compatible)
     default: anthropic
@@ -131,7 +134,10 @@ runs:
         python -c 'import os, pathlib; p = pathlib.Path(os.environ["PROCODEWAVE_HOME"], "tools", "joern-cli", "joern.bat" if os.name == "nt" else "joern"); print(f"PROCODEWAVE_JOERN_BIN={p}")' >> "$GITHUB_ENV"
     - name: Install Copilot CLI
       # fork pull requests never get a Copilot review, so nothing is installed for them
-      if: inputs.llm-engine == 'copilot-cli' && (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository)
+      if: >-
+        inputs.llm-engine == 'copilot-cli' &&
+        (!github.event.pull_request || github.event.pull_request.head.repo.full_name == github.repository) &&
+        (github.event.repository.owner.type == 'User' || inputs.copilot-organization-billing == 'true')
       shell: bash
       working-directory: ${{ runner.temp }}
       run: npm install -g @github/copilot@1.0.129 || echo "::warning::Copilot CLI install failed; static results only"
@@ -150,6 +156,7 @@ runs:
         PROCODEWAVE_LLM_API_KEY: ${{ inputs.llm-api-key }}
         # the workflow's own token, never `github-token`: a personal token would bill its owner
         COPILOT_GITHUB_TOKEN: ${{ inputs.llm-engine == 'copilot-cli' && github.token || '' }}
+        PROCODEWAVE_COPILOT_ORGANIZATION_BILLING: ${{ inputs.copilot-organization-billing }}
       run: |
         args=(--mode "${{ inputs.mode }}" --issue-when "${{ inputs.issue-when }}" --label "${{ inputs.label }}" --llm-engine "${{ inputs.llm-engine }}" --llm-provider "${{ inputs.llm-provider }}" --sarif "${{ inputs.sarif }}" --trust-repo-config "${{ inputs.trust-repo-config }}" --inline "${{ inputs.inline }}" --fail-on "${{ inputs.fail-on }}")
         [ -n "${{ inputs.lang }}" ] && args+=(--lang "${{ inputs.lang }}")

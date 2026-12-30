@@ -95,7 +95,8 @@ def parse_json_lines(text: str, repo_root, analyzer: str, *, severity: str = '',
                      category: str = '') -> List[Finding]:
     """One JSON object per line: file|path, line, message, rule|rule_id|code, severity|level, end_line."""
     out: List[Finding] = []
-    for raw in text.splitlines():
+    # only '\n' ends a record: U+2028 and U+2029 may stand inside a JSON string
+    for raw in text.split('\n'):
         raw = raw.strip()
         if not raw.startswith('{'):
             continue
