@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-30
+### Fixed
+- Installing Joern failed for every new user: `joern-cli.zip` is no longer published. `setup.sh`, `setup.ps1` and the Action now install the pinned release v4.0.722 for your operating system and CPU (about 1.8 GB, 4.5 GB free needed while installing), check its SHA-512, resume an interrupted download and delete the archive. The Action caches it. `--joern-url` still works for a mirror (#139).
+
 ## [1.6.0] - 2026-12-17
 ### Added
 - Secret rule `generic.stripe-key` (Stripe live secret and restricted keys, `sk_live_...`, `rk_live_...`). Also applies to Markdown documents and masks the value in the report (#74).

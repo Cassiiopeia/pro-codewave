@@ -218,7 +218,7 @@ jobs:
 | `label` | Label for created issues |
 | `base` / `head` | Range (inferred from the event) |
 | `fail-on` | Fail the job at this severity or above |
-| `install-joern` | Better call graphs, slower |
+| `install-joern` | Better call graphs, slower. Downloads Joern (about 1.8 GB) and caches it |
 
 All inputs are in [action.yml](action.yml). Without Joern a `git grep` fallback is used. For LLM review pass the secret as `llm-api-key`.
 
@@ -239,7 +239,7 @@ python -m unittest discover -s tests
 ```
 
 <!-- version-section -->
-## Latest version : v1.6.0 (2026-12-15)
+## Latest version : v1.6.1 (2026-12-30)
 
 [Version history](CHANGELOG.md)
 
