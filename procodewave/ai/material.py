@@ -12,48 +12,16 @@ from procodewave.repository_files import read_repository_lines
 from procodewave.secret_files import is_secret_path
 
 from .changes import BaseVersion, Change, merge_graphs, other_languages, parse_changes, read_bases
+from .excerpt import excerpt
 from .related import NameIndex, family, is_test_path
 
 KINDS = ('before', 'caller', 'callee', 'parent', 'sibling', 'test', 'outside')
 _MAXIMUM_FUNCTION_LINES = 120
 _MAXIMUM_WANTED_LINES = 600   # changed or asked for: a cut function cannot be judged
 _MAXIMUM_NEIGHBORS = 8  # functions of one kind shown per changed function
-_MAXIMUM_SIGNATURE_LINES = 6
-_FOCUS_RADII = (15, 8, 3, 0)  # lines kept around each line of interest, widest that fits
 _COMPONENT = re.compile(r'component\d+')
+NO_EARLIER_NAME = 'no function of this name in the base version (new, or renamed)'
 _UNKNOWN_FAMILY = 'NOT CHECKED: this tracer does not report inheritance'
-
-
-def excerpt(lines: Sequence[str], first: int, focus: Iterable[int], limit: int) -> Tuple[str, bool]:
-    """Numbered source. Over `limit`: signature and lines of interest stay, omitted ranges are named"""
-    total = len(lines)
-    keep = set(range(total))
-    if total > limit:
-        signature = 1
-        while signature < min(total, _MAXIMUM_SIGNATURE_LINES) and not lines[signature - 1].rstrip().endswith(('{', ':')):
-            signature += 1
-        wanted = [n - first for n in focus if first <= n < first + total]
-        for radius in _FOCUS_RADII:
-            keep = set(range(signature))
-            for index in wanted:
-                keep.update(range(max(0, index - radius), min(total, index + radius + 1)))
-            if len(keep) <= limit:
-                break
-        if not wanted:
-            keep = set(range(limit))
-        keep = set(sorted(keep)[:limit])
-    shown: List[str] = []
-    gap = 0
-    for index in range(total + 1):
-        if index < total and index not in keep:
-            gap += 1
-            continue
-        if gap:
-            shown.append(f'      ... lines {first + index - gap}-{first + index - 1} omitted')
-            gap = 0
-        if index < total:
-            shown.append(f'{first + index:5} {lines[index]}')
-    return '\n'.join(shown), total > len(keep)
 
 
 def _is_generated(function: Function) -> bool:
@@ -154,7 +122,9 @@ class Material:
             return f'before {function.id}: NOT CHECKED, {self.base.unreadable[change.old_path]}\n'
         old = self._same(function, self.base.graph.functions.values(), change.old_path)
         if not old:
-            return f'before {function.id}: no definition of this name in the base version (new or renamed)\n'
+            gone = self.gone_from(function.file)
+            also = f'. Gone from the same file: {", ".join(gone)}' if gone else ''
+            return f'before {function.id}: {NO_EARLIER_NAME}{also}\n'
         return self.render(old, 'changed, before', change.removed, self.base.lines[change.old_path])[0]
 
     def removed(self) -> List[Tuple[Function, Change]]:
@@ -168,12 +138,18 @@ class Material:
                     gone.append((old, change))
         return gone
 
+    def gone_from(self, path: str) -> List[str]:
+        """Functions of the base version that the file no longer has: a new name may be one of them renamed"""
+        return [old.id for old, change in self.removed() if change.new_path == path]
+
     def outside(self, path: str = '') -> str:
         """Changed lines that belong to no function: constants, fields, settings, annotations"""
         blocks = []
+        # an exact path wins: `a.py` must not take `src/a.py` with it
+        is_exact = any(path == (c.new_path or c.old_path) for c in self.changes)
         for change in self.changes:
             name = change.new_path or change.old_path
-            if is_secret_path(name) or (path and not name.endswith(path)):
+            if is_secret_path(name) or (path and name != path and (is_exact or not name.endswith('/' + path))):
                 continue
             sides = []
             for sign, lines, graph, file in (('-', change.removed, self.base and self.base.graph, change.old_path),
@@ -197,7 +173,9 @@ class Material:
         note = ''
         if kind in ('caller', 'callee'):
             walk, side = ((self.graph.callers_of, 'caller') if kind == 'caller' else (self.graph.callees_of, 'callee'))
-            for step, call in walk(function.id, 1):
+            calls = sorted(walk(function.id, 1), key=lambda item: (self._is_test(getattr(item[1], side)),
+                                                                   item[1].alternatives))
+            for step, call in calls:
                 neighbor = self.graph.functions.get(getattr(call, side))
                 if neighbor:
                     either = f', one of {call.alternatives} possible targets' if call.certainty == ONE_OF else ''
@@ -226,6 +204,10 @@ class Material:
         if not found and not note:
             note = f'{kind} of {name}: none found in the traced files\n'
         return found, note
+
+    def _is_test(self, function_id: str) -> bool:
+        function = self.graph.functions.get(function_id)
+        return bool(function) and is_test_path(function.file)
 
     def add_kind(self, kind: str, function: Function) -> None:
         found, note = self.of_kind(kind, function)
@@ -260,8 +242,9 @@ class Material:
         return '\n'.join(self.parts) + (f'### left out\n{notes}' if notes else '')
 
 
-def collect(repo_root: Path, diff_text: str, graph: CallGraph, depth: int, budget: int,
+def prepare(repo_root: Path, diff_text: str, graph: CallGraph, budget: int,
             base: str = '', head: str = 'HEAD') -> Material:
+    """Both sides traced (every traced language the change touches) and what cannot be shown noted"""
     changes = parse_changes(diff_text)
     old = None
     if graph.language in joern.LANGUAGES:
@@ -273,6 +256,13 @@ def collect(repo_root: Path, diff_text: str, graph: CallGraph, depth: int, budge
     for message in graph.not_checked + (old.graph.not_checked if old else []):
         material.left_out[message] = 'tracing'
     material.note_untraced()
+    return material
+
+
+def collect(repo_root: Path, diff_text: str, graph: CallGraph, depth: int, budget: int,
+            base: str = '', head: str = 'HEAD') -> Material:
+    material = prepare(repo_root, diff_text, graph, budget, base, head)
+    graph, old = material.graph, material.base
     changed = material.changed()
     # changed code first, so the budget never drops it for a neighbor
     for function in changed:
