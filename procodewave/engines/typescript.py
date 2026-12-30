@@ -45,7 +45,7 @@ def _skipped_files(repo_root: Path) -> List[str]:
 
 def load_export(text: str, packages: Dict[str, str], depends: Dict[str, List[str]]
                 ) -> Tuple[CallGraph, List[Dict[str, str]]]:
-    """JSON lines of tsc_calls.js > (call graph, entry point facts for the language adapter)"""
+    """JSON lines of tsc_calls.js > (call graph, entry point and rule facts for the language adapter)"""
     functions: Dict[str, Function] = {}
     raw_calls: List[RawCall] = []
     parents: Dict[str, List[str]] = {}
@@ -63,8 +63,8 @@ def load_export(text: str, packages: Dict[str, str], depends: Dict[str, List[str
             raw_calls.append(RawCall(**record))
         elif kind == 'parent':
             parents.setdefault(record['child'], []).append(record['parent'])
-        elif kind == 'entry':
-            entries.append(record)
+        elif kind in ('entry', 'fact'):
+            entries.append({'record': kind, **record})
         elif kind == 'note':
             notes.append(record['text'])
     calls = link_calls(raw_calls, functions, parents, depends)

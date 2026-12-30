@@ -2,6 +2,7 @@ import subprocess
 import tempfile
 import unittest
 
+from procodewave.analyzers.javascript.rules import select
 from procodewave.analyzers.kotlin_android.mainthread import blocking_chains
 from procodewave.analyzers.kotlin_android.project import Project
 from procodewave.analyzers.kotlin_android.rules import run_rules
@@ -132,6 +133,17 @@ class TypeScriptInput(unittest.TestCase):
             self.assertEqual(describe_project(Path(folder))['frameworks'], {})
 
 
+class JavaScriptRules(unittest.TestCase):
+    def test_reports_changed_lines_outside_tests_and_keeps_the_html_rule_off(self):
+        fact = {'file': 'a.ts', 'line': 3, 'target_file': 'b.ts', 'target_line': 9, 'name': 'save'}
+        facts = [dict(fact, kind='async-result-tested'), dict(fact, kind='html-from-request'),
+                 dict(fact, kind='async-result-tested', file='a.test.ts')]
+        self.assertEqual([hit['at'] for hit in select(facts, {'a.ts': {3}, 'a.test.ts': {3}}, {})], [('a.ts', 3)])
+        # the called function changed, not the call: still reported, on the changed line
+        self.assertEqual(select(facts[:1], {'b.ts': {9}}, {})[0]['at'], ('b.ts', 9))
+        self.assertEqual(select(facts, {'a.ts': {4}}, {'html_from_request': True}), [])
+
+
 class KotlinAndroidRules(unittest.TestCase):
     """The mistake is reported, code that looks like it is not (#132)"""
     ACTIVITY = 'class Main : Activity() { override fun onCreate() { %s } }'
@@ -149,7 +161,8 @@ class KotlinAndroidRules(unittest.TestCase):
 
     def test_blocking_call_reached_through_another_file(self):
         store = 'class Repository {\n fun load() {\n  client.newCall(request).execute()\n }\n}\n'
-        for line, expected in (('repository.load()', 1), ('executor.execute { repository.load() }', 0)):
+        for line, expected in (('repository.load()', 1), ('executor.execute { repository.load() }', 0),
+                               ('executor.execute(repository::load)', 0)):
             screen = 'class Main : Activity() {\n override fun onCreate() {\n  %s\n }\n}\n' % line
             graph = CallGraph('test', 'kotlin', {
                 'main': Function('main', 'onCreate', 'Main.kt', 2, 4, 'Main'),

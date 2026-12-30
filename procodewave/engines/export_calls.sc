@@ -11,10 +11,15 @@ import io.shiftleft.codepropertygraph.generated.nodes.{Call, Method}
   importCpg(cpgFile)
 
   def clean(s: String): String = Option(s).getOrElse("").replaceAll("[\\t\\r\\n]+", " ")
-  // synthetic methods of the frontends (operators, meta class adapters) are not definitions
+  // Kotlin: a method or property reference (`::name`) becomes a wrapper class of its own
+  def isReferenceWrapper(m: Method): Boolean =
+    m.typeDecl.l.exists(_.inheritsFromTypeFullName.contains("kotlin.jvm.internal.CallableReference"))
+  // synthetic methods of the frontends (operators, meta class adapters, reference wrappers, the constructor of an
+  // anonymous object) are not definitions
   def isDefinition(m: Method): Boolean =
     !m.isExternal && !m.name.startsWith("<operator") && m.name != "<body>" &&
-      !m.fullName.contains("<meta") && !m.fullName.contains("<fake")
+      !m.fullName.contains("<meta") && !m.fullName.contains("<fake") &&
+      !m.fullName.matches(".*\\.object\\$\\d+\\.<init>:.*") && !isReferenceWrapper(m)
   def isClassName(name: String): Boolean = name.nonEmpty && !name.startsWith("<") && !name.contains("<module>:")
   def ownerOf(m: Method): String =
     m.typeDecl.filter(t => isClassName(t.name)).fullName.headOption.getOrElse("")
@@ -52,6 +57,14 @@ import io.shiftleft.codepropertygraph.generated.nodes.{Call, Method}
         val receiver = receiverOf(c).getOrElse("-")
         record((Seq("C", c.method.fullName, c.name, c.method.filename, c.lineNumber.getOrElse(0).toString, receiver) ++ targets): _*)
       }
+      // `list.map(::name)` creates a wrapper here; the link is to the function the wrapper calls
+      c.callee(NoResolve).filter(t => t.name == "<init>" && isReferenceWrapper(t)).typeDecl.method.call
+        .filterNot(_.name.startsWith("<operator")).l.foreach { wrapped =>
+          val referenced = wrapped.callee(NoResolve).filter(isDefinition).fullName.l.distinct
+          if (referenced.nonEmpty && Option(c.method).exists(isDefinition))
+            record((Seq("C", c.method.fullName, wrapped.name, c.method.filename, c.lineNumber.getOrElse(0).toString,
+              receiverOf(wrapped).getOrElse("-")) ++ referenced): _*)
+        }
     }
     cpg.typeDecl.filterNot(_.isExternal).foreach { t =>
       t.inheritsFromTypeFullName.foreach(parent => record("P", t.fullName, parent))
