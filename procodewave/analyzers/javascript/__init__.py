@@ -1,4 +1,4 @@
-"""JavaScript and TypeScript: rules that need two files, on top of the shared call graph"""
+"""JavaScript and TypeScript: rules that follow a call to its definition, on top of the shared call graph"""
 from __future__ import annotations
 
 from typing import List, Sequence

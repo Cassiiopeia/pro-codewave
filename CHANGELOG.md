@@ -3,6 +3,9 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+
+### Changed
+- JavaScript and TypeScript: an async function used as a condition is reported when it is defined in the same file too (#136).
 ### Added
 - `copilot-cli` LLM engine (#128): AI review with GitHub Copilot, in GitHub Actions with the workflow's own token (`llm-engine: copilot-cli`, `copilot-requests: write`). Off by default. No tools for the model; fork pull requests are skipped, organization repositories too unless `copilot-organization-billing: 'true'`; a spent allowance leaves the rules result with a note.
 - Dart call graph from the Dart analysis server, without running `pub get` or any repository code. Downloading the locked package sources from pub.dev is opt-in (#133). Not used by a review yet.
