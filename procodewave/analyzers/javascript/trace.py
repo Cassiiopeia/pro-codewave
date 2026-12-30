@@ -7,6 +7,7 @@ from typing import Dict, List
 
 from procodewave.core.callgraph import CallGraph, EntryPoint
 from procodewave.engines import typescript
+from procodewave.engines.typescript_install import VERSION
 
 
 def _entry_points(facts: List[Dict[str, str]]) -> List[EntryPoint]:
@@ -16,6 +17,11 @@ def _entry_points(facts: List[Dict[str, str]]) -> List[EntryPoint]:
 
 
 def trace(repo_root: Path) -> CallGraph:
-    graph, facts = typescript.export_project(repo_root)
-    graph.entry_points = _entry_points(facts)
+    """Never raises: a failure comes back as an empty graph that says so in `not_checked`"""
+    try:
+        graph, facts = typescript.export_project(repo_root)
+        graph.entry_points = _entry_points(facts)
+    except Exception as error:  # noqa: BLE001 - a repository must not stop the review
+        return CallGraph(engine=f'typescript {VERSION}', language='javascript',
+                         not_checked=[f'calls were not traced (javascript): {type(error).__name__}'])
     return graph

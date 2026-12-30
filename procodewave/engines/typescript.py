@@ -52,7 +52,8 @@ def load_export(text: str, packages: Dict[str, str], depends: Dict[str, List[str
     entries: List[Dict[str, str]] = []
     notes: List[str] = []
     folders = sorted(packages, key=len, reverse=True)
-    for line in text.splitlines():
+    # only '\n' ends a record: JSON.stringify leaves U+2028 and U+2029 inside strings
+    for line in filter(None, text.split('\n')):
         record: Dict[str, Any] = json.loads(line)
         kind = record.pop('record')
         if kind == 'function':

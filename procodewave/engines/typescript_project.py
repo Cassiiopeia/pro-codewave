@@ -45,6 +45,17 @@ def _parse_json(text: Optional[str]) -> Dict[str, Any]:
     return value if isinstance(value, dict) else {}
 
 
+def _table(manifest: Dict[str, Any], key: str) -> Dict[str, Any]:
+    """A dependency table; {} when the manifest has something else there"""
+    value = manifest.get(key)
+    return value if isinstance(value, dict) else {}
+
+
+def _check_tables(manifest: Dict[str, Any], path: str, notes: List[str]) -> None:
+    if any(key in manifest and not isinstance(manifest[key], dict) for key in _DEPENDENCY_KEYS):
+        notes.append(f'dependencies in {path} are not a table and were ignored')
+
+
 def _alias_of(config: Path, root: Path, notes: List[str]) -> Optional[Dict[str, Any]]:
     """`paths` of one config file, following `extends` inside the repository"""
     current, base_url, paths, paths_base = config, None, None, None
@@ -74,16 +85,28 @@ def _alias_of(config: Path, root: Path, notes: List[str]) -> Optional[Dict[str, 
     return {'base': base.relative_to(root).as_posix(), 'paths': clean}
 
 
-def _workspace_patterns(root: Path) -> List[str]:
+def _workspace_patterns(root: Path, notes: List[str]) -> List[str]:
     patterns = _parse_json(_read(root / 'package.json', root)).get('workspaces') or []
     if isinstance(patterns, dict):
         patterns = patterns.get('packages') or []
+    if not isinstance(patterns, list):
+        notes.append('workspaces in package.json is not a list and was ignored')
+        patterns = []
     pnpm = _read(root / 'pnpm-workspace.yaml', root)
     if pnpm:
         block = re.split(r'(?m)^packages:\s*$', pnpm)
         if len(block) > 1:
-            patterns = list(patterns) + re.findall(r"(?m)^\s*-\s*['\"]?([^'\"!\s#]+)", re.split(r'(?m)^\S', block[1])[0])
-    return [p for p in patterns if isinstance(p, str) and not os.path.isabs(p) and '..' not in Path(p).parts]
+            patterns = patterns + re.findall(r"(?m)^\s*-\s*['\"]?([^'\"!\s#]+)", re.split(r'(?m)^\S', block[1])[0])
+    return [p for p in patterns
+            if isinstance(p, str) and Path(p).parts and not os.path.isabs(p) and '..' not in Path(p).parts]
+
+
+def _matching(root: Path, pattern: str, notes: List[str]) -> List[Path]:
+    try:
+        return list(root.glob(pattern))
+    except (ValueError, NotImplementedError, OSError):
+        notes.append(f'workspace pattern {pattern!r} could not be read')
+        return []
 
 
 def describe_project(repo_root: Path) -> Dict[str, Any]:
@@ -102,17 +125,18 @@ def describe_project(repo_root: Path) -> Dict[str, Any]:
                     break
         if 'package.json' in files:
             manifest = _parse_json(_read(Path(folder) / 'package.json', root))
-            used = [n for n in _FRAMEWORKS if any(n in (manifest.get(key) or {}) for key in _DEPENDENCY_KEYS)]
+            _check_tables(manifest, (Path(folder) / 'package.json').relative_to(root).as_posix(), notes)
+            used = [n for n in _FRAMEWORKS if any(n in _table(manifest, key) for key in _DEPENDENCY_KEYS)]
             if used:
                 frameworks[Path(folder).relative_to(root).as_posix()] = used
     manifests = {}
-    for pattern in _workspace_patterns(root):
-        for folder in root.glob(pattern):
+    for pattern in _workspace_patterns(root, notes):
+        for folder in _matching(root, pattern, notes):
             manifest = _parse_json(_read(folder / 'package.json', root))
             if isinstance(manifest.get('name'), str):
                 manifests[folder.relative_to(root).as_posix()] = manifest
     names = {m['name'] for m in manifests.values()}
-    depends = {m['name']: sorted({d for key in _DEPENDENCY_KEYS for d in (m.get(key) or {}) if d in names})
+    depends = {m['name']: sorted({d for key in _DEPENDENCY_KEYS for d in _table(m, key) if d in names})
                for m in manifests.values()}
     return {'aliases': aliases, 'packages': {f: m['name'] for f, m in manifests.items()},
             'depends': depends, 'frameworks': frameworks, 'has_root_manifest': (root / 'package.json').is_file(), 'notes': notes}

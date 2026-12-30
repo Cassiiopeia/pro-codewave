@@ -13,7 +13,9 @@ const SOURCE = /\.(js|jsx|mjs|cjs|ts|tsx)$/;
 const MAXIMUM_GUESSES = 5;
 
 const isWithin = (file, folder) => file === folder || file.startsWith(folder + path.sep);
-const isReadable = file => isWithin(path.resolve(file), root) || isWithin(path.resolve(file), compilerFolder);
+let unparsed = new Set();
+const isReadable = file => !unparsed.has(path.resolve(file))
+  && (isWithin(path.resolve(file), root) || isWithin(path.resolve(file), compilerFolder));
 const toRelative = file => path.relative(root, file).split(path.sep).join('/');
 
 const files = [];
@@ -24,6 +26,26 @@ const files = [];
     else if (entry.isFile() && SOURCE.test(entry.name)) files.push(child);
   }
 })(root);
+
+// The parser and the binder are recursive: a deeply nested or very long generated file overflows the stack
+// inside the compiler, which would fail the whole run. Such a file is left out before the compiler sees it.
+// The extra frames keep a margin, since the compiler works from deeper down than this check.
+const STACK_MARGIN_FRAMES = 500;
+function parses(file) {
+  const below = frames => {
+    if (frames > 0) return below(frames - 1);
+    const source = ts.createSourceFile(file, fs.readFileSync(file, 'utf8'), ts.ScriptTarget.ESNext, true);
+    ts.bindSourceFile(source, { target: ts.ScriptTarget.ESNext, allowJs: true });
+    return true;
+  };
+  try {
+    return below(STACK_MARGIN_FRAMES);
+  } catch (error) {
+    return false;
+  }
+}
+unparsed = new Set(files.filter(file => !parses(file)));
+files.splice(0, files.length, ...files.filter(file => !unparsed.has(file)));
 
 const records = [];
 const emit = (record, fields) => records.push(JSON.stringify({ record, ...fields }));
@@ -205,9 +227,21 @@ function isParameterCall(name) {
 const isUnknownReceiver = name => ts.isPropertyAccessExpression(name.parent)
   && (checker.getTypeAtLocation(name.parent.expression).flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown)) !== 0;
 
+/** A walk that fails (a very long expression overflows the stack) leaves out that file, not the repository */
+const unreadable = new Set();
+function eachFile(walk) {
+  for (const source of sources) {
+    try {
+      walk(source);
+    } catch (error) {
+      unreadable.add(toRelative(source.fileName));
+    }
+  }
+}
+
 // ---- pass 1: every definition, so unknown receivers can be matched by name ----
 const sources = files.map(file => program.getSourceFile(file)).filter(Boolean);
-for (const source of sources) {
+eachFile(source => {
   declareModule(source);
   (function visit(node) {
     if (ts.isFunctionLike(node) && node.body) declare(node, nameOfFunction(node));
@@ -228,12 +262,12 @@ for (const source of sources) {
     }
     ts.forEachChild(node, visit);
   })(source);
-}
+});
 
 // ---- pass 2: calls ----
 let failedCalls = 0;
 let crowdedCalls = 0;
-for (const source of sources) {
+eachFile(source => {
   (function visit(node, caller) {
     const inside = ts.isFunctionLike(node) && node.body ? idOf(node) : caller;
     const name = calleeOf(node);
@@ -259,7 +293,7 @@ for (const source of sources) {
     }
     ts.forEachChild(node, child => visit(child, inside));
   })(source, toRelative(source.fileName));
-}
+});
 
 // ---- entry point facts: the language adapter turns them into entry points ----
 const frameworkFolders = Object.keys(request.frameworks).sort((a, b) => b.length - a.length);
@@ -400,6 +434,8 @@ for (const source of sources) {
   }
 }
 
+for (const file of unparsed) emit('note', { text: `${toRelative(file)} was not traced: it is nested too deeply for the compiler` });
+for (const file of unreadable) emit('note', { text: `${file} was not traced completely: the compiler failed on it` });
 if (failedCalls) emit('note', { text: `${failedCalls} calls could not be resolved because the compiler failed on them` });
 if (crowdedCalls) {
   emit('note', { text: `${crowdedCalls} calls on a value of unknown type match more than ${MAXIMUM_GUESSES} definitions and are not listed` });
