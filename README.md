@@ -52,7 +52,7 @@ Set `NO_COLOR` to any value to turn colors off in the text view, for example `NO
 | Risk patterns | SQL injection, XSS, leaked secrets, shell execution, disabled TLS verification, missing null guards |
 | Sibling checks | Flags a change that sibling handlers or files were expected to get too (reported as low severity) |
 | Impact paths | Follows a changed SQL statement or method to DAO, controller and screen |
-| Version rules (Python) | Six rules: a call that breaks on the library or server version your repository uses, with the official page. Only objects created in the same file are followed |
+| Version rules (Python) | Six rules: a call that breaks on the library or server version your repository uses, with the official page. Objects passed in as arguments are not followed |
 | Extra analyzers | Runs ruff, bandit, eslint, gosec, clippy, semgrep or your own command when installed |
 | Outputs | Terminal, Markdown, JSON, SARIF, PR comment, inline review, issue |
 | Options by command | `pro-codewave config set <key> <value>`, no file editing |

@@ -10,7 +10,8 @@ from pathlib import Path
 
 from procodewave.analyzers.versions import load_catalog
 from procodewave.core import pipeline
-from procodewave.engines import installer, joern, test_folders
+from procodewave.engines import installer, joern, test_folders, typescript
+from procodewave.engines.typescript_project import describe_project
 
 
 def _git(root, *a):
@@ -116,6 +117,16 @@ class JoernExport(unittest.TestCase):
             except OSError:
                 self.skipTest('symbolic links are not available')
             self.assertEqual(1, joern._stage(repo, stage, ('.py',)))
+
+
+class TypeScriptInput(unittest.TestCase):
+    def test_line_separators_and_wrong_manifest_types_do_not_stop_the_trace(self):
+        graph, entries = typescript.load_export(
+            '{"record":"entry","function":"a.js:1","kind":"http-route","label":"GET /a\u2028b"}\n', {}, {})
+        self.assertEqual(entries[0]['label'], 'GET /a\u2028b')
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, 'package.json').write_text('{"dependencies": 5, "workspaces": [""]}', encoding='utf-8')
+            self.assertEqual(describe_project(Path(folder))['frameworks'], {})
 
 
 class KotlinAndroidRules(unittest.TestCase):
