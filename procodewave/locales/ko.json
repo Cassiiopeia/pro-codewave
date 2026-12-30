@@ -237,5 +237,12 @@
   "[procodewave] No findings: no issue created": "[procodewave] 지적 사항 없음: Issue 생성 생략",
   "[ProCodeWave] Code review: {repo} {range}": "[ProCodeWave] 코드리뷰: {repo} {range}",
   "{name}: skipped because this tool runs code from the repository (use {flag} if you trust it)": "{name}: 저장소의 코드를 실행하는 도구라 건너뜀 (믿을 수 있는 저장소라면 {flag})",
-  "{name} is a symbolic link and is not written": "{name} 이 심볼릭 링크라 쓰지 않습니다"
+  "{name} is a symbolic link and is not written": "{name} 이 심볼릭 링크라 쓰지 않습니다",
+  "{name} {version} ({file}:{line}). Changed in {changed}: {what} Source: {url}": "{name} {version} ({file}:{line}). {changed} 에서 바뀜: {what} 출처: {url}",
+  "action.destructive_requires_name now defaults to true, so this wildcard or _all delete is rejected and no index is removed. Resolve the index names first, or set the option to false.": "action.destructive_requires_name 의 기본값이 true 가 되어 와일드카드·_all 삭제는 거부되고 인덱스가 지워지지 않아요. 이름을 먼저 조회해 지우거나 설정을 false 로 두세요.",
+  "DataFrame.append and Series.append were removed, so this raises AttributeError. Use pandas.concat.": "DataFrame.append 와 Series.append 가 없어져 AttributeError 가 나요. pandas.concat 을 쓰세요.",
+  "an Optional field without a default is required, and this call leaves it out, so it raises ValidationError. Add \"= None\" to the field.": "기본값 없는 Optional 필드는 필수인데 이 호출에서 빠져 ValidationError 가 나요. 필드에 \"= None\" 을 주세요.",
+  "implicit and connectionless execution was removed, so Engine.execute raises AttributeError. Open a connection and execute on it.": "암시적·무연결 실행이 없어져 Engine.execute 는 AttributeError 가 나요. 연결을 열어 실행하세요.",
+  "yaml.load now requires the Loader argument, so this raises TypeError. Use yaml.safe_load.": "yaml.load 는 이제 Loader 인자가 필수라 TypeError 가 나요. yaml.safe_load 를 쓰세요.",
+  "the app and proxies arguments were removed, so this raises TypeError. Use proxy or a transport.": "app 과 proxies 인자가 없어져 TypeError 가 나요. proxy 나 transport 를 쓰세요."
 }

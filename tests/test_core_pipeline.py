@@ -5,6 +5,7 @@ import unittest
 from procodewave.core.callgraph import CallGraph, EntryPoint, Function, RawCall, link_calls
 from pathlib import Path
 
+from procodewave.analyzers.versions import load_catalog
 from procodewave.core import pipeline
 from procodewave.engines import installer, joern
 
@@ -48,6 +49,18 @@ class PipelineTests(Repo):
         self.assertIn("**1. ", res.report_md)
         self.assertEqual(res.count("high"), 1)
         self.assertEqual(res.count("critical"), 0)
+
+    def test_version_rules_report_the_broken_sample_and_not_the_correct_one(self):
+        for index, rule in enumerate(load_catalog()):
+            for kind, expected in (("catches", 1), ("allows", 0)):
+                with self.subTest(rule=rule["id"], kind=kind):
+                    for rel, text in rule["samples"][kind].items():
+                        self.commit_file(f"{index}-{kind}/{rel}", text)
+                    res = pipeline.run_review(self.root, "HEAD~" + str(len(rule["samples"][kind])))
+                    hits = [f for f in res.findings if f.rule_id == "version." + rule["id"]]
+                    self.assertEqual(len(hits), expected)
+                    if hits:
+                        self.assertIn(rule["url"], hits[0].message)
 
 
 class CallGraphLinking(unittest.TestCase):

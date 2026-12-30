@@ -50,6 +50,7 @@ npx github:Cassiiopeia/pro-codewave review --working
 | 위험 패턴 | SQL 주입, XSS, 비밀키 노출, 셸 실행, TLS 검증 해제, null 가드 누락 |
 | 형제 검사 | 형제 핸들러·파일에 함께 들어갔어야 할 변경이 빠졌는지 확인 (낮음으로 표시) |
 | 영향 경로 | 바뀐 SQL·메서드를 DAO, Controller, 화면까지 추적 |
+| 버전 규칙 (Python) | 규칙 6개: 저장소가 쓰는 라이브러리·서버 버전에서 깨지는 호출을 공식 문서 주소와 함께 지적. 같은 파일에서 만든 객체만 봄 |
 | 외부 분석기 | ruff · bandit · eslint · gosec · clippy · semgrep, 직접 지정한 명령을 설치돼 있으면 실행 |
 | 출력 | 터미널, Markdown, JSON, SARIF, PR 코멘트, 인라인 리뷰, Issue |
 | 명령으로 설정 | `pro-codewave config set <키> <값>`, 파일 편집 불필요 |
