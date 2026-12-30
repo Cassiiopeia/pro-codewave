@@ -3,6 +3,11 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+
+## [1.6.3] - 2026-12-30
+### Security
+- Secret values were not hidden in some tools' findings. Updating is recommended, and if a secret already appeared in a review comment or issue, replace it.
+- Hardened how external analyzers are started inside the reviewed repository. Updating is recommended.
 ### Added
 - Common call graph result format for tracing engines (`procodewave/core/callgraph.py`, `procodewave/core/CALL_FORMAT.md`, #130). Not used by a review yet.
 - Joern export keyed by full names for Python, Java, Kotlin, C, JavaScript and C# (`procodewave.engines.joern`, #130). Not used by a review yet.
