@@ -10,12 +10,14 @@ def _builtin() -> Dict[str, Callable[[], Any]]:
     from .command import CommandAnalyzer
     from .generic import GenericAnalyzer
     from .java_web import JavaWebAnalyzer
+    from .kotlin_android import KotlinAndroidAnalyzer
     from .presets import PRESETS
     from .semgrep import SemgrepAnalyzer
     from .versions import VersionRulesAnalyzer
 
     reg: Dict[str, Callable[[], Any]] = {
         'java-web': JavaWebAnalyzer,
+        'kotlin-android': KotlinAndroidAnalyzer,
         'generic': GenericAnalyzer,
         'semgrep': SemgrepAnalyzer,
         'command': CommandAnalyzer,
