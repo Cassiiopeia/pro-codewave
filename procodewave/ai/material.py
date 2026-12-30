@@ -2,6 +2,7 @@
 
 Blocks: changed (after and before), removed, outside a function, caller, callee, parent, sibling, test, left out
 """
+import re
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Sequence, Tuple
 
@@ -18,6 +19,7 @@ _MAXIMUM_WANTED_LINES = 600   # changed or asked for: a cut function cannot be j
 _MAXIMUM_NEIGHBORS = 8  # functions of one kind shown per changed function
 _MAXIMUM_SIGNATURE_LINES = 6
 _FOCUS_RADII = (15, 8, 3, 0)  # lines kept around each line of interest, widest that fits
+_COMPONENT = re.compile(r'component\d+')
 _UNKNOWN_FAMILY = 'NOT CHECKED: this tracer does not report inheritance'
 
 
@@ -51,6 +53,11 @@ def excerpt(lines: Sequence[str], first: int, focus: Iterable[int], limit: int) 
         if index < total:
             shown.append(f'{first + index:5} {lines[index]}')
     return '\n'.join(shown), total > len(keep)
+
+
+def _is_generated(function: Function) -> bool:
+    """Code nobody wrote: module blocks and Kotlin data class `componentN`"""
+    return function.name.startswith('<') or bool(_COMPONENT.fullmatch(function.name))
 
 
 def _short_owner(function: Function) -> str:
@@ -104,7 +111,7 @@ class Material:
         found: Dict[str, Function] = {}
         for change in self.changes:
             for function in self.graph.functions_at(change.new_path, change.touched):
-                if not function.name.startswith('<'):
+                if not _is_generated(function):
                     found[function.id] = function
         return list(found.values())
 
@@ -117,6 +124,8 @@ class Material:
 
     def before(self, function: Function) -> str:
         change = self.change_of(function.file)
+        if change and not change.old_path:
+            return f'before {function.id}: new file\n'
         if not self.base or not change:
             return f'before {function.id}: NOT CHECKED, the base version was not read\n'
         if change.old_path in self.base.unreadable:
@@ -132,7 +141,7 @@ class Material:
         gone = []
         for change in self.changes:
             for old in self.base.graph.functions.values():
-                if old.file == change.old_path and not old.name.startswith('<') \
+                if old.file == change.old_path and not _is_generated(old) \
                         and not self._same(old, self.graph.functions.values(), change.new_path):
                     gone.append((old, change))
         return gone
@@ -188,6 +197,10 @@ class Material:
             found = [(f, f'test calling {name}', []) for f in tests]
             found += [(f, f'test naming {name}, call NOT confirmed', [])
                       for f in naming(self.graph, self.repo_root, name) if is_test_path(f.file) and f not in tests]
+        merged: Dict[str, Tuple[Function, str, List[int]]] = {}
+        for other, role, focus in found:
+            merged.setdefault(other.id, (other, role, []))[2].extend(focus)
+        found = list(merged.values())
         if not found and not note:
             note = f'{kind} of {name}: none found in the traced files\n'
         return found, note

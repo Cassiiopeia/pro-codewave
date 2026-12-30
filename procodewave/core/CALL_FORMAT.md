@@ -26,6 +26,8 @@ engine (Joern, Dart analysis server, ...) > functions, raw calls, class parents 
 | `Function.line` base | 1-based for every language (the engine corrects its frontend) |
 | parents | class > direct base classes and interfaces |
 
+`CallGraph.parents` is also read by the AI review material to show parent and sibling implementations. Set it to the class parents (`{}` when there are none). Leave it `None` when the engine does not report inheritance: the material then says "not checked" instead of "none".
+
 ## Certainty
 | Case | Result |
 |---|---|
