@@ -18,7 +18,7 @@ from .judge import Session, find_bugs
 from .library import Libraries
 from .lookup import answer
 from .material import collect
-from .units import collect as collect_units, lookup_for
+from .units import collect as collect_units, lookup_for, traced_graph
 
 MODES = ('diff', 'context', 'deep', 'harness')
 _MAXIMUM_DIFF_CHARS = 60_000
@@ -59,6 +59,7 @@ def _run_harness(repo_root: Path, base: str, head: str, diff: str,
     units, not_shown = collect_units(repo_root, base, head, graph, diff)
     libraries = _libraries_of(repo_root, paths)
     lookup = lookup_for(repo_root, base, head, graph, diff, libraries)
+    merged = traced_graph(repo_root, base, head, graph, diff)
     changed = [f.path for f in parse_diff(diff)]
     meta = _default_meta(repo_root, head, changed)
     found, notes = review_change(session, diff, units, lookup, report, meta) if paths else ([], [])
@@ -66,7 +67,7 @@ def _run_harness(repo_root: Path, base: str, head: str, diff: str,
     findings = [_as_finding(item) for item in found]
     for finding, item in zip(findings, found):
         finding.evidence = 'sources: ' + ', '.join(item['sources'])
-    traced = {'language': language, 'engine': graph.engine, 'functions': len(graph.functions), 'units': len(units),
+    traced = {'languages': list(tracers.languages_of(paths)), 'functions': len(merged.functions), 'units': len(units),
               'units_with_callers': sum(bool(u.callers) for u in units), 'units_with_tests': sum(bool(u.tests) for u in units)}
     return findings, {**session.usage, **traced, 'stages': session.stages, 'log': session.log}, notes + sorted(libraries.failures)
 

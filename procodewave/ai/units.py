@@ -168,6 +168,11 @@ def collect(repo_root: Path, base_commit: str, head: str, graph: CallGraph, diff
     return units, list(builder.not_shown.items())
 
 
+def traced_graph(repo_root: Path, base_commit: str, head: str, graph: CallGraph, diff: str) -> CallGraph:
+    """The graph the units come from: every traced language of the change, merged"""
+    return _prepared(repo_root, base_commit, head, graph, diff).graph
+
+
 def lookup_for(repo_root: Path, base_commit: str, head: str, graph: CallGraph, diff: str,
                libraries: Libraries) -> Callable[[List[str], Set[str]], Tuple[str, Dict[str, str]]]:
     """lookup(requests, shown) > (text, {request: status}). Keeps no state: same request, same answer"""
