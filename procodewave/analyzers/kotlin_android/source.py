@@ -8,6 +8,9 @@ from typing import List, Optional, Tuple
 _SKIPPED = re.compile(r'"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\'|//[^\n]*|/\*[\s\S]*?\*/')
 _DECLARATION = re.compile(r'\b(class|interface|object|fun)\b')
 _ANNOTATION = re.compile(r'@([A-Za-z_][\w.]*)')
+# blocks that run where they are written: control flow and scope functions
+_IN_PLACE = re.compile(r'(?:\b(?:if|else|when|try|catch|finally|for|while|do)\b|->|'
+                       r'\b(?:let|run|apply|also|use|forEach)\s*$|\b(?:with|repeat|synchronized)\s*\([^)]*\)\s*$)')
 # what may follow a type name before its body: constructor parameters and supertypes, no statement
 _TYPE_TAIL = re.compile(r'^[\s\w.,:?*@]*$')
 _FUNCTION_TAIL = re.compile(r'^\s*(?::\s*[\w.?*\s,]+)?(?:where\b[^=]*)?$')
@@ -81,6 +84,11 @@ def _describe(header: str) -> Tuple[str, str, List[str]]:
         kind = 'object' if keyword == 'object' else 'class'
         return kind, name.group(1) if name else '', supertypes
     return 'lambda', '', []
+
+
+def runs_in_place(header: str) -> bool:
+    """False for any other lambda: it may run later or on another thread"""
+    return bool(_IN_PLACE.search(header.strip().split('\n')[-1]))
 
 
 class Source:

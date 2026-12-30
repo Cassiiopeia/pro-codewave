@@ -10,14 +10,11 @@ from procodewave.i18n import N_
 
 from .entry_points import find_entry_points
 from .project import Project
-from .source import Block, Source
+from .source import Source, runs_in_place
 
 # entry kinds whose framework callbacks run on the main thread
 _MAIN_KINDS = {'activity', 'fragment', 'receiver', 'composable', 'service'}
 _BACKGROUND_CALLBACKS = {'onHandleIntent', 'onMessageReceived', 'onNewToken'}
-# blocks that run where they are written; any other lambda may run later or on another thread
-_INLINE_BLOCK = re.compile(r'(?:\b(?:if|else|when|try|catch|finally|for|while|do)\b|->|'
-                           r'\b(?:let|run|apply|also|with|use|forEach|map|filter|repeat|synchronized)\s*(?:\([^)]*\))?\s*$)')
 _NETWORK = re.compile(r'\bnewCall\s*\([^\n]*\)\s*\.execute\s*\(|\.openStream\s*\(|'
                       r'\bopenConnection\s*\(\s*\)[^\n]*\.(?:inputStream|getInputStream)')
 _RUN_BLOCKING = re.compile(r'\brunBlocking\b\s*[({<]')
@@ -61,7 +58,7 @@ def _runs_in_place(source: Source, offset: int) -> bool:
     for block in reversed(source.around(offset)):
         if block.kind != 'lambda':
             return block.kind == 'fun'
-        if not _INLINE_BLOCK.search(block.header.strip().split('\n')[-1]):
+        if not runs_in_place(block.header):
             return False
     return False
 
