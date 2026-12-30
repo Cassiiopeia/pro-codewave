@@ -167,6 +167,13 @@ class JavaScriptRules(unittest.TestCase):
         self.assertEqual(select(facts, {'a.ts': {4}}, {'html_from_request': True}), [])
 
 
+# shared with .github/scripts/engine_check.py, which runs them on the real engines
+BLOCKING_REPOSITORY = 'class Repository {\n fun load() {\n  client.newCall(request).execute()\n }\n}\n'
+BLOCKING_SCREEN = 'class Main : Activity() {\n override fun onCreate() {\n  %s\n }\n}\n'
+FREEING_SOURCE = ('void drop(int *p) {\n    free(p);\n}\n'
+                  'void use(int *a, int stop) {\n%s}\n')
+
+
 class KotlinAndroidRules(unittest.TestCase):
     """The mistake is reported, code that looks like it is not (#132)"""
     ACTIVITY = 'class Main : Activity() { override fun onCreate() { %s } }'
@@ -183,15 +190,14 @@ class KotlinAndroidRules(unittest.TestCase):
                 self.assertEqual(len(self.rules(self.ACTIVITY % wrong)), 1, wrong)
                 self.assertEqual(self.rules(self.ACTIVITY % right), [], right)
         with self.subTest('blocking call through another file'):
-            store = 'class Repository {\n fun load() {\n  client.newCall(request).execute()\n }\n}\n'
             for line, expected in (('repository.load()', 1), ('executor.execute { repository.load() }', 0),
                                    ('executor.execute(repository::load)', 0)):
-                screen = 'class Main : Activity() {\n override fun onCreate() {\n  %s\n }\n}\n' % line
+                screen = BLOCKING_SCREEN % line
                 graph = CallGraph('test', 'kotlin', {
                     'main': Function('main', 'onCreate', 'Main.kt', 2, 4, 'Main'),
                     'load': Function('load', 'load', 'Repository.kt', 2, 4, 'Repository')},
                     [Call('main', 'load', 'Main.kt', 3)])
-                self.assertEqual(len(blocking_chains(graph, Project({'Main.kt': screen, 'Repository.kt': store}, {}))),
+                self.assertEqual(len(blocking_chains(graph, Project({'Main.kt': screen, 'Repository.kt': BLOCKING_REPOSITORY}, {}))),
                                  expected, line)
 
 
@@ -232,8 +238,7 @@ class CFamilyLinking(unittest.TestCase):
 
     def use_after_free_hits(self, caller_body):
         """Source of a freeing function and its caller, with a hand-made graph"""
-        text = ("void drop(int *p) {\n    free(p);\n}\n"
-                "void use(int *a, int stop) {\n" + caller_body + "}\n")
+        text = FREEING_SOURCE % caller_body
         with tempfile.TemporaryDirectory() as folder:
             (Path(folder) / "a.c").write_text(text)
             functions = {"drop": Function("drop", "drop", "a.c", 1, 3),

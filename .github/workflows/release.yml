@@ -16,8 +16,16 @@ jobs:
       - run: python -m pip install -e ".[yaml]"
       - run: python -m unittest discover -s tests
 
+  # every language engine with the real tools on Linux, macOS and Windows
+  engines:
+    uses: ./.github/workflows/engine-check.yml
+    # its daily failure report asks for issues: write, and a called workflow cannot ask for more than this
+    permissions:
+      contents: read
+      issues: write
+
   release:
-    needs: test
+    needs: [test, engines]
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
