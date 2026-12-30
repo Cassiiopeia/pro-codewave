@@ -102,8 +102,11 @@ class CliEngine(unittest.TestCase):
             # on Windows the installed claude is a .cmd file: what it is given must arrive whole
             with tempfile.TemporaryDirectory() as folder:
                 script = Path(folder) / 'fake.py'
-                script.write_text('import sys\nargs = sys.argv[1:]\n'
-                                  'print(open(args[args.index("--settings") + 1], encoding="utf-8").read())\n')
+                script.write_text(
+                    'import json, sys\nargs = sys.argv[1:]\n'
+                    'if "--version" in args:\n    print("2.1.358 (Claude Code)")\n'
+                    'elif "stream-json" in args:\n    print(json.dumps({"type": "result", "result": json.dumps(args)}))\n'
+                    'else:\n    print(open(args[args.index("--settings") + 1], encoding="utf-8").read())\n')
                 is_windows = os.name == 'nt'
                 fake = Path(folder) / ('claude.cmd' if is_windows else 'claude')
                 fake.write_text(f'@"{sys.executable}" "{script}" %*\n' if is_windows
@@ -112,6 +115,11 @@ class CliEngine(unittest.TestCase):
                 with mock.patch('shutil.which', return_value=str(fake)):
                     answer = llm_cli.call_cli('claude-cli', '', 'system', 'user', None)
                 self.assertEqual('english', json.loads(answer)['language'])
+                with mock.patch('shutil.which', return_value=str(fake)):
+                    received = json.loads(llm_read.ask_reading('', '', 'user', Path(folder))[0])
+                # the empty value and the comma list are what keeps the reading inside the copy
+                self.assertEqual('', received[received.index('--setting-sources') + 1])
+                self.assertEqual('Read,Grep,Glob', received[received.index('--tools') + 1])
         with self.subTest('the copy claude may read'):
             self.check_code_copy()
             self.assertIn('diff', seen['prompt'])
