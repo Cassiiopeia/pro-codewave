@@ -10,6 +10,7 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from procodewave.i18n import N_, t
 from procodewave.llm_cli import call_cli
+from procodewave.secret_files import withhold_secret_files
 
 ANTHROPIC_DEFAULT_URL = "https://api.anthropic.com"
 ANTHROPIC_DEFAULT_MODEL = "claude-sonnet-4-5"
@@ -262,7 +263,8 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
             "defect_count": 0, "security_count": 0, "llm_used": False,
         }
     try:
-        user = _build_user_message(diff_text, static_report_md, meta, max_diff_chars)
+        safe_diff, safe_report, _ = withhold_secret_files(diff_text or "", static_report_md)
+        user = _build_user_message(safe_diff, safe_report, meta, max_diff_chars)
         if engine == "api":
             text = _call_llm(provider, model, api_key, base_url, system_prompt(), user,
                              http_post or _default_http_post)

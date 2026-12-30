@@ -12,24 +12,29 @@ class CliEngine(unittest.TestCase):
         seen = {}
 
         def runner(args, prompt, cwd):
-            seen.update(args=args, prompt=prompt)
+            seen.update(args=args, prompt=prompt, cwd=cwd)
             return ANSWER
 
         with mock.patch('shutil.which', return_value='/bin/tool'):
             result = llm_review.review_commit('diff', '', {}, engine=engine, cli_runner=runner)
         return result, seen
 
-    def test_claude_is_read_only(self):
+    def test_claude_has_no_tools(self):
         result, seen = self.run_engine('claude-cli')
         self.assertTrue(result['llm_used'])
-        self.assertEqual('Read,Grep,Glob', seen['args'][seen['args'].index('--tools') + 1])
+        self.assertIn('--tools=', seen['args'])
+        self.assertNotIn('--allowedTools', seen['args'])
+        self.assertEqual('user', seen['args'][seen['args'].index('--setting-sources') + 1])
         self.assertIn('--safe-mode', seen['args'])
         self.assertIn('diff', seen['prompt'])
 
-    def test_codex_uses_read_only_sandbox(self):
+    def test_codex_has_no_file_or_command_tools(self):
         result, seen = self.run_engine('codex-cli')
         self.assertTrue(result['llm_used'])
         self.assertEqual('read-only', seen['args'][seen['args'].index('--sandbox') + 1])
+        self.assertIn('--ignore-user-config', seen['args'])
+        for feature in ('shell_tool', 'unified_exec', 'code_mode_host'):
+            self.assertIn(feature, seen['args'])
 
 
 if __name__ == '__main__':

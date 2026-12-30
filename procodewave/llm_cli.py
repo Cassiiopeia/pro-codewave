@@ -1,5 +1,6 @@
-"""Run an installed agent CLI (claude, codex) read-only"""
+"""Run an installed agent CLI (claude, codex) with no way to read files: it judges only the text we send"""
 import subprocess
+import tempfile
 from pathlib import Path
 from typing import Callable, List, Optional
 
@@ -7,17 +8,25 @@ from procodewave.core.trust import safe_which
 
 CLI_ENGINES = ('claude-cli', 'codex-cli')
 CLI_TIMEOUT_SECONDS = 900
-_READ_ONLY_TOOLS = 'Read,Grep,Glob'
+# codex: every feature that reads files, runs commands or reaches outside. An unknown flag stops codex (no review),
+# so a version that does not know one of these never runs unrestricted
+_CODEX_DISABLED_FEATURES = ('shell_tool', 'unified_exec', 'shell_snapshot', 'view_image', 'apps', 'plugins',
+                            'browser_use', 'browser_use_external', 'browser_use_full_cdp_access', 'in_app_browser',
+                            'computer_use', 'multi_agent', 'multi_agent_v2', 'code_mode_host')
 
 
 def build_command(engine: str, executable: str, model: str) -> List[str]:
     if engine == 'claude-cli':
-        # safe-mode: blocks the scanned repository's hooks, CLAUDE.md and plugins
+        # no tools: the model judges only the text it is given, whatever the settings files say
+        # safe-mode: no hooks, CLAUDE.md or plugins; user settings only (login), never project settings
         args = [executable, '-p', '--safe-mode', '--strict-mcp-config', '--no-session-persistence',
-                '--tools', _READ_ONLY_TOOLS, '--allowedTools', _READ_ONLY_TOOLS, '--output-format', 'text']
+                '--tools=', '--setting-sources', 'user', '--output-format', 'text']
     elif engine == 'codex-cli':
-        # codex cannot restrict single tools, so use the read-only sandbox
-        args = [executable, 'exec', '--sandbox', 'read-only', '--skip-git-repo-check', '--color', 'never']
+        # same for codex: tools off, on top of the read-only sandbox
+        args = [executable, 'exec', '--sandbox', 'read-only', '--skip-git-repo-check', '--color', 'never',
+                '--ignore-user-config', '--ignore-rules', '--ephemeral', '-c', 'web_search=disabled']
+        for feature in _CODEX_DISABLED_FEATURES:
+            args += ['--disable', feature]
     else:
         raise ValueError('unsupported engine: ' + engine)
     return args + (['--model', model] if model else [])
@@ -39,4 +48,6 @@ def call_cli(engine: str, model: str, system: str, user: str, cwd: Optional[str]
     if not executable:
         raise RuntimeError(name + ' CLI not found')
     # long prompts go to stdin, not argv (Windows command line limit)
-    return (runner or _run)(build_command(engine, executable, model), system + '\n\n' + user, cwd)
+    # empty folder, not the repository: no project settings or instruction files are picked up
+    with tempfile.TemporaryDirectory(prefix='procodewave-llm-') as empty_dir:
+        return (runner or _run)(build_command(engine, executable, model), system + '\n\n' + user, empty_dir)
