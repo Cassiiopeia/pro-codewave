@@ -45,8 +45,10 @@ class _Symbols:
     variables: set = field(default_factory=set)                    # ids the call hierarchy cannot start from
 
 
-def _is_source(file: str) -> bool:
-    return not GENERATED_FILE.search(file) and not _TEST_DIRS & set(file.split('/')[:-1])
+def _is_source(file: str, is_reading_tests: bool = False) -> bool:
+    if GENERATED_FILE.search(file):
+        return False
+    return is_reading_tests or not _TEST_DIRS & set(file.split('/')[:-1])
 
 
 def find_dart(repo: Path) -> Optional[str]:
@@ -59,13 +61,13 @@ def find_dart(repo: Path) -> Optional[str]:
 
 
 class _DartGraph:
-    def __init__(self, server: DartServer, mirror: Mirror):
+    def __init__(self, server: DartServer, mirror: Mirror, is_reading_tests: bool = False):
         self.server = server
         self.mirror = mirror
         self.symbols = _Symbols()
         # comments and strings blanked, see dart_source.mask
         self.lines = {}
-        for file in filter(_is_source, mirror.files):
+        for file in (f for f in mirror.files if _is_source(f, is_reading_tests)):
             text = (mirror.root / file).read_text(encoding='utf-8', errors='replace')
             if not _GENERATED_HEADER.search('\n'.join(text.split('\n')[:_HEADER_LINES])):
                 self.lines[file] = mask(text).split('\n')
@@ -272,7 +274,7 @@ def _version(dart: str) -> str:
     return f'dart {found[1]}' if found else 'dart'
 
 
-def build_call_graph(repo_dir: Path, fetch_packages: bool = False) -> CallGraph:
+def build_call_graph(repo_dir: Path, fetch_packages: bool = False, is_reading_tests: bool = False) -> CallGraph:
     """Always returns a graph; what could not be traced is listed in `not_checked`.
     `fetch_packages`: the user allows downloading the locked package sources from pub.dev (dart_fetch)."""
     repo = Path(repo_dir).resolve()
@@ -291,7 +293,7 @@ def build_call_graph(repo_dir: Path, fetch_packages: bool = False) -> CallGraph:
             # the cache goes away with the folder instead of growing the user's ~/.dartServer
             server = DartServer(dart, mirror.root, work / 'cache')
             server.wait_until_analyzed()
-            builder = _DartGraph(server, mirror)
+            builder = _DartGraph(server, mirror, is_reading_tests)
             builder.read_symbols()
             builder.read_parents()
             graph.parents = builder.parents
