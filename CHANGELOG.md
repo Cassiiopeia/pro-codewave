@@ -4,6 +4,7 @@
 
 ## [Unreleased]
 ### Added
+- Kotlin (Android) analyzer (`kotlin-android`, #132): exported components that pass outside input to a dangerous call, unsafe WebView settings, leaked screens, `runBlocking` on the main thread, coroutines that nothing cancels, and (with Joern) blocking work a screen reaches through other files. It runs only in repositories with an `AndroidManifest.xml`. Rules without a hand-checked real finding are reported as low.
 - Common call graph result format for tracing engines (`procodewave/core/callgraph.py`, `procodewave/core/CALL_FORMAT.md`, #130). Not used by a review yet.
 - Joern export keyed by full names for Python, Java, Kotlin, C, JavaScript and C# (`procodewave.engines.joern`, #130). Not used by a review yet.
 
