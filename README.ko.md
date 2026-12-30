@@ -266,7 +266,7 @@ python -m unittest discover -s tests
 ```
 
 <!-- version-section -->
-## 최신 버전 : v1.9.0 (2026-12-30)
+## 최신 버전 : v1.9.1 (2026-12-30)
 
 [버전 기록](CHANGELOG.md)
 

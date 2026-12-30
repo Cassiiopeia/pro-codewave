@@ -1,6 +1,7 @@
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
 
 from procodewave.analyzers.javascript.rules import select
 from procodewave.analyzers.kotlin_android.mainthread import blocking_chains
@@ -248,6 +249,11 @@ class CSharpEngine(unittest.TestCase):
                 expected |= {(number, line.split('// finds ')[1])
                              for number, line in enumerate(content.split('\n'), 1) if '// finds ' in line}
             result = roslyn.scan(Path(folder))
+            # reference packs that cannot be read are reported, not passed as clean
+            sdk = roslyn.find_sdk(Path(folder))
+            with mock.patch.object(roslyn, 'find_sdk', return_value=roslyn.Sdk(sdk.dotnet, sdk.version, Path(folder))):
+                unreadable = roslyn.scan(Path(folder))
+        self.assertIn('System.IO.StreamReader', unreadable.failure)
         self.assertEqual({(f['line'], f['rule']) for f in result.findings}, expected, result.graph.not_checked)
         self.assertEqual([e['label'] for e in result.entry_points if e['label'].startswith('GET')], ['GET /items'])
         owners = {result.graph.functions[c.callee].owner for c in result.graph.calls if c.certainty != 'uncertain'}

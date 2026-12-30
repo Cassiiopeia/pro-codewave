@@ -23,7 +23,10 @@ sealed class Source
             .Select(p => CSharpSyntaxTree.ParseText(File.ReadAllText(p), options, Path.GetRelativePath(root, p).Replace('\\', '/')))
             .ToList();
         var globals = string.Concat(Usings.Concat(WebUsings).Select(n => $"global using {n};\n"));
-        var references = Directory.GetDirectories(referencePacks, "*.Ref").SelectMany(LatestAssemblies)
+        // netstandard declares System types a second time: every such type turns ambiguous and the rules stay silent
+        var references = (Directory.Exists(referencePacks) ? Directory.GetDirectories(referencePacks, "*.Ref") : Array.Empty<string>())
+            .Where(p => !Path.GetFileName(p).StartsWith("NETStandard.", StringComparison.OrdinalIgnoreCase))
+            .SelectMany(LatestAssemblies)
             .Select(f => (MetadataReference)MetadataReference.CreateFromFile(f));
         return new Source
         {
@@ -32,6 +35,10 @@ sealed class Source
                 new CSharpCompilationOptions(OutputKind.ConsoleApplication, allowUnsafe: true)),
         };
     }
+
+    // basic types that do not resolve: references missing or declared twice
+    public List<string> Unresolved() => new[] { "System.String", "System.IDisposable", "System.IO.StreamReader" }
+        .Where(name => Compilation.GetTypeByMetadataName(name) == null).ToList();
 
     // packs/<name>.Ref/<version>/ref/net*/ > assemblies of the newest version
     static IEnumerable<string> LatestAssemblies(string pack)

@@ -4,7 +4,13 @@
 
 ## [Unreleased]
 
-## [1.9.0] - 2026-12-30
+## [1.9.1] - 2026-12-30
+1.9.0 was tagged but never published (its release tests failed), so 1.9.1 is the first release with everything listed under 1.9.0.
+
+### Fixed
+- C#: with an SDK that ships the netstandard reference pack (the usual installers, GitHub runners) basic types did not resolve and the rules reported nothing without saying so. The pack is left out now, and references that still do not resolve are reported as C# not checked (#134).
+
+## [1.9.0] - 2026-12-30 (not published)
 Calls are now traced across files for C#, JavaScript/TypeScript and (engine only) C/C++. C# and JavaScript/TypeScript have their first rules; C/C++ has none yet, so a review of C/C++ code reports nothing new.
 
 ### Added
