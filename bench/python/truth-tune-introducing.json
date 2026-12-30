@@ -1,0 +1,44 @@
+{
+ "celery-10045": {
+  "file": "celery/fixups/django.py",
+  "function": "__init__",
+  "failing_input": "Django worker fixup installed without a worker: it builds a WorkController inside worker start, recursively",
+  "scope": "cross-file"
+ },
+ "celery-10829": {
+  "file": "celery/canvas.py",
+  "function": "prepare_steps",
+  "failing_input": "chain(group(a, b), c, d).freeze().as_tuple() repeats nodes",
+  "scope": "local"
+ },
+ "loguru-1510": {
+  "file": "loguru/_logger.py",
+  "function": "athrow",
+  "failing_input": "@logger.catch on an async generator: an exception raised through athrow() is not caught",
+  "scope": "local"
+ },
+ "loguru-1538": {
+  "file": "loguru/_colorizer.py",
+  "function": "feed",
+  "failing_input": "a markup message with very many backslashes takes quadratic time",
+  "scope": "local"
+ },
+ "pytest-15566": {
+  "file": "src/_pytest/config/__init__.py",
+  "function": "_getini_ini",
+  "failing_input": "a string ini option given a non-string value: one shared warning instance is raised or recorded again and again",
+  "scope": "cross-file"
+ },
+ "scrapy-8296": {
+  "file": "scrapy/core/downloader/__init__.py",
+  "function": "_wait_for_download",
+  "failing_input": "asyncio reactor, the download raises asyncio.CancelledError (a cancelled coroutine download handler): it is not an Exception, so the queue Deferred never fires",
+  "scope": "library"
+ },
+ "tox-4164": {
+  "file": "src/tox/execute/local_sub_process/__init__.py",
+  "function": "__enter__",
+  "failing_input": "tox run --no-capture: the packaging backend inherits the console and its replies are not captured",
+  "scope": "cross-file"
+ }
+}

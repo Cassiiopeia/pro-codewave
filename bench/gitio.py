@@ -1,0 +1,27 @@
+"""Read-only git access to other people's repositories. Nothing from them is executed."""
+import os
+import subprocess
+from pathlib import Path
+
+# no hooks, no fsmonitor, no external diff drivers from a cloned repository
+_SAFE = ['-c', 'core.hooksPath=' + os.devnull, '-c', 'core.fsmonitor=false', '-c', 'core.quotepath=false',
+         # a background gc would still be writing while the workspace is removed
+         '-c', 'gc.auto=0', '-c', 'maintenance.auto=false']
+
+
+def git(repo: Path, *args: str, check: bool = True) -> str:
+    done = subprocess.run(['git', '-C', str(repo), *_SAFE, *args], capture_output=True,
+                          env={**os.environ, 'GIT_LFS_SKIP_SMUDGE': '1'})
+    if check and done.returncode != 0:
+        raise RuntimeError('git {} failed: {}'.format(args[0], done.stderr.decode('utf-8', 'replace')[-400:]))
+    return done.stdout.decode('utf-8', 'replace')
+
+
+def clone(owner: str, name: str, clones: Path) -> Path:
+    """Full clone without a checkout, reused when present"""
+    target = clones / '{}__{}'.format(owner, name)
+    if not target.exists():
+        clones.mkdir(parents=True, exist_ok=True)
+        url = 'https://github.com/{}/{}.git'.format(owner, name)
+        git(clones, 'clone', '--quiet', '--no-checkout', url, target.name)
+    return target
