@@ -13,6 +13,7 @@ from procodewave.core.analyzer_runner import run_analyzers
 from procodewave.core.finding import SEVERITY_ORDER, Finding, severity_rank, lower_test_findings
 from procodewave.core.report_view import build_report_md, render_terminal
 from procodewave.core.profile import Profile, resolve_profile
+from procodewave.core.redact import Redactor
 from procodewave.core.settings import load_effective_settings
 from procodewave.core.trust import is_outside_repository
 
@@ -146,6 +147,13 @@ def _collect_diff(repo_root: Path, base: Optional[str], head: str, is_staged: bo
     return get_range_diff_text(repo_root, base, head), f'{base}...{head}', base, head
 
 
+def _redactor_for(repo_root: Path, diff: str, changed: List[str], commit_hash: Optional[str]) -> Redactor:
+    """Learns from the diff and the whole changed files: linters also report unchanged lines"""
+    from procodewave.repository_files import read_repository_lines
+
+    return Redactor([diff] + ['\n'.join(read_repository_lines(repo_root, path, commit_hash)) for path in changed])
+
+
 def _group_by_profile(profile: Profile, changed: List[str]) -> List[Tuple[Profile, List[str]]]:
     """Longest matching `paths:` prefix wins, the rest belongs to the root profile"""
     groups: List[Tuple[Profile, List[str]]] = []
@@ -195,18 +203,24 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, is_s
                    cache_dir=cache_dir, is_trusted=is_config_trusted, commit_hash=commit_hash,
                    target_label=label, extras=extras)
     found, used_names, failed = run_analyzers(_group_by_profile(profile, changed), diff, all_files, context, notes)
-    findings = lower_test_findings(dedup(found))
+    # secrets of the reviewed code are hidden here, once, for every output and for the LLM
+    redactor = _redactor_for(repo_root, diff, changed, commit_hash)
+    findings = redactor.clean_findings(lower_test_findings(dedup(found)))
+    notes[:] = redactor.clean_any(notes)
+    extras.update(redactor.clean_any(extras))
     profile_name = '+'.join(used_names) if used_names else profile.name
 
     def render() -> str:
-        return build_report_md(label, profile_name, changed, findings, notes, extras, link_base,
-                               is_incomplete=bool(failed))
+        return redactor.clean(build_report_md(label, profile_name, changed, findings, redactor.clean_any(notes), extras,
+                                              link_base, is_incomplete=bool(failed)))
 
     report_md = render()
     llm: Optional[dict] = None
     if should_use_llm:
         opts = {**profile.llm, **(llm_opts or {})}
-        llm, report_md = _add_llm_review(repo_root, head, diff, changed, meta, opts, notes, render)
+        llm, report_md = _add_llm_review(repo_root, head, redactor.clean(diff), changed, meta, opts, notes, render)
+        llm, report_md = redactor.clean_any(llm), redactor.clean(report_md)
+    notes[:] = redactor.clean_any(notes)
 
     return ReviewResult(findings=findings, notes=notes, profile_name=profile_name, changed_files=changed,
                         report_md=report_md, llm=llm, fail_on=profile.fail_on, label=label, failed_analyzers=failed)

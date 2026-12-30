@@ -5,6 +5,7 @@ import urllib.error
 import urllib.request
 from typing import Any, Callable, Dict, List, Optional
 
+from procodewave.core.redact import mask_patterns
 from procodewave.i18n import t
 
 
@@ -31,8 +32,20 @@ def make_api_from_environment(token: str) -> Callable[..., Any]:
     return make_api(token, os.environ.get("GITHUB_API_URL", DEFAULT_GITHUB_API_URL))
 
 
+def _without_secrets(data: Any, key: str = "") -> Any:
+    """Last check before anything is posted; the compressed SARIF blob is built from cleaned findings"""
+    if isinstance(data, str):
+        return data if key == "sarif" else mask_patterns(data)
+    if isinstance(data, list):
+        return [_without_secrets(item) for item in data]
+    if isinstance(data, dict):
+        return {name: _without_secrets(value, name) for name, value in data.items()}
+    return data
+
+
 def make_api(token: str, api_url: str) -> Callable[..., Any]:
     def api(method: str, path: str, data: Optional[dict] = None) -> Any:
+        data = _without_secrets(data)
         req = urllib.request.Request(
             api_url.rstrip("/") + path, method=method,
             data=json.dumps(data).encode("utf-8") if data is not None else None,

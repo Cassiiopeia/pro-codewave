@@ -5,6 +5,7 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Dict, Optional
+from procodewave.core.trust import environment_for_tools
 from procodewave.i18n import get_language, t
 from procodewave.github_context import _git
 
@@ -112,7 +113,7 @@ def run_check(repo_root: str, base: str, head: str) -> Dict[str, Any]:
     r = subprocess.run([sys.executable, str(Path(__file__).with_name("launch.py")), "check", "--repo-path", repo_root,
                         "--base", base, "--head", head, "--json"],
                        capture_output=True, text=True, encoding="utf-8", errors="replace",
-                       env=dict(os.environ, PROCODEWAVE_LANG=get_language()))
+                       env=environment_for_tools(Path(repo_root), {"PROCODEWAVE_LANG": get_language()}))
     if r.returncode not in (0, 1):
         raise RuntimeError(t("pro-codewave check failed (rc={code}): {detail}", code=r.returncode, detail=r.stderr[-1000:]))
     out = r.stdout
