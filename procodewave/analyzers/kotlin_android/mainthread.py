@@ -51,6 +51,12 @@ def _offset(source: Source, line: int, name: str) -> int:
     return start + found.start() if found else -1
 
 
+def _is_reference(source: Source, line: int, name: str) -> bool:
+    """`::name` hands the function over: whoever receives it decides when and on which thread it runs"""
+    rows = source.code.split('\n')
+    return 0 < line <= len(rows) and bool(re.search(r'::\s*%s\b' % re.escape(name), rows[line - 1]))
+
+
 def _runs_in_place(source: Source, offset: int) -> bool:
     """True when nothing between the position and its function can move it to another thread or time"""
     if offset < 0:
@@ -123,6 +129,7 @@ def blocking_chains(graph: CallGraph, project: Project) -> List[Chain]:
                 # targets outside the reviewed Kotlin files (tests, generated) are not followed
                 target_source = project.sources.get(target.file) if target else None
                 if not target_source or target.id in seen or not source \
+                        or _is_reference(source, call.line, target.name) \
                         or not _runs_in_place(source, _offset(source, call.line, target.name)) \
                         or re.search(r'\bsuspend\b', _declaration(target_source, target)):
                     continue

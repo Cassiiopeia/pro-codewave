@@ -146,7 +146,8 @@ class KotlinAndroidRules(unittest.TestCase):
 
     def test_blocking_call_reached_through_another_file(self):
         store = 'class Repository {\n fun load() {\n  client.newCall(request).execute()\n }\n}\n'
-        for line, expected in (('repository.load()', 1), ('executor.execute { repository.load() }', 0)):
+        for line, expected in (('repository.load()', 1), ('executor.execute { repository.load() }', 0),
+                               ('executor.execute(repository::load)', 0)):
             screen = 'class Main : Activity() {\n override fun onCreate() {\n  %s\n }\n}\n' % line
             graph = CallGraph('test', 'kotlin', {
                 'main': Function('main', 'onCreate', 'Main.kt', 2, 4, 'Main'),
