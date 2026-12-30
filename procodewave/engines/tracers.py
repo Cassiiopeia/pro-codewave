@@ -13,7 +13,7 @@ TRACERS: Dict[str, Tuple[Tuple[str, ...], Callable[[Path], CallGraph]]] = {
        for language in ('python', 'java', 'kotlin', 'c')},
     'csharp': (('.cs',), roslyn.build_call_graph),
     'javascript': (typescript.SUFFIXES, typescript.build_call_graph),
-    'dart': (('.dart',), dart.build_call_graph),
+    'dart': (('.dart',), partial(dart.build_call_graph, is_reading_tests=True)),  # tests show what is expected
 }
 
 

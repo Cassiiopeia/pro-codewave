@@ -197,12 +197,13 @@ class Material:
             if related is None:
                 return [], f'{kind} of {name}: {_UNKNOWN_FAMILY}\n'
             found = [(f, f'{kind} of {name}', []) for f in related[kind == 'sibling']]
-        elif kind == 'test' and function.file.endswith(tracers.suffixes_of('dart')):
-            return [], f'test of {name}: NOT CHECKED: the Dart tracer does not read test folders\n'
         elif kind == 'test':
-            calls = {c.caller for c in self.graph.calls if c.callee == function.id}
-            tests = [f for f in self.graph.functions.values() if f.id in calls and is_test_path(f.file)]
-            found = [(f, f'test calling {name}', []) for f in tests]
+            lines: Dict[str, List[int]] = {}
+            for c in self.graph.calls:
+                if c.callee == function.id:
+                    lines.setdefault(c.caller, []).append(c.line)
+            tests = [f for f in self.graph.functions.values() if f.id in lines and is_test_path(f.file)]
+            found = [(f, f'test calling {name}', lines[f.id]) for f in tests]
             found += [(f, f'test naming {name}, call NOT confirmed', [])
                       for f in self.naming(name) if is_test_path(f.file) and f not in tests]
         merged: Dict[str, Tuple[Function, str, List[int]]] = {}
