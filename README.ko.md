@@ -303,7 +303,7 @@ python -m unittest discover -s tests
 ```
 
 <!-- version-section -->
-## 최신 버전 : v1.10.0 (2026-12-30)
+## 최신 버전 : v1.10.1 (2026-12-31)
 
 [버전 기록](CHANGELOG.md)
 

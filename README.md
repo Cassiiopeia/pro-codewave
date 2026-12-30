@@ -305,7 +305,7 @@ python -m unittest discover -s tests
 ```
 
 <!-- version-section -->
-## Latest version : v1.10.0 (2026-12-30)
+## Latest version : v1.10.1 (2026-12-31)
 
 [Version history](CHANGELOG.md)
 
