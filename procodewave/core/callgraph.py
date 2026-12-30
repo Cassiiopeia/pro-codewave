@@ -153,12 +153,16 @@ def _compositions(depends: Dict[str, List[str]]) -> List[Set[str]]:
     return [{unit} | _ancestors(unit, depends) for unit in depends]
 
 
-def _can_link(caller: Optional[Function], target: Function, compositions: List[Set[str]]) -> bool:
+def _can_link(caller: Optional[Function], target: Function, compositions: List[Set[str]],
+              known: Dict[Tuple[str, str], bool]) -> bool:
     """False only when no unit contains both. Neither side needs to depend on the other: with dependency
     injection both know only the interface, and a unit above them puts them together"""
-    if not caller or not caller.unit or not target.unit or caller.unit == target.unit:
+    if not compositions or not caller or not caller.unit or not target.unit or caller.unit == target.unit:
         return True
-    return any(caller.unit in composed and target.unit in composed for composed in compositions)
+    pair = (caller.unit, target.unit)
+    if pair not in known:
+        known[pair] = any(caller.unit in composed and target.unit in composed for composed in compositions)
+    return known[pair]
 
 
 def link_calls(raw_calls: Iterable[RawCall], functions: Dict[str, Function],
@@ -170,11 +174,12 @@ def link_calls(raw_calls: Iterable[RawCall], functions: Dict[str, Function],
     """
     calls: List[Call] = []
     compositions = _compositions(depends or {})
+    known: Dict[Tuple[str, str], bool] = {}
     for raw in raw_calls:
         candidates = [functions[i] for i in dict.fromkeys(raw.candidates) if i in functions]
         # engines report a definition line as a call of itself
         candidates = [f for f in candidates if not (f.id == raw.caller and f.file == raw.file and f.line == raw.line)]
-        candidates = [f for f in candidates if _can_link(functions.get(raw.caller), f, compositions)]
+        candidates = [f for f in candidates if _can_link(functions.get(raw.caller), f, compositions, known)]
         if not candidates:
             continue
         reason = ''

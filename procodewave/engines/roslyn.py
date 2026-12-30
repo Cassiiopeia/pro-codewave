@@ -115,7 +115,7 @@ def _build_walker(sdk: Sdk) -> Optional[Path]:
 
 
 def _wanted(path: str) -> bool:
-    return path.endswith(('.cs', '.csproj')) and not _SKIPPED_FOLDERS & set(path.split('/')[:-1])
+    return path.endswith(('.cs', '.csproj', '.props', '.targets')) and not _SKIPPED_FOLDERS & set(path.split('/')[:-1])
 
 
 def _stage(repo_root: Path, stage_dir: Path, commit_hash: Optional[str]) -> Dict[str, int]:

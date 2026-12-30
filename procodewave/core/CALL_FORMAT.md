@@ -22,7 +22,7 @@ engine (Joern, Dart analysis server, ...) > functions, raw calls, class parents 
 | `RawCall.candidates` | every definition in the repository the call may reach |
 | `RawCall.receiver` | `None` no receiver, `''` type unknown, else the type |
 | `RawCall.is_closed_set` | candidates are alternatives of one definition (C platform builds) |
-| `Function.unit`, `depends` | package or project, and unit > units it depends on; leave empty if unknown |
+| `Function.unit`, `depends` | package or project, and unit > units it depends on. Fill `depends` only when all of them are known: one missing reference drops real targets, so leave `depends` empty then (nothing is dropped) |
 | `Function.line` base | 1-based for every language (the engine corrects its frontend) |
 | parents | class > direct base classes and interfaces |
 
@@ -53,7 +53,7 @@ A failure returns an empty graph with `not_checked`.
 ## C# engine
 - `engines/roslyn.py`: Roslyn from the user's .NET SDK, source text only (no restore, build or MSBuild). The walker in `engines/roslyn_walker/` is built once on the user's machine, without packages.
 - Fills `is_closed_set` when the compiler bound the call. Interface and override fan-out only for declarations in the repository, never for `base.X()` or framework members.
-- `unit` is the nearest project file, `depends` its `ProjectReference`s (read as XML). A project with a reference that needs evaluating (`$(...)`) gets no unit, so nothing is dropped for it.
+- `unit` is the nearest project file, `depends` its `ProjectReference`s (read as XML). If any reference in the repository is unknown (needs evaluating, points outside the sources, or `.props`/`.targets` add references), `depends` stays empty.
 
 ## TypeScript engine (JavaScript and TypeScript)
 - `analyzers/javascript/trace.py`: `trace(repo_root)` returns the graph with Express, Next.js and React entry points.

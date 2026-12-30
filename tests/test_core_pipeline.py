@@ -12,6 +12,7 @@ from pathlib import Path
 from procodewave.analyzers.versions import load_catalog
 from procodewave.core import pipeline
 from procodewave.engines import installer, joern, roslyn, test_folders, typescript
+from procodewave.engines.csharp_projects import ProjectMap
 from procodewave.engines.typescript_project import describe_project
 
 
@@ -90,6 +91,16 @@ class CallGraphLinking(unittest.TestCase):
         # a unit above both wires them together (dependency injection): neither depends on the other
         wired = link_calls([RawCall('m', 'run', 'a.py', 5, ['b'], 'Base')], sibling, depends={'host': ['app_a', 'app_b']})
         self.assertEqual(['b'], [c.callee for c in wired])
+        # one reference that needs evaluating: no project links are trusted, so nothing is dropped
+        with tempfile.TemporaryDirectory() as folder:
+            host = Path(folder, 'Host.csproj')
+            host.write_text('<Project><ItemGroup><ProjectReference Include="$(Root)/Impl.csproj"/></ItemGroup></Project>')
+            self.assertEqual({}, ProjectMap.read(Path(folder)).depends)
+            host.write_text('<Project/>')
+            self.assertEqual({'Host.csproj': []}, ProjectMap.read(Path(folder)).depends)
+            Path(folder, 'Directory.Build.props').write_text(
+                '<Project><ItemGroup><ProjectReference Include="Impl.csproj"/></ItemGroup></Project>')
+            self.assertEqual({}, ProjectMap.read(Path(folder)).depends)
         self.assertEqual([], graph.callers_of('Jar.get'))
         self.assertEqual(3, len(graph.uncertain_callers_of('Jar.get')) + len(graph.uncertain_callers_of('Base.run')))
         self.assertEqual(['.main'], [e.function for e in graph.entry_points_reaching('Child.run')])
