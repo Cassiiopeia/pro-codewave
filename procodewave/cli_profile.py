@@ -3,7 +3,7 @@ import argparse
 import json
 import sys
 from pathlib import Path
-from procodewave import config_store
+from procodewave import config_store, llm_copilot
 from procodewave.i18n import t
 from procodewave.core.settings import load_effective_settings, load_user_config, user_config_path
 from procodewave.core.languages import DEFAULT_ANALYZERS, EXTENSION_PROFILES
@@ -114,6 +114,10 @@ def _cmd_config_key(args: argparse.Namespace) -> int:
         print(f"[procodewave] {path}: {args.key} {state}")
         return 0
     print(f"[procodewave] {path}: {args.key} = {json.dumps(value, ensure_ascii=False)}")
+    if args.key == "llm.engine" and value == llm_copilot.COPILOT_ENGINE:
+        notice = llm_copilot.training_notice_once(user_config_path().parent)
+        if notice:
+            print(notice)
     if args.is_global:
         print(t("[procodewave] The same key in a repository's .pro-codewave config takes precedence"))
     return 0

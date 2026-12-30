@@ -6,6 +6,7 @@ import tempfile
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
+from procodewave.core.lines import split_lines
 from procodewave.core.callgraph import CallGraph, Function, RawCall, link_calls
 from procodewave.core.trust import is_from_repository
 from procodewave.engines import c_family, test_folders
@@ -57,7 +58,7 @@ def load_export(text: str, language: str, source_root: Optional[Path] = None) ->
     raw_calls: List[RawCall] = []
     parents: Dict[str, List[str]] = {}
     offset = _LINE_OFFSETS.get(language, 0)
-    for record in text.splitlines():
+    for record in split_lines(text):
         kind, *fields = record.split('\t')
         if kind == 'F':
             identifier, name, file, line, end_line, owner = fields
@@ -71,7 +72,7 @@ def load_export(text: str, language: str, source_root: Optional[Path] = None) ->
     if language == 'c' and source_root:
         raw_calls, parents = c_family.resolve(functions, raw_calls, parents, source_root)
     calls = link_calls(raw_calls, functions, parents)
-    return CallGraph(engine=_engine_name(), language=language, functions=functions, calls=calls)
+    return CallGraph(engine=_engine_name(), language=language, functions=functions, calls=calls, parents=parents)
 
 
 def _not_checked(language: str, reason: str) -> CallGraph:

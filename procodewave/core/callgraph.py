@@ -65,6 +65,8 @@ class CallGraph:
     calls: List[Call] = field(default_factory=list)
     entry_points: List[EntryPoint] = field(default_factory=list)
     not_checked: List[str] = field(default_factory=list)  # shown in the report: what tracing did not cover
+    # class full name > direct base classes and interfaces; None: the engine does not report inheritance
+    parents: Optional[Dict[str, List[str]]] = None
 
     def functions_at(self, file: str, lines: Iterable[int]) -> List[Function]:
         """Changed lines > the innermost functions that contain them"""
@@ -124,7 +126,7 @@ class CallGraph:
                    functions={f['id']: Function(**f) for f in data['functions']},
                    calls=[Call(**c) for c in data['calls']],
                    entry_points=[EntryPoint(**e) for e in data['entry_points']],
-                   not_checked=list(data.get('not_checked', [])))
+                   not_checked=list(data.get('not_checked', [])), parents=data.get('parents'))
 
 
 def _ancestors(owner: str, parents: Dict[str, List[str]]) -> Set[str]:
@@ -148,15 +150,21 @@ def _is_one_family(candidates: List[Function], parents: Dict[str, List[str]]) ->
     return any(all(other == base or base in _ancestors(other, parents) for other in owners) for base in owners)
 
 
-def _dependencies(unit: str, depends: Dict[str, List[str]]) -> Set[str]:
-    return {unit} | _ancestors(unit, depends)
+def _compositions(depends: Dict[str, List[str]]) -> List[Set[str]]:
+    """For each unit, everything a program built from it contains"""
+    return [{unit} | _ancestors(unit, depends) for unit in depends]
 
 
-def _can_link(caller: Optional[Function], target: Function, depends: Dict[str, List[str]]) -> bool:
-    """Units where neither builds on the other cannot reach each other (sibling packages with the same base)"""
-    if not caller or not caller.unit or not target.unit:
+def _can_link(caller: Optional[Function], target: Function, compositions: List[Set[str]],
+              known: Dict[Tuple[str, str], bool]) -> bool:
+    """False only when no unit contains both. Neither side needs to depend on the other: with dependency
+    injection both know only the interface, and a unit above them puts them together"""
+    if not compositions or not caller or not caller.unit or not target.unit or caller.unit == target.unit:
         return True
-    return target.unit in _dependencies(caller.unit, depends) or caller.unit in _dependencies(target.unit, depends)
+    pair = (caller.unit, target.unit)
+    if pair not in known:
+        known[pair] = any(caller.unit in composed and target.unit in composed for composed in compositions)
+    return known[pair]
 
 
 def link_calls(raw_calls: Iterable[RawCall], functions: Dict[str, Function],
@@ -167,11 +175,13 @@ def link_calls(raw_calls: Iterable[RawCall], functions: Dict[str, Function],
     `parents`: class full name > direct base classes and interfaces; `depends`: unit > units it depends on
     """
     calls: List[Call] = []
+    compositions = _compositions(depends or {})
+    known: Dict[Tuple[str, str], bool] = {}
     for raw in raw_calls:
         candidates = [functions[i] for i in dict.fromkeys(raw.candidates) if i in functions]
         # engines report a definition line as a call of itself
         candidates = [f for f in candidates if not (f.id == raw.caller and f.file == raw.file and f.line == raw.line)]
-        candidates = [f for f in candidates if _can_link(functions.get(raw.caller), f, depends or {})]
+        candidates = [f for f in candidates if _can_link(functions.get(raw.caller), f, compositions, known)]
         if not candidates:
             continue
         reason = ''

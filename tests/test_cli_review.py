@@ -82,24 +82,24 @@ class HookTest(unittest.TestCase):
         self.tmp.cleanup()
 
 
-    def test_chain_and_restore_foreign_hook(self):
-        self.hook.parent.mkdir(parents=True, exist_ok=True)
-        self.hook.write_text("#!/bin/sh\necho mine\n", encoding="utf-8")
-        hooks_install.install_hook(self.repo)
-        bak = self.hook.parent / hooks_install.BACKUP_NAME
-        self.assertEqual(bak.read_text(encoding="utf-8"), "#!/bin/sh\necho mine\n")
-        self.assertIn(hooks_install.BACKUP_NAME, self.hook.read_text(encoding="utf-8"))
-        hooks_install.install_hook(self.repo, "low")  # reinstall keeps backup
-        self.assertTrue(bak.exists())
-        hooks_install.uninstall_hook(self.repo)
-        self.assertEqual(self.hook.read_text(encoding="utf-8"), "#!/bin/sh\necho mine\n")
-        self.assertFalse(bak.exists())
-
-    def test_uninstall_leaves_foreign_hook(self):
-        self.hook.parent.mkdir(parents=True, exist_ok=True)
-        self.hook.write_text("#!/bin/sh\n", encoding="utf-8")
-        hooks_install.uninstall_hook(self.repo)
-        self.assertTrue(self.hook.exists())
+    def test_foreign_hook_survives_install_and_uninstall(self):
+        with self.subTest('chain and restore'):
+            self.hook.parent.mkdir(parents=True, exist_ok=True)
+            self.hook.write_text("#!/bin/sh\necho mine\n", encoding="utf-8")
+            hooks_install.install_hook(self.repo)
+            bak = self.hook.parent / hooks_install.BACKUP_NAME
+            self.assertEqual(bak.read_text(encoding="utf-8"), "#!/bin/sh\necho mine\n")
+            self.assertIn(hooks_install.BACKUP_NAME, self.hook.read_text(encoding="utf-8"))
+            hooks_install.install_hook(self.repo, "low")  # reinstall keeps backup
+            self.assertTrue(bak.exists())
+            hooks_install.uninstall_hook(self.repo)
+            self.assertEqual(self.hook.read_text(encoding="utf-8"), "#!/bin/sh\necho mine\n")
+            self.assertFalse(bak.exists())
+        with self.subTest('uninstall leaves it'):
+            self.hook.parent.mkdir(parents=True, exist_ok=True)
+            self.hook.write_text("#!/bin/sh\n", encoding="utf-8")
+            hooks_install.uninstall_hook(self.repo)
+            self.assertTrue(self.hook.exists())
 
 
 class ProfileTest(unittest.TestCase):

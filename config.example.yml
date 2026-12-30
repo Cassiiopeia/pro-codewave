@@ -27,7 +27,7 @@ profile: auto
 base: origin/main
 
 # [Meaning] Analyzers to run. May be omitted when profile is auto (guessed from extensions).
-# [Choices] java-web | generic | semgrep | ruff | bandit | eslint | gosec |
+# [Choices] java-web | javascript | generic | semgrep | ruff | bandit | eslint | gosec |
 #   spotbugs | command | third party (entry_points "procodewave.analyzers")
 # [Decide] include only those matching the language. External tools run only when installed
 #   (check with `which semgrep` etc.). generic is safe to keep on for every language.
@@ -42,6 +42,9 @@ analyzers:
   # command: connect any tool without an adapter.
   #   cmd: command to run ({files} expands to the changed files), format: sarif | json-lines.
   #   e.g. - command: {cmd: "mytool --json {files}", format: json-lines}
+  # javascript: rules that follow JavaScript/TypeScript calls to their definition (needs Node.js; downloads TypeScript once).
+  #   html_from_request: also report request or URL values written as HTML. Default false (not yet measured).
+  #   e.g. - javascript: {html_from_request: true}
   # generic: exposed secrets/tokens, risky APIs, large changes, sibling file asymmetry.
   - generic
 
@@ -53,7 +56,7 @@ exclude:
 
 # [Meaning] LLM review step (optional, costs money). Without a key only static results are produced.
 llm:
-  # [Meaning] How to run it. [Choices] api | claude-cli | codex-cli
+  # [Meaning] How to run it. [Choices] api | claude-cli | codex-cli | copilot-cli (model chosen by Copilot)
   # [Decide] a locally logged-in CLI if there is one (no key needed), api for CI.
   engine: api
   # [Choices] anthropic | openai (compatible endpoints) | none
