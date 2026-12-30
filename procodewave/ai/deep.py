@@ -58,7 +58,8 @@ def _confirm(session: Session, suspicion: Dict[str, Any], diff: str, material: s
             extra = extra[:_MAXIMUM_EXTRA_CHARS] + '\n(size limit reached: the rest was not included)'
         rounds.append({'asked': asked, 'results': statuses, 'chars': len(added), 'is_capped': is_capped})
         asked_for = f'<data>\n{extra.replace("</data>", "< /data>")}\n</data>' if extra.strip() else ''
-        verdict = session.ask(f'{_CONFIRM}\n{shared}', f'Suspicion: {stated}{card}\n{asked_for}', _CONFIRM_SCHEMA)
+        verdict = session.ask(f'{_CONFIRM}\n{shared}', f'Suspicion: {stated}{card}\n{asked_for}', _CONFIRM_SCHEMA,
+                              stage='confirm')
         outcome = verdict.get('verdict', 'unverified')
         if outcome == 'refuted' and not _is_shown(verdict.get('refuting_line') or '', diff + material + extra):
             outcome = 'unverified'

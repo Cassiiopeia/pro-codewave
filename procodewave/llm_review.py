@@ -161,6 +161,29 @@ def _build_user_message(diff_text: str, static_report_md: str, meta: dict, max_d
     return "\n".join(lines)
 
 
+def question(diff_text: str, static_report_md: str, meta: dict, max_diff_chars: int = 120000) -> Tuple[str, str]:
+    """(system, user) of the one-shot review question, without the files that are never sent"""
+    safe_diff, safe_report, _ = withhold_secret_files(diff_text or "", static_report_md or "")
+    return system_prompt(), _build_user_message(safe_diff, safe_report, meta, max_diff_chars)
+
+
+def parse_blocks(markdown: str) -> List[Dict[str, object]]:
+    """The defect and security blocks of an answer: file, line, text"""
+    heading = r"^### \[(?:{}|{}) \d+\]".format(re.escape(t(DEFECT_LABEL)), re.escape(t(SECURITY_LABEL)))
+    starts = [m.start() for m in re.finditer(heading, markdown, re.MULTILINE)]
+    blocks = []
+    for start, end in zip(starts, starts[1:] + [len(markdown)]):
+        block = markdown[start:end]
+        fields = dict(re.findall(r"^- \*\*([^*]+)\*\*:[ \t]*(.*)$", block, re.MULTILINE))
+        location = fields.get("Location", "")
+        path = re.search(r"`([^`]+)`", location)
+        line = re.search(r"lines?\D{0,3}(\d+)", location) or re.search(r":(\d+)", location)
+        title = block.splitlines()[0].lstrip("# ")
+        blocks.append({"file": path.group(1) if path else "", "line": int(line.group(1)) if line else 0,
+                       "text": " ".join(filter(None, [title, fields.get("Cause", ""), fields.get("Impact", "")]))})
+    return blocks
+
+
 def _default_http_post(url: str, headers: dict, payload: dict) -> dict:
     data = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(url, data=data, headers=headers, method="POST")

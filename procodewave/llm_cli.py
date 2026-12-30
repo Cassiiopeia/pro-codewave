@@ -80,6 +80,29 @@ def call_cli(engine: str, model: str, system: str, user: str, cwd: Optional[str]
         return (runner or _run)(build_command(engine, executable, model), system + '\n\n' + user, empty_dir)
 
 
+def call_cli_text(engine: str, model: str, system: str, user: str, runner: Optional[Callable] = None) -> tuple:
+    """(text answer, usage): the same prompt as call_cli; only claude reports what it used"""
+    if engine != 'claude-cli':
+        return call_cli(engine, model, system, user, None, runner), {}
+    executable = safe_which('claude', None)
+    if not executable:
+        raise RuntimeError('claude CLI not found')
+    args = build_command(engine, executable, model)
+    args[args.index('--output-format') + 1] = 'json'
+    with tempfile.TemporaryDirectory(prefix='procodewave-llm-') as empty_dir:
+        done = json.loads((runner or _run)(args, system + '\n\n' + user, empty_dir))
+    if done.get('is_error') or not isinstance(done.get('result'), str):
+        raise RuntimeError('CLI gave no answer')
+    return done['result'], _usage_of(done)
+
+
+def _usage_of(done: dict) -> dict:
+    used = done.get('usage') or {}
+    input_tokens = sum(used.get(k, 0) for k in ('input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'))
+    return {'input_tokens': input_tokens, 'output_tokens': used.get('output_tokens', 0),
+            'cache_read_tokens': used.get('cache_read_input_tokens', 0)}
+
+
 def call_cli_json(engine: str, model: str, system: str, user: str, schema: dict,
                   runner: Optional[Callable] = None) -> tuple:
     """(answer matching `schema`, {'input_tokens', 'output_tokens'}). Same isolation as call_cli"""
@@ -98,7 +121,4 @@ def call_cli_json(engine: str, model: str, system: str, user: str, schema: dict,
         done = json.loads((runner or _run)(args + ['--system-prompt-file', str(system_file)], user, empty_dir))
     if done.get('is_error') or not isinstance(done.get('structured_output'), dict):
         raise RuntimeError('CLI gave no structured answer')
-    used = done.get('usage') or {}
-    input_tokens = sum(used.get(k, 0) for k in ('input_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'))
-    return done['structured_output'], {'input_tokens': input_tokens, 'output_tokens': used.get('output_tokens', 0),
-                                       'cache_read_tokens': used.get('cache_read_input_tokens', 0)}
+    return done['structured_output'], _usage_of(done)

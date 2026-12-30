@@ -5,6 +5,7 @@ from typing import Any, Dict, List, Tuple
 from procodewave.core.callgraph import CallGraph
 from procodewave.core.diffutil import parse_diff
 from procodewave.core.finding import Finding
+from procodewave.core.pipeline import _default_meta
 from procodewave.diff_reader import get_range_diff_text
 from procodewave.engines import joern
 from procodewave.repository import get_procodewave_home
@@ -34,6 +35,9 @@ def _language_of(paths: List[str]) -> str:
 
 
 def _as_finding(item: Dict[str, Any]) -> Finding:
+    if 'text' in item:
+        return Finding(rule_id='ai.logic-bug', severity=item['severity'], category='defect', file=item['file'],
+                       line=int(item['line'] or 0), analyzer='ai', message=item['text'])
     message = f"{item['failing_input']} > {item['actual']} (expected: {item['expected']})"
     is_unverified = 'unchecked' in item
     if is_unverified:
@@ -44,27 +48,30 @@ def _as_finding(item: Dict[str, Any]) -> Finding:
 
 
 def _run_harness(repo_root: Path, base: str, head: str, diff: str,
-                 session: Session) -> Tuple[List[Finding], Dict[str, Any], List[str]]:
+                 session: Session, report: str) -> Tuple[List[Finding], Dict[str, Any], List[str]]:
     paths = [f.path for f in parse_diff(diff) if not f.is_deleted]
     language = _language_of(paths)
     graph = joern.build_call_graph(repo_root, language) if language else CallGraph(engine='none', language='')
     units, not_shown = collect_units(repo_root, base, head, graph, diff)
     libraries = Libraries(repo_root, get_procodewave_home() / 'cache' / 'libraries')
     lookup = lookup_for(repo_root, base, head, graph, diff, libraries)
-    found, notes = review_change(session, diff, units, lookup) if paths else ([], [])
+    changed = [f.path for f in parse_diff(diff)]
+    meta = _default_meta(repo_root, head, changed)
+    found, notes = review_change(session, diff, units, lookup, report, meta) if paths else ([], [])
     notes = list(graph.not_checked) + notes + [f'AI review: not shown: {name} ({why})' for name, why in not_shown]
     findings = [_as_finding(item) for item in found]
     for finding, item in zip(findings, found):
         finding.evidence = 'sources: ' + ', '.join(item['sources'])
-    return findings, {**session.usage, 'units': len(units), 'log': session.log}, notes + sorted(libraries.failures)
+    return findings, {**session.usage, 'units': len(units), 'stages': session.stages,
+                      'log': session.log}, notes + sorted(libraries.failures)
 
 
 def run_ai_review(repo_root: Path, base: str, head: str, mode: str, model: str = 'sonnet',
-                  engine: str = 'claude-cli') -> Tuple[List[Finding], Dict[str, Any], List[str]]:
+                  engine: str = 'claude-cli', report: str = '') -> Tuple[List[Finding], Dict[str, Any], List[str]]:
     """(findings, usage, notes). The material is read from the working tree, so check out `head` first"""
     diff, _, _ = withhold_secret_files(get_range_diff_text(Path(repo_root), base, head), '')
     if mode == 'harness':
-        return _run_harness(Path(repo_root), base, head, diff, Session(engine, model))
+        return _run_harness(Path(repo_root), base, head, diff, Session(engine, model), report)
     notes: List[str] = []
     if len(diff) > _MAXIMUM_DIFF_CHARS:
         notes.append(f'AI review: the diff was cut at {_MAXIMUM_DIFF_CHARS} characters')

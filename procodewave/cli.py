@@ -43,7 +43,7 @@ def cmd_review(args: argparse.Namespace) -> int:
         from procodewave.core.pipeline import default_base
         found, ai_usage, ai_notes = run_ai_review(
             repo_root, args.base or default_base(repo_root, args.head or "HEAD"), args.head or "HEAD",
-            args.ai_review, model=args.llm_model or "sonnet")
+            args.ai_review, model=args.llm_model or "sonnet", report=result.report_md)
         result.findings += found
         result.notes += ai_notes
     if args.format == "json":
