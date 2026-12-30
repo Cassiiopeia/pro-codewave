@@ -1,8 +1,4 @@
-"""TypeScript language service > common call graph, for JavaScript and TypeScript
-
-Source files are copied to a temp folder and parsed there. Nothing is installed or executed, the
-repository's own compiler and tsconfig plugins are never loaded.
-"""
+"""TypeScript language service > common call graph; sources are copied and only parsed, nothing installed or run"""
 import json
 import os
 import subprocess

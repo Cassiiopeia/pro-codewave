@@ -1,8 +1,4 @@
-"""Path aliases and workspace packages, read from the repository as data
-
-Only regular files that stay inside the repository are read. `plugins`, `references` and everything
-else in tsconfig are ignored; `extends` is followed only to a file inside the repository.
-"""
+"""Path aliases and workspace packages, read as data from regular files inside the repository"""
 import json
 import os
 import re
