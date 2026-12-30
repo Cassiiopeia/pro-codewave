@@ -69,7 +69,7 @@ def load_export(text: str, packages: Dict[str, str], depends: Dict[str, List[str
             notes.append(record['text'])
     calls = link_calls(raw_calls, functions, parents, depends)
     graph = CallGraph(engine=f'typescript {VERSION}', language='javascript', functions=functions,
-                      calls=calls, not_checked=notes)
+                      calls=calls, not_checked=notes, parents=parents)
     return graph, entries
 
 
