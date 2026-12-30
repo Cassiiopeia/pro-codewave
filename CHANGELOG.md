@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+## [1.6.1] - 2026-12-30
+### Security
+- Narrowed what the review AI can read to the diff and static report that are sent to it. Updating is recommended.
+- Files that usually hold secrets (`.env`, key and credential files) are no longer sent to the LLM.
+
 ## [1.6.0] - 2026-12-17
 ### Added
 - Secret rule `generic.stripe-key` (Stripe live secret and restricted keys, `sk_live_...`, `rk_live_...`). Also applies to Markdown documents and masks the value in the report (#74).
