@@ -154,7 +154,7 @@ YAML 파일의 주석은 보존합니다. `pyyaml` 이 없으면 새 파일은 `
 
 ### Python 규칙
 
-기본으로 `ruff` 와 `bandit` 은 실제 고장이나 구체적 위험을 말하는 고정 목록만 실행합니다(정의되지 않은 이름, 깨진 포맷 문자열, `shell=True`, 안전하지 않은 YAML 로드). 프로젝트의 `ruff` 설정은 쓰지 않고, 문체 규칙은 꺼져 있으며, `bandit` 은 테스트 파일을 건너뜁니다. 목록과 규칙별 이유는 [`presets.py`](procodewave/analyzers/presets.py) 에 있습니다.
+기본으로 `ruff` 와 `bandit` 은 실제 고장이나 구체적 위험을 말하는 고정 목록만 실행합니다(정의되지 않은 이름, 깨진 포맷 문자열, `shell=True`, 안전하지 않은 YAML 로드). 프로젝트의 `ruff` 설정 중에서는 `builtins` 만 읽고(Python 3.11 이상, `_` 는 항상 인정), 문체 규칙은 꺼져 있으며, `bandit` 은 테스트 파일을 건너뜁니다. 설치된 버전이 모르는 규칙은 빼고 돌리며 보고서에 알려 줍니다. 목록과 규칙별 이유는 [`presets.py`](procodewave/analyzers/presets.py) 에 있습니다.
 
 문체 규칙과 `bandit` 전체 규칙을 다시 켜려면 `~/.pro-codewave/config.json` 에 명령을 지정하세요. 이때 `ruff` 는 프로젝트 설정을 따릅니다.
 

@@ -156,7 +156,7 @@ The first one set in this order wins: `--lang`, `PROCODEWAVE_LANG`, the reposito
 
 ### Python rules
 
-By default `ruff` and `bandit` run a fixed list of rules that name a failure or a concrete risk (undefined name, broken format string, `shell=True`, unsafe YAML load). Your project's `ruff` settings are not used, style rules are off and `bandit` skips test files. The lists and the reason for each rule are in [`presets.py`](procodewave/analyzers/presets.py).
+By default `ruff` and `bandit` run a fixed list of rules that name a failure or a concrete risk (undefined name, broken format string, `shell=True`, unsafe YAML load). Of your project's `ruff` settings only `builtins` is read (Python 3.11 or newer; `_` is always known), style rules are off and `bandit` skips test files. Rules your installed version does not know are left out and listed in the report. The lists and the reason for each rule are in [`presets.py`](procodewave/analyzers/presets.py).
 
 To get style rules and the full `bandit` set back, set the commands in `~/.pro-codewave/config.json`. `ruff` then follows your project's configuration:
 

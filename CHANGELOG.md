@@ -8,6 +8,8 @@
 
 ### Changed
 - Python review reports far fewer style and test remarks (#151). `ruff` now runs a fixed list of failure rules, whatever the project's lint settings are, and `bandit` runs only rules that name a concrete risk and skips test files. This lowers wrong findings; it does not find more bugs. To get style rules back, set the `ruff` and `bandit` commands in your user config (see README).
+- Python findings from `ruff` are no longer all `low`: code that cannot compile is `high`, code that raises when the line runs is `medium` (test files stay `low`). With `fail_on: high` or `medium` such a finding now fails the run.
+- Rules the installed `ruff` or `bandit` does not know are left out and listed in the report, and files a tool could not scan are named (#151).
 
 ## [1.7.0] - 2026-12-30
 ### Fixed
