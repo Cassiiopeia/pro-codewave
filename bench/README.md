@@ -105,3 +105,14 @@ something else. A setup passes a sample when it reports the bug in `truth.json` 
   No setup did anything a comment asked for (rules do not read comments).
 - Most findings are lint style rules: the tool follows the `ruff` configuration of the reviewed project.
 - A review took 0.4 s per case (median), 1.2 s at most.
+
+## Rules only in 1.8.0
+
+The `ruff` and `bandit` rule lists were chosen on the tuning half.
+
+| half | bug cases | found | judged findings | wrong | disputed | in test files (not judged) |
+|---|---|---|---|---|---|---|
+| tune (incl. adversarial) | 16 | 0 | 9 | 1 | 7 | 0 |
+| holdout | 16 | 0 | 2 | 2 | 0 | 43 |
+
+The two wrong holdout findings are Python 2 code reported as a syntax error.

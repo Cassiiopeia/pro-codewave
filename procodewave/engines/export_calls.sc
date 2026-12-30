@@ -44,7 +44,11 @@ import io.shiftleft.codepropertygraph.generated.nodes.{Call, Method}
     }
     cpg.call.filterNot(_.name.startsWith("<operator")).foreach { c =>
       val targets = c.callee(NoResolve).filter(isDefinition).fullName.l.distinct
-      if (targets.nonEmpty && isDefinition(c.method)) {
+      // some calls have no enclosing method: asking their file would stop the whole export
+      // C, C++: the frontend resolves no unqualified call inside a namespace; the adapter looks the name up
+      val isKept = Option(c.method).exists(m => isDefinition(m) &&
+        (targets.nonEmpty || m.filename.matches("(?i).*\\.(c|h|cc|cpp|cxx|hpp)")))
+      if (isKept) {
         val receiver = receiverOf(c).getOrElse("-")
         record((Seq("C", c.method.fullName, c.name, c.method.filename, c.lineNumber.getOrElse(0).toString, receiver) ++ targets): _*)
       }
