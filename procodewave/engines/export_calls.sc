@@ -4,7 +4,10 @@
 //   P class parent                         (direct base class or interface)
 import io.shiftleft.codepropertygraph.generated.nodes.{Call, Method}
 
-@main def main(cpgFile: String, out: String): Unit = {
+@main def main(): Unit = {
+  // environment, not --param: joern.bat splits an argument at "=" on Windows
+  val cpgFile = sys.env("PROCODEWAVE_CPG_FILE")
+  val out = sys.env("PROCODEWAVE_CALLS_FILE")
   importCpg(cpgFile)
 
   def clean(s: String): String = Option(s).getOrElse("").replaceAll("[\\t\\r\\n]+", " ")
@@ -41,7 +44,11 @@ import io.shiftleft.codepropertygraph.generated.nodes.{Call, Method}
     }
     cpg.call.filterNot(_.name.startsWith("<operator")).foreach { c =>
       val targets = c.callee(NoResolve).filter(isDefinition).fullName.l.distinct
-      if (targets.nonEmpty && isDefinition(c.method)) {
+      // some calls have no enclosing method: asking their file would stop the whole export
+      // C, C++: the frontend resolves no unqualified call inside a namespace; the adapter looks the name up
+      val isKept = Option(c.method).exists(m => isDefinition(m) &&
+        (targets.nonEmpty || m.filename.matches("(?i).*\\.(c|h|cc|cpp|cxx|hpp)")))
+      if (isKept) {
         val receiver = receiverOf(c).getOrElse("-")
         record((Seq("C", c.method.fullName, c.name, c.method.filename, c.lineNumber.getOrElse(0).toString, receiver) ++ targets): _*)
       }

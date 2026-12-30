@@ -50,6 +50,7 @@ npx github:Cassiiopeia/pro-codewave review --working
 | 위험 패턴 | SQL 주입, XSS, 비밀키 노출, 셸 실행, TLS 검증 해제, null 가드 누락 |
 | 형제 검사 | 형제 핸들러·파일에 함께 들어갔어야 할 변경이 빠졌는지 확인 (낮음으로 표시) |
 | 영향 경로 | 바뀐 SQL·메서드를 DAO, Controller, 화면까지 추적 |
+| 버전 규칙 (Python) | 규칙 6개: 저장소가 쓰는 라이브러리·서버 버전에서 깨지는 호출을 공식 문서 주소와 함께 지적. 같은 파일에서 만든 객체만 봄 |
 | 외부 분석기 | ruff · bandit · eslint · gosec · clippy · semgrep, 직접 지정한 명령을 설치돼 있으면 실행 |
 | 출력 | 터미널, Markdown, JSON, SARIF, PR 코멘트, 인라인 리뷰, Issue |
 | 명령으로 설정 | `pro-codewave config set <키> <값>`, 파일 편집 불필요 |
@@ -62,7 +63,9 @@ npx github:Cassiiopeia/pro-codewave review --working
 |---|---|
 | Java · Spring · MyBatis · JSP | SQL 주입, XSS, null 가드, 형제 파일 호출 비대칭, SQL ↔ DAO ↔ Controller ↔ 화면 추적 |
 | Python · JS/TS · Go · Rust | 비밀키 노출, 위험 API, TLS 검증 해제 + 설치된 린터 |
-| Kotlin · C/C++ · C# · Dart · PHP · Ruby · Swift · Shell · 그 외 | 비밀키 노출, 공통 위험 패턴 (전용 분석은 없음) |
+| Kotlin (Android) | 외부 입력을 위험한 호출로 넘기는 exported 컴포넌트, 안전하지 않은 WebView 설정, 화면 누수, 메인 스레드의 `runBlocking`, 아무도 취소하지 않는 코루틴. `AndroidManifest.xml` 이 있어야 하며 누락률은 미측정 |
+| C# | 해제하지 않는 프레임워크 객체, async 코드가 그냥 지나가는 `async void`, 바뀐 함수의 호출자·ASP.NET 경로·Unity 메시지. 소스만 읽음(복원·빌드 없음). .NET SDK 8 이상 필요: `python -m procodewave.engines.dotnet_sdk` |
+| C/C++ · Dart · PHP · Ruby · Swift · Shell · 그 외 | 비밀키 노출, 공통 위험 패턴 (전용 분석은 없음) |
 
 여러 언어가 섞인 변경은 언어별 분석기를 모두 돌립니다. Java 웹 분석은 Java 파일, MyBatis/iBatis 매퍼 XML, 또는 `pom.xml`·Gradle 빌드 파일이 있는 저장소에서 선택됩니다.
 
@@ -70,6 +73,13 @@ npx github:Cassiiopeia/pro-codewave review --working
 
 - 휴리스틱 검사라 오탐과 누락이 있습니다. 사람의 리뷰를 대신하지 않습니다.
 - 영향 경로 추적은 Java 웹 프로젝트만 됩니다.
+- Python 2 코드는 문법 오류로 나옵니다.
+
+### 규칙은 로직 버그를 찾지 못합니다
+
+규칙은 알려진 패턴을 맞춰 보는 것이라, 코드가 하려던 일을 따라가지 못합니다. 실제 Python 버그 수정 16건([`bench/`](bench/README.md) 의 뒤 절반, 규칙을 고를 때 쓰지 않음)에서 규칙은 하나도 찾지 못했습니다. 1.8.0 에서 이 절반의 판정 대상 지적은 243건에서 2건, 테스트 파일 지적은 2152건에서 43건으로 줄었습니다. 소음이 준 것이지 버그를 더 찾게 된 것은 아닙니다. 남은 판정 대상 2건은 둘 다 틀린 지적입니다. 앞 절반은 조정에 썼습니다.
+
+변경을 로직 오류까지 읽게 하려면 [AI 리뷰](#llm-리뷰)를 켜세요: `pro-codewave review --llm`. AI 리뷰가 이 버그를 몇 개나 찾는지는 아직 측정하지 않았습니다.
 
 ### 정확도
 
@@ -150,6 +160,22 @@ YAML 파일의 주석은 보존합니다. `pyyaml` 이 없으면 새 파일은 `
 | Action 입력 `lang: ko` | 워크플로 하나 |
 
 `--lang`, `PROCODEWAVE_LANG`, 저장소 설정, 사용자 설정 순으로 먼저 지정한 값이 적용됩니다. 언어 추가는 `procodewave/locales/` 에 파일 하나를 넣으면 됩니다.
+
+### Python 규칙
+
+기본으로 `ruff` 와 `bandit` 은 실제 고장이나 구체적 위험을 말하는 고정 목록만 실행합니다(정의되지 않은 이름, 깨진 포맷 문자열, `shell=True`, 안전하지 않은 YAML 로드). 프로젝트의 `ruff` 설정 중에서는 `builtins` 만 읽고(Python 3.11 이상, `_` 는 항상 인정), 문체 규칙은 꺼져 있으며, `bandit` 은 테스트 파일을 건너뜁니다. 설치된 버전이 모르는 규칙은 빼고 돌리며 보고서에 알려 줍니다. 목록과 규칙별 이유는 [`presets.py`](procodewave/analyzers/presets.py) 에 있습니다.
+
+문체 규칙과 `bandit` 전체 규칙을 다시 켜려면 `~/.pro-codewave/config.json` 에 명령을 지정하세요. 이때 `ruff` 는 프로젝트 설정을 따릅니다.
+
+```json
+{"analyzers": [
+  {"name": "ruff", "cmd": ["ruff", "check", "--no-cache", "--output-format", "sarif"]},
+  {"name": "bandit", "cmd": ["bandit", "-q", "-f", "sarif"]},
+  "generic"
+]}
+```
+
+이 목록은 기본 분석기를 대체하므로 쓰고 싶은 분석기를 모두 적어야 합니다. 저장소의 `.pro-codewave.yml` 에 같은 항목을 쓰면 `--trust-repo-config` 가 있을 때 적용됩니다.
 
 ### 신뢰할 수 없는 저장소
 
@@ -239,7 +265,7 @@ python -m unittest discover -s tests
 ```
 
 <!-- version-section -->
-## 최신 버전 : v1.6.3 (2026-12-30)
+## 최신 버전 : v1.8.0 (2026-12-30)
 
 [버전 기록](CHANGELOG.md)
 

@@ -16,6 +16,7 @@ from typing import Dict, List, Optional
 from procodewave.core.callgraph import CallGraph, Function, RawCall, link_calls
 from procodewave.core.trust import is_from_repository
 from procodewave.engines.csharp_projects import ProjectMap
+from procodewave.engines.dotnet_sdk import installed_dotnet
 from procodewave.git_command import run_git
 from procodewave.repository import get_procodewave_home
 from procodewave.repository_files import SKIP_DIRS
@@ -61,8 +62,9 @@ def _run(command: List[str], cwd: Path, timeout: int) -> Optional[str]:
 
 
 def find_sdk(repo_root: Path) -> Optional[Sdk]:
-    """PROCODEWAVE_DOTNET, then PATH; never an executable inside the reviewed repository"""
-    found = (os.environ.get('PROCODEWAVE_DOTNET') or '').strip() or shutil.which('dotnet')
+    """PROCODEWAVE_DOTNET, then our own install, then PATH; never an executable inside the reviewed repository"""
+    found = ((os.environ.get('PROCODEWAVE_DOTNET') or '').strip() or str(installed_dotnet() or '')
+             or shutil.which('dotnet'))
     if not found or is_from_repository(found, repo_root):
         return None
     try:

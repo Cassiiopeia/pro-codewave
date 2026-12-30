@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pro-codewave"
-version = "1.6.3"
+version = "1.8.0"
 description = "Static diff analysis for side effects, sibling-call asymmetry and security risks"
 readme = "README.md"
 license = {text = "MIT"}
@@ -32,6 +32,7 @@ include = ["procodewave*"]
 "procodewave" = ["locales/*.json"]
 "procodewave.analyzers.java_web" = ["rules.json"]
 "procodewave.analyzers" = ["generic_rules.json"]
+"procodewave.analyzers.versions" = ["catalog.json"]
 "procodewave.core" = ["languages.json"]
 "procodewave.engines" = ["export_calls.sc", "roslyn_walker/*.cs", "roslyn_walker/*.csproj", "roslyn_walker/*.props", "roslyn_walker/*.targets"]
 
