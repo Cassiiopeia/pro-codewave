@@ -52,6 +52,7 @@ Set `NO_COLOR` to any value to turn colors off in the text view, for example `NO
 | Risk patterns | SQL injection, XSS, leaked secrets, shell execution, disabled TLS verification, missing null guards |
 | Sibling checks | Flags a change that sibling handlers or files were expected to get too (reported as low severity) |
 | Impact paths | Follows a changed SQL statement or method to DAO, controller and screen |
+| Version rules (Python) | Six rules: a call that breaks on the library or server version your repository uses, with the official page. Objects passed in as arguments are not followed |
 | Extra analyzers | Runs ruff, bandit, eslint, gosec, clippy, semgrep or your own command when installed |
 | Outputs | Terminal, Markdown, JSON, SARIF, PR comment, inline review, issue |
 | Options by command | `pro-codewave config set <key> <value>`, no file editing |
@@ -64,14 +65,25 @@ Set `NO_COLOR` to any value to turn colors off in the text view, for example `NO
 |---|---|
 | Java · Spring · MyBatis · JSP | SQL injection, XSS, null guards, sibling call asymmetry, SQL ↔ DAO ↔ Controller ↔ screen tracing |
 | Python · JS/TS · Go · Rust | Secrets, risky APIs, TLS verification off, plus installed linters |
-| Kotlin · C/C++ · C# · Dart · PHP · Ruby · Swift · Shell · others | Secrets and common risk patterns (no dedicated analysis) |
+| JavaScript · TypeScript | An async function used as a condition, and a call whose error the surrounding `catch` cannot see, across files (two cases of a missing `await`, nothing else). Needs Node.js; without it only this check is skipped. The first run downloads TypeScript 5.9.3 (about 20 MB) from the npm registry. On three real projects it reported 2 findings, both real: too few to state a precision. Request values written as HTML: off by default |
+| Kotlin (Android) | Exported components passing outside input to a dangerous call, unsafe WebView settings, leaked screens, `runBlocking` on the main thread, coroutines nothing cancels. Needs an `AndroidManifest.xml`; miss rate not measured |
+| C# | Disposable framework objects that are never disposed and `async void` that a caller moves past; callers, ASP.NET routes and Unity messages of changed functions. Reads source only (no restore or build). Needs a .NET SDK 8+: `python -m procodewave.engines.dotnet_sdk` |
+| C/C++ | Leaks, double free, use after free, buffer overflow and format argument count inside one function (needs `cppcheck`). Two cross-file rules are [off by default](#cc-rules-across-files) |
+| Dart · PHP · Ruby · Swift · Shell · others | Secrets and common risk patterns (no dedicated analysis) |
 
 A change that mixes languages runs every matching analyzer. Java web analysis is picked for Java files, MyBatis/iBatis mapper XML, or repositories with `pom.xml` / a Gradle build file.
 
 ## When it is not a fit
 
 - These are heuristics: expect false positives and misses. It does not replace a human review.
-- Impact tracing is for Java web projects only.
+- SQL-to-screen impact paths are for Java web projects only.
+- Python 2 code is reported as a syntax error.
+
+### Rules do not find logic bugs
+
+Rules match known patterns. They do not follow what the code is meant to do. On 16 real Python bug fixes (the holdout half of [`bench/`](bench/README.md), not used to choose the rules) the rules found none. In 1.8.0 the judged findings on that half went from 243 to 2 and findings in test files from 2152 to 43, which is less noise, not more bugs found. Both remaining judged findings are wrong. The other half was used for tuning.
+
+To have a change read for logic errors, turn on the [AI review](#llm-review): `pro-codewave review --llm`. How many of these bugs it finds is not measured yet.
 
 ### Accuracy
 
@@ -152,6 +164,30 @@ English is the default; Korean is built in.
 | Action input `lang: ko` | one workflow |
 
 The first one set in this order wins: `--lang`, `PROCODEWAVE_LANG`, the repository file, the user config. Adding a language means adding one file in `procodewave/locales/`.
+
+### C/C++ rules across files
+
+Two rules follow a pointer through other files (they need Joern): a pointer used after another function freed it, and memory returned by another function that is never freed. They are **off by default**: on six public projects they reported nothing at all, and so far they have only caught errors planted on purpose, while each run parses the whole repository. To turn them on, in `~/.pro-codewave/config.json`:
+
+```json
+{"analyzers": [{"name": "c-cpp", "cross_file": true}, "generic"]}
+```
+
+### Python rules
+
+By default `ruff` and `bandit` run a fixed list of rules that name a failure or a concrete risk (undefined name, broken format string, `shell=True`, unsafe YAML load). Of your project's `ruff` settings only `builtins` is read (Python 3.11 or newer; `_` is always known), style rules are off and `bandit` skips test files. Rules your installed version does not know are left out and listed in the report. The lists and the reason for each rule are in [`presets.py`](procodewave/analyzers/presets.py).
+
+To get style rules and the full `bandit` set back, set the commands in `~/.pro-codewave/config.json`. `ruff` then follows your project's configuration:
+
+```json
+{"analyzers": [
+  {"name": "ruff", "cmd": ["ruff", "check", "--no-cache", "--output-format", "sarif"]},
+  {"name": "bandit", "cmd": ["bandit", "-q", "-f", "sarif"]},
+  "generic"
+]}
+```
+
+The list replaces the default analyzers, so name every one you want. The same entries work in `.pro-codewave.yml` with `--trust-repo-config`.
 
 ### Untrusted repositories
 
@@ -241,7 +277,7 @@ python -m unittest discover -s tests
 ```
 
 <!-- version-section -->
-## Latest version : v1.6.3 (2026-12-30)
+## Latest version : v1.9.1 (2026-12-30)
 
 [Version history](CHANGELOG.md)
 

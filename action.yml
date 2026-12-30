@@ -101,22 +101,28 @@ runs:
       with:
         distribution: temurin
         java-version: '21'
-    - name: Pinned Joern version
+    - name: Joern version to use
       if: inputs.install-joern == 'true'
       id: joern
       shell: bash
       working-directory: ${{ runner.temp }}
-      run: echo "version=$(python -m procodewave.joern_install --print-version)" >> "$GITHUB_OUTPUT"
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+      run: echo "version=$(python -m procodewave.joern_install --print-candidate | tail -1)" >> "$GITHUB_OUTPUT"
     - name: Cache Joern
       if: inputs.install-joern == 'true'
       uses: actions/cache@v6
       with:
-        path: ${{ runner.temp }}/procodewave-home/tools/joern-cli
+        path: |
+          ${{ runner.temp }}/procodewave-home/tools/joern-cli
+          ${{ runner.temp }}/procodewave-home/tools/joern-install.json
         key: joern-cli-${{ steps.joern.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
     - name: Install Joern
       if: inputs.install-joern == 'true'
       shell: bash
       working-directory: ${{ runner.temp }}
+      env:
+        GITHUB_TOKEN: ${{ inputs.github-token }}
       run: |
         python -m procodewave.joern_install --dest "$PROCODEWAVE_HOME/tools"
         python -c 'import os, pathlib; p = pathlib.Path(os.environ["PROCODEWAVE_HOME"], "tools", "joern-cli", "joern.bat" if os.name == "nt" else "joern"); print(f"PROCODEWAVE_JOERN_BIN={p}")' >> "$GITHUB_ENV"

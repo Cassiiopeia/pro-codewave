@@ -1,0 +1,157 @@
+{
+ "seed": 20261230,
+ "cases": [
+  {
+   "id": "aiohttp-14594",
+   "owner": "aio-libs",
+   "repo": "aiohttp",
+   "number": 14594,
+   "kind": "bugfix",
+   "date": "2026-12-07",
+   "commit": "2f710a994ca0db3252546f8a982abce65e0db89a",
+   "group": "introducing",
+   "tags": [],
+   "mode": "introducing",
+   "base": "3058c72dc417cf7fabcc5a1d71e5238f93469012",
+   "head": "3ff81dc9c9ce20efd3bf54cf52adaf438c483a92",
+   "introduced_by": 7223,
+   "half": "tune"
+  },
+  {
+   "id": "celery-10045",
+   "owner": "celery",
+   "repo": "celery",
+   "number": 10045,
+   "kind": "bugfix",
+   "date": "2026-01-04",
+   "commit": "9d6ab110d947270c4edf0b42454266d2954e653d",
+   "group": "introducing",
+   "tags": [],
+   "mode": "introducing",
+   "base": "cc3350ef9867a34b1f3563222bd015d123ef1ad7",
+   "head": "cb08d5042a8ce1758a7460ca6856491b36949f20",
+   "introduced_by": 10023,
+   "half": "tune"
+  },
+  {
+   "id": "celery-10829",
+   "owner": "celery",
+   "repo": "celery",
+   "number": 10829,
+   "kind": "bugfix",
+   "date": "2026-10-14",
+   "commit": "155a8f720b01ebd7999b34e525c121b8f824ac73",
+   "group": "introducing",
+   "tags": [
+    "cross-file"
+   ],
+   "mode": "introducing",
+   "base": "4886d5d0cfb1fdb2e2ee98ce4034a3f906c4d6ad",
+   "head": "a094d2a891cb77dcaa6ee432a5102a4863e5beff",
+   "introduced_by": 10408,
+   "half": "tune"
+  },
+  {
+   "id": "loguru-1510",
+   "owner": "Delgan",
+   "repo": "loguru",
+   "number": 1510,
+   "kind": "bugfix",
+   "date": "2026-08-30",
+   "commit": "48acf77ac2b3296acc67069511b99cc3ca3d0c41",
+   "group": "introducing",
+   "tags": [],
+   "mode": "introducing",
+   "base": "7b6f6e3741eea7b56273e072a008dc2564592496",
+   "head": "7748b6cde69880101a5cfb5dcc653ad7cf23402d",
+   "introduced_by": 1303,
+   "half": "tune"
+  },
+  {
+   "id": "loguru-1538",
+   "owner": "Delgan",
+   "repo": "loguru",
+   "number": 1538,
+   "kind": "bugfix",
+   "date": "2026-11-03",
+   "commit": "4e7762bcb44862fce877b1f90f19063834509575",
+   "group": "introducing",
+   "tags": [
+    "cross-file"
+   ],
+   "mode": "introducing",
+   "base": "37f44eda5555ffed3b4c581925650fb939e55b94",
+   "head": "8c3c8e45448bf55d233531c32cd583eff258e11d",
+   "introduced_by": 1236,
+   "half": "tune"
+  },
+  {
+   "id": "pytest-14484",
+   "owner": "pytest-dev",
+   "repo": "pytest",
+   "number": 14484,
+   "kind": "bugfix",
+   "date": "2026-05-28",
+   "commit": "4748bb15b9053a791c04783d4d84eba512c7cf79",
+   "group": "introducing",
+   "tags": [],
+   "mode": "introducing",
+   "base": "f9837f953c03268baa4ae8e9803cb3a13ec6860c",
+   "head": "20a3a288157f5790c0b7fa8a1e5763040c762130",
+   "introduced_by": 7536,
+   "half": "tune"
+  },
+  {
+   "id": "pytest-15566",
+   "owner": "pytest-dev",
+   "repo": "pytest",
+   "number": 15566,
+   "kind": "bugfix",
+   "date": "2026-12-20",
+   "commit": "281e8636a5634f9cf63ebad8b8330e8f9aeb5247",
+   "group": "introducing",
+   "tags": [
+    "cross-file"
+   ],
+   "mode": "introducing",
+   "base": "c99f595a896eb84c1dda4f4b85a0929c52011e27",
+   "head": "977575388358e8c00b77a397546304c91dc5794b",
+   "introduced_by": 14811,
+   "half": "tune"
+  },
+  {
+   "id": "scrapy-8296",
+   "owner": "scrapy",
+   "repo": "scrapy",
+   "number": 8296,
+   "kind": "bugfix",
+   "date": "2026-10-09",
+   "commit": "03b2b7b25a8d5b94794036ebc3607f3c69987f39",
+   "group": "introducing",
+   "tags": [
+    "library"
+   ],
+   "mode": "introducing",
+   "base": "d3e15a10cfbeb84ac3bd5d71889eb74f2ce549aa",
+   "head": "3c546bdb826c6b904ccd50c86c4e39428cab7848",
+   "introduced_by": 7008,
+   "half": "tune"
+  },
+  {
+   "id": "tox-4164",
+   "owner": "tox-dev",
+   "repo": "tox",
+   "number": 4164,
+   "kind": "bugfix",
+   "date": "2026-10-16",
+   "commit": "f2749b7a5a74ac26a70c617c83f02efea8aaa640",
+   "group": "introducing",
+   "tags": [],
+   "mode": "introducing",
+   "base": "903a4c544f547b3227a94b9a0949eefec223ca40",
+   "head": "cf645286d573ef5dde8269448a26b3437796b444",
+   "introduced_by": 3777,
+   "half": "tune"
+  }
+ ]
+}

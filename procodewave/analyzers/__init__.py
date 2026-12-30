@@ -7,17 +7,27 @@ ENTRY_POINT_GROUP = 'procodewave.analyzers'
 
 
 def _builtin() -> Dict[str, Callable[[], Any]]:
+    from .c_cpp import CCppAnalyzer
     from .command import CommandAnalyzer
+    from .csharp import CSharpAnalyzer
     from .generic import GenericAnalyzer
     from .java_web import JavaWebAnalyzer
+    from .javascript import JavaScriptAnalyzer
+    from .kotlin_android import KotlinAndroidAnalyzer
     from .presets import PRESETS
     from .semgrep import SemgrepAnalyzer
+    from .versions import VersionRulesAnalyzer
 
     reg: Dict[str, Callable[[], Any]] = {
         'java-web': JavaWebAnalyzer,
+        'c-cpp': CCppAnalyzer,
+        'csharp': CSharpAnalyzer,
+        'kotlin-android': KotlinAndroidAnalyzer,
+        'javascript': JavaScriptAnalyzer,
         'generic': GenericAnalyzer,
         'semgrep': SemgrepAnalyzer,
         'command': CommandAnalyzer,
+        'version-rules': VersionRulesAnalyzer,
     }
     for pname, preset in PRESETS.items():
         reg[pname] = (lambda n=pname, p=preset: CommandAnalyzer(n, p))

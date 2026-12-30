@@ -43,17 +43,17 @@ class FakeApi:
 class Sinks(unittest.TestCase):
 
 
-    def test_sarif_500_raises(self):
-        with self.assertRaises(RuntimeError):
-            s.upload_sarif(FakeApi(fail=500), "o/r", "sha", "r", {})
-
-    def test_inline_cap_and_overflow(self):
-        diff = "--- a/f\n+++ b/f\n@@ -0,0 +1,40 @@\n" + "+l\n" * 40
-        fs = [F(file="f", line=i, rule=f"R{i}") for i in range(1, 41)]
-        api = FakeApi()
-        r = s.post_pr_review(api, "o/r", 1, "sha", fs, diff, "sum")
-        self.assertEqual(r["inline"], 30)
-        self.assertEqual(len(r["overflow"]), 10)
+    def test_sinks_report_failure_and_overflow(self):
+        with self.subTest('sarif 500 raises'):
+            with self.assertRaises(RuntimeError):
+                s.upload_sarif(FakeApi(fail=500), "o/r", "sha", "r", {})
+        with self.subTest('inline cap and overflow'):
+            diff = "--- a/f\n+++ b/f\n@@ -0,0 +1,40 @@\n" + "+l\n" * 40
+            fs = [F(file="f", line=i, rule=f"R{i}") for i in range(1, 41)]
+            api = FakeApi()
+            r = s.post_pr_review(api, "o/r", 1, "sha", fs, diff, "sum")
+            self.assertEqual(r["inline"], 30)
+            self.assertEqual(len(r["overflow"]), 10)
 
 
 if __name__ == "__main__":

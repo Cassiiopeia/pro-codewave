@@ -3,10 +3,65 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+
+## [1.9.1] - 2026-12-30
+1.9.0 was tagged but never published (its release tests failed), so 1.9.1 is the first release with everything listed under 1.9.0.
+
+### Added
+- C/C++ analyzer (`c-cpp`, #135): `cppcheck` results for leaks, double free, use after free, out-of-bounds and format argument count, and two rules across functions and files (use after another function freed it, returned allocation never freed) that are off unless `cross_file` is set: they have no hit on a public project yet. Ignored failure returns and unbounded copies across functions are not checked.
+
+### Fixed
+- C#: with an SDK that ships the netstandard reference pack (the usual installers, GitHub runners) basic types did not resolve and the rules reported nothing without saying so. The pack is left out now, and references that still do not resolve are reported as C# not checked (#134).
+
+## [1.9.0] - 2026-12-30 (not published)
+Calls are now traced across files for C#, JavaScript/TypeScript and (engine only) C/C++. C# and JavaScript/TypeScript have their first rules; the C/C++ rules are listed under 1.9.1.
+
+### Added
+- JavaScript and TypeScript: call graph on the TypeScript language service with Express, Next.js and React entry points (#136). Needs Node.js; without it only this check is skipped. TypeScript is downloaded once, on the first run.
+- JavaScript and TypeScript rules that need two files: an async function used as a condition, and a call whose error the surrounding `catch` cannot see. A third (request values written as HTML) is off by default (#136).
+- C# analyzer (`csharp`, #134): calls traced by Roslyn from source only (no restore, build or MSBuild), entry points (ASP.NET controllers and minimal API, Unity messages), and two rules on by default: a framework disposable that is never disposed, and `async void` that async code moves past or a web request runs. `blocking-wait` and `sql-from-string` exist but are off (too few or wrong findings on real code); enable them with the analyzer option `rules`. Needs a .NET SDK 8 or later, installed only on request with `python -m procodewave.engines.dotnet_sdk`.
+
+### Changed
+- Call links across units (C#): a target is dropped only when no unit contains both the caller and the target, so an implementation wired by dependency injection is kept. Such calls through an interface are `one_of`, not `certain` (#130).
+- Version rules follow an imported name to the repository file that creates it (engine, client, Pydantic model), and know Flask-SQLAlchemy `db.engine` (#140).
+
+### Fixed
+- Kotlin call graph: a method or property reference (`::name`) now links to the function it names instead of a generated wrapper, and the constructor of an anonymous object is no longer a target (#130).
+- C and C++ call graph: a call no longer links to whichever same-named body came first. Platform builds are `one_of`; unqualified calls inside a namespace, `.c` bodies hidden by a header declaration and virtual overrides are no longer lost (#135).
+- Java, Kotlin, JavaScript and C/C++ tracing skipped `test` and `tests` folders (Java `src/test/java` included); they are traced now (#135).
+
+### Known limits
+- C/C++: template-heavy code is still weak and test cases written with gtest-style macros are not traced; both are reported as not checked.
+- C/C++: a function defined only under a platform `#if` is linked even where another platform uses a macro of the same name.
+
+## [1.8.0] - 2026-12-30
+Two different kinds of change. New rules that can find bugs the review missed before: version rules and Kotlin (Android). Fewer wrong findings in Python: the `ruff` and `bandit` change, which finds no additional bugs.
+
+Rules alone do not find logic bugs. On the holdout half of the Python test set (16 real bug fixes, not used to choose the rules) they found 0 of 16, before and after this release. For bugs in program logic, turn on the AI review (`--llm`).
+
+### Added
+- Six version rules for Python (`version-rules`): Elasticsearch 8 wildcard delete, pandas 2.0 `append`, Pydantic 2 required `Optional`, SQLAlchemy 2.0 `engine.execute`, PyYAML 6 `yaml.load`, httpx 0.28 `app`/`proxies`. A call is reported only when the version in use is known from the repository, the change is stated on an official page and the call matches. Limit: an object is recognized only when the same file creates it, so one passed in or imported from another file is not reported (#140).
+- Kotlin (Android) analyzer (`kotlin-android`, #132): exported components that pass outside input to a dangerous call, unsafe WebView settings, leaked screens, `runBlocking` on the main thread, coroutines that nothing cancels, and (with Joern) blocking work a screen reaches through other files. It runs only in repositories with an `AndroidManifest.xml`. Rules without a hand-checked real finding are reported as low. Limits: on seven public apps it reported 4 places in total (one checker, rules tuned on those apps), the miss rate is not measured, and the cross-file main-thread rule found nothing in a real app.
+
+### Changed
+- Python review reports far fewer style and test remarks (#151). `ruff` now runs a fixed list of failure rules, whatever the project's lint settings are, and `bandit` runs only rules that name a concrete risk and skips test files. On the holdout half, judged findings went from 243 to 2 and findings in test files from 2152 to 43. Both remaining judged findings are wrong: Python 2 code reported as a syntax error. The tuning half was used to choose the rules (wrong findings there: 277 to 1, 7 disputed). This lowers wrong findings; it does not find more bugs. To get style rules back, set the `ruff` and `bandit` commands in your user config (see README).
+- Python findings from `ruff` are no longer all `low`: code that cannot compile is `high`, code that raises when the line runs is `medium` (test files stay `low`). With `fail_on: high` or `medium` such a finding now fails the run.
+- Rules the installed `ruff` or `bandit` does not know are left out and listed in the report, and files a tool could not scan are named (#151).
+
+### Known limits
+- Python 2 code is reported as a syntax error.
+- `bandit` 1.7.9 and 1.8.0 on Python 3.14 cannot scan files; the report says `could not scan`.
+
+## [1.7.0] - 2026-12-30
+### Fixed
+- The shared call graph trace never ran on Windows: `joern.bat` split the script parameters at `=` (#139).
+
 ### Changed
 - Call graph format 2: `one_of` between certain and uncertain, unit dependencies, C# line numbers counted from 1 (#130).
 ### Added
 - Dart call graph from the Dart analysis server, without running `pub get` or any repository code. Downloading the locked package sources from pub.dev is opt-in (#133). Not used by a review yet.
+
+- Joern is no longer tied to one version or file name: the installer reads the releases from GitHub, picks the archive for your OS and CPU by pattern, verifies the published checksums, and traces a small Java and Python sample. A release that fails steps back to earlier ones and then to the tested version. Only releases at least 3 days old are used, and a working install is kept (#139).
 
 ## [1.6.3] - 2026-12-30
 ### Security

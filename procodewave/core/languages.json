@@ -1,17 +1,17 @@
 {
   "_comment": "Single source of language support. Adding a language = one entry here. The first matching markers from the top win",
   "profiles": {
-    "java-web": {"analyzers": ["java-web", "generic"], "extensions": [".java", ".jsp", ".jspf", ".tag", ".kt", ".kts"], "markers": ["pom.xml", "build.gradle", "build.gradle.kts"]},
-    "python": {"analyzers": ["generic", "ruff", "bandit"], "extensions": [".py", ".pyi"], "markers": ["pyproject.toml", "requirements.txt", "setup.py", "Pipfile"]},
-    "node": {"analyzers": ["generic", "eslint"], "extensions": [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"], "markers": ["package.json"]},
+    "java-web": {"analyzers": ["java-web", "kotlin-android", "generic"], "extensions": [".java", ".jsp", ".jspf", ".tag", ".kt", ".kts"], "markers": ["pom.xml", "build.gradle", "build.gradle.kts"]},
+    "python": {"analyzers": ["generic", "version-rules", "ruff", "bandit"], "extensions": [".py", ".pyi"], "markers": ["pyproject.toml", "requirements.txt", "setup.py", "Pipfile"]},
+    "node": {"analyzers": ["javascript", "generic", "eslint"], "extensions": [".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx"], "markers": ["package.json"]},
     "go": {"analyzers": ["generic", "gosec"], "extensions": [".go"], "markers": ["go.mod"]},
     "rust": {"analyzers": ["generic", "cargo-clippy"], "extensions": [".rs"], "markers": ["Cargo.toml"]},
-    "dotnet": {"analyzers": ["generic"], "extensions": [".cs", ".csproj", ".vb"], "markers": ["*.csproj", "*.sln"]},
+    "dotnet": {"analyzers": ["csharp", "generic"], "extensions": [".cs", ".csproj", ".vb"], "markers": ["*.csproj", "*.sln"]},
     "dart": {"analyzers": ["generic"], "extensions": [".dart"], "markers": ["pubspec.yaml"]},
     "php": {"analyzers": ["generic"], "extensions": [".php"], "markers": ["composer.json"]},
     "ruby": {"analyzers": ["generic"], "extensions": [".rb"], "markers": ["Gemfile"]},
     "swift": {"analyzers": ["generic"], "extensions": [".swift"], "markers": ["Package.swift"]},
-    "c-cpp": {"analyzers": ["generic"], "extensions": [".c", ".h", ".cpp", ".cc", ".cxx", ".hpp"], "markers": ["CMakeLists.txt"]},
+    "c-cpp": {"analyzers": ["generic", "c-cpp"], "extensions": [".c", ".h", ".cpp", ".cc", ".cxx", ".hpp"], "markers": ["CMakeLists.txt"]},
     "shell": {"analyzers": ["generic"], "extensions": [".sh", ".bash"], "markers": []},
     "generic": {"analyzers": ["generic"], "extensions": [], "markers": []}
   },

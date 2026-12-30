@@ -62,7 +62,9 @@ def table(cases: List[dict], truth: Dict[str, dict], key: dict, checkers: List[D
                 targets.add(ident)
 
     case_of = key.get('cases', {})
-    bugs = {c['id']: c for c in cases if c['kind'] == 'bugfix'}
+    # a case whose truth did not hold up on a second reading stays in its set but is not counted
+    excluded = sorted(c['id'] for c in cases if truth.get(c['id'], {}).get('excluded'))
+    bugs = {c['id']: c for c in cases if c['kind'] == 'bugfix' and c['id'] not in excluded}
     found_by: Dict[str, set] = {case: set() for case in bugs}
     lines = ['| setup | bug cases | found | missed | findings | correct | false | unsure | disputed | in test files |',
              '|---|---|---|---|---|---|---|---|---|---|']
@@ -88,16 +90,19 @@ def table(cases: List[dict], truth: Dict[str, dict], key: dict, checkers: List[D
             if setup != 'ai-diff':
                 only = sorted(c for c, s in found_by.items() if setup in s and 'ai-diff' not in s)
                 lines.append('\n`{}` found, `ai-diff` missed: {} {}'.format(setup, len(only), ', '.join(only)))
-    for tag in ('scope', 'group'):
-        kinds = Counter((truth.get(c, {}).get('scope') if tag == 'scope' else bugs[c].get('group', 'main')) or '?'
-                        for c in bugs)
+    # mode first: a fix taken back (reverse-fix) is much easier than the change that brought the bug in
+    tags = {'mode': lambda c: bugs[c].get('mode'), 'scope': lambda c: truth.get(c, {}).get('scope'),
+            'group': lambda c: bugs[c].get('group', 'main')}
+    for tag, kind_of in tags.items():
+        rows: Dict[str, list] = {}
+        for case in bugs:
+            rows.setdefault(kind_of(case) or '?', []).append(case)
         lines += ['', '| bug {} | cases | {} |'.format(tag, ' | '.join(key['setups'])),
                   '|---|---|' + '---|' * len(key['setups'])]
-        for kind, count in sorted(kinds.items()):
-            row = [c for c in bugs
-                   if ((truth.get(c, {}).get('scope') if tag == 'scope' else bugs[c].get('group', 'main')) or '?') == kind]
+        for kind, row in sorted(rows.items()):
             lines.append('| {} | {} | {} |'.format(
-                kind, count, ' | '.join(str(sum(s in found_by[c] for c in row)) for s in key['setups'])))
+                kind, len(row), ' | '.join(str(sum(s in found_by[c] for c in row)) for s in key['setups'])))
+    lines += ['', 'Excluded bug cases (truth not upheld): ' + (', '.join(excluded) or 'none')]
     lines += ['', 'Disputed findings: ' + (', '.join(sorted(disputed)) or 'none')]
     return '\n'.join(lines) + '\n'
 
@@ -110,8 +115,8 @@ def main() -> int:
     make.add_argument('--out', type=Path, required=True)
     make.add_argument('--key', type=Path, required=True)
     show = commands.add_parser('table')
-    show.add_argument('--set', type=Path, required=True)
-    show.add_argument('--truth', type=Path, required=True)
+    show.add_argument('--set', type=Path, nargs='+', required=True, help='one or more sets scored together')
+    show.add_argument('--truth', type=Path, nargs='+', required=True)
     show.add_argument('--key', type=Path, required=True)
     show.add_argument('--judgements', type=Path, nargs=2, required=True)
     args = parser.parse_args()
@@ -123,7 +128,9 @@ def main() -> int:
         print('{} finding(s) to judge'.format(len(shown)))
     else:
         checkers = [{row['id']: row for row in _read(path)} for path in args.judgements]
-        print(table(_read(args.set)['cases'], _read(args.truth), _read(args.key), checkers), end='')
+        cases = [case for path in args.set for case in _read(path)['cases']]
+        truth = {ident: row for path in args.truth for ident, row in _read(path).items()}
+        print(table(cases, truth, _read(args.key), checkers), end='')
     return 0
 
 
