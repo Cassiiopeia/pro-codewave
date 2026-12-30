@@ -83,7 +83,7 @@ def answer(material: Material, libraries: Libraries, requests: List[str],
             else:
                 source, reason = libraries.source(package, name.split()[0])
             parts.append(source or f'`{request}`: {reason}\n')
-            statuses[request] = 'received' if source else 'not checked' if reason.startswith('not ') else 'not found'
+            statuses[request] = 'received' if source else 'not checked' if reason.startswith('not checked') else 'not found'
         else:
             kind, separator, target = request.partition(':')
             if separator and kind in KINDS and not target.startswith(':'):

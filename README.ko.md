@@ -205,6 +205,8 @@ ESLint 와 Cargo Clippy 는 분석 대상 프로젝트의 코드(`eslint.config.
 
 어느 엔진도 저장소나 이 PC 의 파일을 열 수 없습니다. 비밀이 담기는 파일(`.env`, 키·인증 파일)은 전송에서 뺍니다.
 
+- AI 리뷰의 라이브러리 소스는 pypi.org 에서 읽음: 보내는 것은 패키지 이름과 판뿐이고, 기본은 lock 파일이 pypi.org 출처라고 적은 패키지만 (사용자 설정 `library_lookup_declared: true` 는 선언된 의존성까지, 다른 패키지 색인이 설정돼 있으면 보내지 않음).
+
 ## GitHub Action
 
 ### GitHub Actions 에서 Copilot 사용

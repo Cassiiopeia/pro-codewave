@@ -12,6 +12,7 @@ import unittest
 from pathlib import Path
 from unittest import mock
 
+from procodewave.ai.indexes import PackageSources
 from procodewave.ai.library import Libraries
 from procodewave.cli import main
 from procodewave.core import trust
@@ -248,15 +249,41 @@ class DartSourceTest(unittest.TestCase):
 class LibraryLookupTest(unittest.TestCase):
     def test_only_public_names_of_the_repository_are_sent_out(self):
         lock = '[[package]]\nname = "inner-tool"\nversion = "1.0"\nsource = { registry = "https://pkgs.corp.example/simple" }\n'
-        cases = {'private lock source': ('uv.lock', lock, 'inner-tool'),
-                 'other index': ('requirements.txt', '--index-url https://pkgs.corp.example/simple\nrequests==2.31.0\n', 'requests'),
-                 'not in the repository': ('requirements.txt', 'requests==2.31.0\n', 'token-abc123')}
-        for label, (name, text, package) in cases.items():
+        cases = {'private lock source': ({'uv.lock': lock}, 'inner-tool', True, {}),
+                 'other index': ({'requirements.txt': '--index-url https://pkgs.corp.example/simple\nrequests==2.31.0\n'},
+                                 'requests', True, {}),
+                 'not in the repository': ({'requirements.txt': 'requests==2.31.0\n'}, 'token-abc123', True, {})}
+        public = lock.replace('pkgs.corp.example', 'pypi.org').replace('inner-tool', 'requests')
+        cases.update({
+            'declared without a lock': ({'requirements.txt': 'requests==2.31.0\n'}, 'requests', False, {}),
+            'only imported': ({'app.py': 'import corp_utils\n'}, 'corp_utils', True, {}),
+            'name in another list': ({'pyproject.toml': '[tool.ruff]\nknown-first-party = ["corp_utils"]\n'},
+                                     'corp_utils', True, {}),
+            'index in the environment': ({'requirements.txt': 'requests==2.31.0\n'}, 'requests', True,
+                                         {'PIP_EXTRA_INDEX_URL': 'https://pkgs.corp.example/simple'}),
+            'index in a Dockerfile': ({'requirements.txt': 'requests==2.31.0\n',
+                                       'Dockerfile': 'RUN pip install -i https://pkgs.corp.example/simple x\n'},
+                                      'requests', True, {}),
+            'index in a workflow': ({'requirements.txt': 'requests==2.31.0\n',
+                                     '.github/workflows/ci.yml': 'env:\n  UV_INDEX_URL: ${{ secrets.INDEX }}\n'},
+                                    'requests', True, {}),
+        })
+        for label, (files, package, is_declared_allowed, variables) in cases.items():
             with self.subTest(label), tempfile.TemporaryDirectory() as folder, mock.patch('urllib.request.urlopen') as sent:
-                (Path(folder) / name).write_text(text, encoding='utf-8')
-                source, reason = Libraries(Path(folder), Path(folder) / 'cache').source(package, 'run')
-                self.assertEqual((source, reason[:14]), ('', 'not looked up:'))
+                for name, text in files.items():
+                    (Path(folder) / name).parent.mkdir(parents=True, exist_ok=True)
+                    (Path(folder) / name).write_text(text, encoding='utf-8')
+                libraries = Libraries(Path(folder), Path(folder) / 'cache', (), is_declared_allowed,
+                                      {'HOME': folder, **variables})
+                source, reason = libraries.source(package, 'run')
+                self.assertEqual((source, reason[:12]), ('', 'not checked:'))
                 sent.assert_not_called()
+        # what a lock places on pypi.org, and a declared name once allowed, are sent
+        for files, is_declared_allowed in (({'uv.lock': public}, False), ({'requirements.txt': 'requests==2.31.0\n'}, True)):
+            with tempfile.TemporaryDirectory() as folder:
+                for name, text in files.items():
+                    (Path(folder) / name).write_text(text, encoding='utf-8')
+                self.assertEqual(PackageSources(Path(folder), is_declared_allowed, {'HOME': folder}).why_not('requests'), '')
 
 
 class ShadowModuleTest(RepoCase):
