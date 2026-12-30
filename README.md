@@ -67,7 +67,7 @@ Set `NO_COLOR` to any value to turn colors off in the text view, for example `NO
 | Python · JS/TS · Go · Rust | Secrets, risky APIs, TLS verification off, plus installed linters |
 | JavaScript · TypeScript | An async function used as a condition, and a call whose error the surrounding `catch` cannot see, across files (two cases of a missing `await`, nothing else). Needs Node.js; without it only this check is skipped. The first run downloads TypeScript 5.9.3 (about 20 MB) from the npm registry. On three real projects it reported 2 findings, both real: too few to state a precision. Request values written as HTML: off by default |
 | Kotlin (Android) | Exported components passing outside input to a dangerous call, unsafe WebView settings, leaked screens, `runBlocking` on the main thread, coroutines nothing cancels. Needs an `AndroidManifest.xml`; miss rate not measured |
-| C/C++ | Leaks, double free, use after free, out-of-bounds access and format argument count inside one function (needs `cppcheck`); a pointer used after another file's function freed it, and memory from another function never freed (needs Joern). No true hit of the two cross-file rules on a public project yet, so most findings are `low` |
+| C/C++ | Leaks, double free, use after free, buffer overflow and format argument count inside one function (needs `cppcheck`). Two cross-file rules are [off by default](#cc-rules-across-files) |
 | C# | Disposable framework objects that are never disposed and `async void` that a caller moves past; callers, ASP.NET routes and Unity messages of changed functions. Reads source only (no restore or build). Needs a .NET SDK 8+: `python -m procodewave.engines.dotnet_sdk` |
 | Dart · PHP · Ruby · Swift · Shell · others | Secrets and common risk patterns (no dedicated analysis) |
 
@@ -164,6 +164,14 @@ English is the default; Korean is built in.
 | Action input `lang: ko` | one workflow |
 
 The first one set in this order wins: `--lang`, `PROCODEWAVE_LANG`, the repository file, the user config. Adding a language means adding one file in `procodewave/locales/`.
+
+### C/C++ rules across files
+
+Two rules follow a pointer through other files (they need Joern): a pointer used after another function freed it, and memory returned by another function that is never freed. They are **off by default**: on six public projects they reported nothing at all, and so far they have only caught errors planted on purpose, while each run parses the whole repository. To turn them on, in `~/.pro-codewave/config.json`:
+
+```json
+{"analyzers": [{"name": "c-cpp", "cross_file": true}, "generic"]}
+```
 
 ### Python rules
 

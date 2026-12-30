@@ -4,7 +4,7 @@
 
 ## [Unreleased]
 ### Added
-- C/C++ analyzer (`c-cpp`, #135): `cppcheck` results for leaks, double free, use after free, out-of-bounds and format argument count, and two rules across functions and files (use after another function freed it, returned allocation never freed). Ignored failure returns and unbounded copies across functions are not checked.
+- C/C++ analyzer (`c-cpp`, #135): `cppcheck` results for leaks, double free, use after free, out-of-bounds and format argument count, and two rules across functions and files (use after another function freed it, returned allocation never freed) that are off unless `cross_file` is set: they have no hit on a public project yet. Ignored failure returns and unbounded copies across functions are not checked.
 - C# analyzer (`csharp`, #134): calls traced by Roslyn from source only (no restore, build or MSBuild), entry points (ASP.NET controllers and minimal API, Unity messages), and two rules on by default: a framework disposable that is never disposed, and `async void` that async code moves past or a web request runs. `blocking-wait` and `sql-from-string` exist but are off (too few or wrong findings on real code); enable them with the analyzer option `rules`. Needs a .NET SDK 8 or later, installed only on request with `python -m procodewave.engines.dotnet_sdk`.
 
 ### Changed

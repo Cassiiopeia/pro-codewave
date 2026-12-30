@@ -65,7 +65,7 @@ npx github:Cassiiopeia/pro-codewave review --working
 | Python · JS/TS · Go · Rust | 비밀키 노출, 위험 API, TLS 검증 해제 + 설치된 린터 |
 | JavaScript · TypeScript | 파일을 넘는 두 가지: async 함수를 조건으로 씀, 감싼 `catch` 가 오류를 받지 못하는 호출 (`await` 를 빠뜨린 두 가지뿐). Node.js 필요, 없으면 이 검사만 건너뜀. 첫 실행 때 npm 저장소에서 TypeScript 5.9.3 (약 20MB)을 받음. 실제 레포 3곳에서 2건(둘 다 진짜)이라 정밀도는 아직 못 잼. 요청 값이 HTML 로 써지는 규칙은 기본 꺼짐 |
 | Kotlin (Android) | 외부 입력을 위험한 호출로 넘기는 exported 컴포넌트, 안전하지 않은 WebView 설정, 화면 누수, 메인 스레드의 `runBlocking`, 아무도 취소하지 않는 코루틴. `AndroidManifest.xml` 이 있어야 하며 누락률은 미측정 |
-| C/C++ | 함수 안의 누수·이중 해제·해제 뒤 사용·범위 밖 접근·형식 인자 개수(`cppcheck` 필요), 다른 파일 함수가 해제한 포인터를 다시 씀·다른 함수가 준 메모리를 해제하지 않음(Joern 필요). 파일을 잇는 두 규칙은 공개 저장소에서 확인된 적중이 아직 없어 대부분 `low` |
+| C/C++ | 함수 안의 누수·이중 해제·해제 뒤 사용·버퍼 넘침·형식 인자 개수(`cppcheck` 필요). 파일을 잇는 규칙 2종은 [기본 꺼짐](#cc-파일-간-규칙) |
 | C# | 해제하지 않는 프레임워크 객체, async 코드가 그냥 지나가는 `async void`, 바뀐 함수의 호출자·ASP.NET 경로·Unity 메시지. 소스만 읽음(복원·빌드 없음). .NET SDK 8 이상 필요: `python -m procodewave.engines.dotnet_sdk` |
 | Dart · PHP · Ruby · Swift · Shell · 그 외 | 비밀키 노출, 공통 위험 패턴 (전용 분석은 없음) |
 
@@ -162,6 +162,14 @@ YAML 파일의 주석은 보존합니다. `pyyaml` 이 없으면 새 파일은 `
 | Action 입력 `lang: ko` | 워크플로 하나 |
 
 `--lang`, `PROCODEWAVE_LANG`, 저장소 설정, 사용자 설정 순으로 먼저 지정한 값이 적용됩니다. 언어 추가는 `procodewave/locales/` 에 파일 하나를 넣으면 됩니다.
+
+### C/C++ 파일 간 규칙
+
+다른 파일까지 포인터를 따라가는 규칙 2종입니다(Joern 필요): 다른 함수가 해제한 포인터를 다시 씀, 다른 함수가 돌려준 메모리를 해제하지 않음. **기본은 꺼져 있습니다.** 공개 저장소 6곳에서 지적이 0건이었고 지금까지 일부러 심은 오류만 잡았는데, 켜면 매번 저장소 전체를 분석하기 때문입니다. 켜려면 `~/.pro-codewave/config.json` 에:
+
+```json
+{"analyzers": [{"name": "c-cpp", "cross_file": true}, "generic"]}
+```
 
 ### Python 규칙
 

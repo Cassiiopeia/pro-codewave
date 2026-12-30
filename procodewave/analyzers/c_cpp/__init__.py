@@ -1,4 +1,4 @@
-"""C and C++: cppcheck inside one function, ownership followed across functions and files"""
+"""C and C++: cppcheck inside one function; ownership followed across functions and files when `cross_file` is on"""
 from __future__ import annotations
 
 from typing import List, Sequence
@@ -65,4 +65,6 @@ class CCppAnalyzer(Analyzer):
         in_function = run_cppcheck(ctx, added)
         if in_function is None:
             ctx.notes.append(t('cppcheck is not installed: leaks and overflows inside one function were not checked'))
-        return (in_function or []) + _cross_file_findings(ctx, added)
+        # off unless asked: no true hit on a public project yet, and it parses the whole repository every time
+        across_files = _cross_file_findings(ctx, added) if ctx.options.get('cross_file') is True else []
+        return (in_function or []) + across_files
