@@ -63,7 +63,7 @@ npx github:Cassiiopeia/pro-codewave review --working
 |---|---|
 | Java · Spring · MyBatis · JSP | SQL 주입, XSS, null 가드, 형제 파일 호출 비대칭, SQL ↔ DAO ↔ Controller ↔ 화면 추적 |
 | Python · JS/TS · Go · Rust | 비밀키 노출, 위험 API, TLS 검증 해제 + 설치된 린터 |
-| JavaScript · TypeScript | 파일을 넘는 두 가지: async 함수를 조건으로 씀, 감싼 `catch` 가 오류를 받지 못하는 호출 (Node.js 필요, TypeScript 는 한 번 내려받음). 요청 값이 HTML 로 써지는 규칙은 기본 꺼짐. 누락률은 미측정 |
+| JavaScript · TypeScript | 파일을 넘는 두 가지: async 함수를 조건으로 씀, 감싼 `catch` 가 오류를 받지 못하는 호출 (`await` 를 빠뜨린 두 가지뿐). Node.js 필요, 없으면 이 검사만 건너뜀. 첫 실행 때 npm 저장소에서 TypeScript 5.9.3 (약 20MB)을 받음. 실제 레포 3곳에서 2건(둘 다 진짜)이라 정밀도는 아직 못 잼. 요청 값이 HTML 로 써지는 규칙은 기본 꺼짐 |
 | Kotlin (Android) | 외부 입력을 위험한 호출로 넘기는 exported 컴포넌트, 안전하지 않은 WebView 설정, 화면 누수, 메인 스레드의 `runBlocking`, 아무도 취소하지 않는 코루틴. `AndroidManifest.xml` 이 있어야 하며 누락률은 미측정 |
 | C/C++ · C# · Dart · PHP · Ruby · Swift · Shell · 그 외 | 비밀키 노출, 공통 위험 패턴 (전용 분석은 없음) |
 

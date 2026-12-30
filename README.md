@@ -65,7 +65,7 @@ Set `NO_COLOR` to any value to turn colors off in the text view, for example `NO
 |---|---|
 | Java · Spring · MyBatis · JSP | SQL injection, XSS, null guards, sibling call asymmetry, SQL ↔ DAO ↔ Controller ↔ screen tracing |
 | Python · JS/TS · Go · Rust | Secrets, risky APIs, TLS verification off, plus installed linters |
-| JavaScript · TypeScript | An async function used as a condition, and a call whose error the surrounding `catch` cannot see, across files (needs Node.js; TypeScript is downloaded once). Request values written as HTML: off by default. Miss rate not measured |
+| JavaScript · TypeScript | An async function used as a condition, and a call whose error the surrounding `catch` cannot see, across files (two cases of a missing `await`, nothing else). Needs Node.js; without it only this check is skipped. The first run downloads TypeScript 5.9.3 (about 20 MB) from the npm registry. On three real projects it reported 2 findings, both real: too few to state a precision. Request values written as HTML: off by default |
 | Kotlin (Android) | Exported components passing outside input to a dangerous call, unsafe WebView settings, leaked screens, `runBlocking` on the main thread, coroutines nothing cancels. Needs an `AndroidManifest.xml`; miss rate not measured |
 | C/C++ · C# · Dart · PHP · Ruby · Swift · Shell · others | Secrets and common risk patterns (no dedicated analysis) |
 

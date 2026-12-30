@@ -308,6 +308,13 @@ function coveringTry(node) {
   return null;
 }
 
+/** `catch (e) { throw e }` hands the error on exactly as no catch would */
+function onlyRethrows({ variableDeclaration, block }) {
+  const [statement] = block.statements;
+  return block.statements.length === 1 && ts.isThrowStatement(statement) && !!variableDeclaration
+    && ts.isIdentifier(statement.expression) && statement.expression.text === variableDeclaration.name.getText();
+}
+
 /** an async function of another file used without await where that changes what the code does */
 function missingAwait(node, target) {
   if (!ts.isCallExpression(node) || !ts.isFunctionLike(target) || !isAsync(target)) return;
@@ -320,7 +327,8 @@ function missingAwait(node, target) {
   else if ((ts.isExpressionStatement(node.parent) || ts.isReturnStatement(node.parent)) && canReject(target)) {
     // only when this call is all the try block does: with other work there, the catch is often meant for that
     const covering = coveringTry(node);
-    if (covering && covering.tryBlock.statements.length === 1 && covering.tryBlock.statements[0] === node.parent) {
+    if (covering && covering.tryBlock.statements.length === 1 && covering.tryBlock.statements[0] === node.parent
+        && !onlyRethrows(covering.catchClause)) {
       fact('catch-cannot-catch', node, fields);
     }
   }
