@@ -70,6 +70,8 @@ class CSharpAnalyzer(Analyzer):
         if not find_sdk(ctx.repo_root):
             raise AnalyzerSkipped(t('C# was not checked: no .NET SDK 8 or later. Install it with `python -m procodewave.engines.dotnet_sdk`'))
         result = scan(ctx.repo_root, ctx.commit_hash)
+        if result.failure:  # nothing was checked: say so instead of reporting no finding
+            raise AnalyzerSkipped(t('C# was not checked: {reason}', reason=result.failure))
         graph = result.graph
         graph.entry_points = [EntryPoint(**e) for e in result.entry_points]
         added = {f.path: dict(f.added) for f in parse_diff(ctx.diff_text) if not f.is_deleted}

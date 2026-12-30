@@ -23,4 +23,5 @@ File.WriteAllText(args[2], JsonSerializer.Serialize(new
     parents = calls.Parents,
     entry_points = entryPoints.All,
     findings = rules.All,
+    unresolved = source.Unresolved(),
 }));

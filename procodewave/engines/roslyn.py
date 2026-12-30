@@ -35,6 +35,7 @@ class Scan:
     graph: CallGraph
     entry_points: List[dict] = field(default_factory=list)
     findings: List[dict] = field(default_factory=list)
+    failure: str = ''  # why nothing was checked
 
 
 @dataclass
@@ -161,7 +162,8 @@ def load_export(data: dict, projects: ProjectMap, engine: str) -> Scan:
 
 
 def _not_checked(engine: str, reason: str) -> Scan:
-    return Scan(CallGraph(engine=engine, language='csharp', not_checked=[f'C# was not checked: {reason}']))
+    graph = CallGraph(engine=engine, language='csharp', not_checked=[f'C# was not checked: {reason}'])
+    return Scan(graph, failure=reason)
 
 
 def scan(repo_root: Path, commit_hash: Optional[str] = None, timeout: int = _DEFAULT_TIMEOUT_SECONDS) -> Scan:
@@ -184,7 +186,10 @@ def scan(repo_root: Path, commit_hash: Optional[str] = None, timeout: int = _DEF
                       work, timeout)
         if reason or not export.is_file():
             return _not_checked(engine, f'the walker {reason or "wrote no result"}')
-        result = load_export(json.loads(export.read_text(encoding='utf-8')), ProjectMap.read(stage_dir), engine)
+        data = json.loads(export.read_text(encoding='utf-8'))
+        if data['unresolved']:
+            return _not_checked(engine, f"the .NET reference assemblies do not resolve {', '.join(data['unresolved'])}")
+        result = load_export(data, ProjectMap.read(stage_dir), engine)
     if counts['too_large']:
         result.graph.not_checked.append(f"{counts['too_large']} C# files over {_MAXIMUM_FILE_BYTES} bytes were skipped")
     if counts['conditional']:

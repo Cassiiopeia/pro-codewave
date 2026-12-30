@@ -277,7 +277,7 @@ python -m unittest discover -s tests
 ```
 
 <!-- version-section -->
-## Latest version : v1.9.0 (2026-12-30)
+## Latest version : v1.9.1 (2026-12-30)
 
 [Version history](CHANGELOG.md)
 
