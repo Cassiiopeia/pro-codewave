@@ -5,6 +5,7 @@
 ## [Unreleased]
 ### Added
 - Common call graph result format for tracing engines (`procodewave/core/callgraph.py`, `procodewave/core/CALL_FORMAT.md`, #130). Not used by a review yet.
+- Joern export keyed by full names for Python, Java, Kotlin, C, JavaScript and C# (`procodewave.engines.joern`, #130). Not used by a review yet.
 
 ## [1.6.2] - 2026-12-30
 ### Fixed
