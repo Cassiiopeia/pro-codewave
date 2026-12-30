@@ -81,6 +81,10 @@ def _analyzers(text: str) -> List[str]:
     return values
 
 
+def _flag(value: str) -> bool:
+    return _choice(('true', 'false'))(value) == 'true'
+
+
 class Key(NamedTuple):
     parse: Callable[[str], Any]
     default: Any
@@ -97,6 +101,7 @@ KEYS: Dict[str, Key] = {
     'llm.provider': Key(_choice(LLM_PROVIDERS), 'anthropic', ' | '.join(LLM_PROVIDERS)),
     'llm.model': Key(_text, N_('(provider default)'), N_('model name')),
     'llm.effort': Key(_choice(CLI_EFFORTS), CLI_REASONING_EFFORT, ' | '.join(CLI_EFFORTS)),
+    'llm.read_code': Key(_flag, False, N_('claude-cli reads a masked copy of the code itself: true | false')),
     'llm.base_url': Key(_url, N_('(provider default)'), N_('API URL')),
     'llm.api_key_env': Key(_env_name, '', N_('name of the environment variable holding the API key')),
     'llm.max_diff_chars': Key(_positive_int, 120000, N_('maximum diff characters sent to the LLM')),
