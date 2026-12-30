@@ -6,19 +6,13 @@ from .judge import _CLEAN_KEYS, _DATA_RULE, _FINDING, _clean, _wrap, Session
 
 _SUSPECT = (
     'You look for logic bugs a change may introduce. List suspicions widely (at most 8); each will be checked '
-    'separately, so a suspicion does not need proof yet. Go through: every behaviour the change claims (comments, '
-    'docstrings, new cleanup or error handling) - does it really happen on every path, including inside the called '
-    'code; every removed or changed line (guard, argument, option, setting, default) - what did it protect; '
-    'resource leaks, hangs, repeated work and lost errors count as bugs; code that uses a changed function by passing '
-    'it as a value; behaviour that depends on a library - do not assume it, ask to read it. In `need` list what must '
-    'be read to decide: a function name, `uses:name` for places that mention a name, or `lib:package:name` for library '
-    'source. ' + _DATA_RULE)
+    'separately, so a suspicion does not need proof yet. In `need` list what must be read to decide: a function name, '
+    'or `lib:package:name` for library source. ' + _DATA_RULE)
 _CONFIRM = (
     'Decide one suspicion from the code. First write in `refutation` the strongest argument that it is wrong. `holds` '
     'is true only when you traced the failing path step by step through code you were shown (library behaviour must be '
     'read, not assumed) and the change introduced it. If code is missing, set `holds` false and list it in `need` '
-    '(function name, `uses:name`, `lib:package:name`). Refuting takes the same evidence as confirming: if your refutation '
-    'rests on code you were not shown, or on which implementation or setting is in use, ask for it first. When the path relies on "one of N possible targets", say which. '
+    '(function name, `lib:package:name`). When the path relies on "one of N possible targets", say which. '
     + _DATA_RULE)
 _MERGE = ('Group findings that have the same root cause (fixing one place fixes all). Return for each group the index '
           'of the clearest finding.')

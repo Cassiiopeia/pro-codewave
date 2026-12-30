@@ -12,8 +12,8 @@ from procodewave.secret_files import withhold_secret_files
 from .deep import find_bugs_deeply
 from .judge import Session, find_bugs
 from .library import Libraries
-from .lookup import answer, uses_of
-from .material import changed_functions, collect, is_test_file
+from .lookup import answer
+from .material import collect
 
 MODES = ('diff', 'context', 'deep')
 _MAXIMUM_DIFF_CHARS = 60_000
@@ -46,14 +46,11 @@ def run_ai_review(repo_root: Path, base: str, head: str, mode: str, model: str =
         notes += graph.not_checked
         is_deep = mode == 'deep'
         material = collect(repo_root, diff, graph, _DEEP_DEPTH if is_deep else 1,
-                           _DEEP_BUDGET_CHARS if is_deep else _CONTEXT_BUDGET_CHARS, has_tests=not is_deep)
+                           _DEEP_BUDGET_CHARS if is_deep else _CONTEXT_BUDGET_CHARS)
         traced = {'functions': len(graph.functions), 'graph_calls': len(graph.calls),
                   'followed_calls': sum(c.certainty != 'uncertain' for c in graph.calls)}
         if is_deep:
             libraries = Libraries(Path(repo_root), get_procodewave_home() / 'cache' / 'libraries')
-            for function in changed_functions(diff, graph):  # places that pass a changed function as a value
-                if not is_test_file(function.file) and not function.name.startswith('__'):
-                    material.parts.append(uses_of(material, function.name))
 
             def fetch(requests: List[str]) -> str:
                 return answer(material, libraries, requests)
