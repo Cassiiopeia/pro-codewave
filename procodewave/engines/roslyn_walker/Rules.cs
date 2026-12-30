@@ -59,7 +59,9 @@ sealed partial class Rules
         if (model.GetDeclaredSymbol(node) is not IMethodSymbol method) return;
         // signature forced from outside
         if (method.IsOverride || ImplementsInterface(method)) return;
-        if (method.Parameters.Any(p => p.Type.Name.EndsWith("EventArgs") || p.Type.Name.EndsWith("Event")
+        // an unknown base or interface may be what forces the signature
+        if (IsPartlyUnknown(method.ContainingType)) return;
+        if (method.Parameters.Any(p => IsEventData(p.Type) || p.Type.Name.EndsWith("EventArgs") || p.Type.Name.EndsWith("Event")
                                        || p.Type.Name.EndsWith("EventData"))) return;
         // subscribed to an event or passed where a void delegate is expected
         var type = node.FirstAncestorOrSelf<TypeDeclarationSyntax>();
@@ -75,6 +77,23 @@ sealed partial class Rules
         if (!(node.DescendantNodes().OfType<AwaitExpressionSyntax>().Any())) return;
         asyncVoids[method] = new Finding("async-void", node.SyntaxTree.FilePath, Functions.Line(returns),
             functions.ByNode.GetValueOrDefault(node)?.id ?? "", name.Text, $"async void {name.Text}");
+    }
+
+    static bool IsEventData(ITypeSymbol type)
+    {
+        for (; type != null; type = type.BaseType)
+            if (type.Name == "EventArgs") return true;
+        return false;
+    }
+
+    static bool IsPartlyUnknown(INamedTypeSymbol type)
+    {
+        if (type == null) return false;
+        if (type.Interfaces.Any(i => i.TypeKind == TypeKind.Error)) return true;
+        for (var parent = type.BaseType; parent != null; parent = parent.BaseType)
+            if (parent.TypeKind == TypeKind.Error && !(parent.Name is "MonoBehaviour" or "ScriptableObject" or "Controller" or "ControllerBase"))
+                return true;
+        return false;
     }
 
     static bool ImplementsInterface(IMethodSymbol method) => method.ContainingType != null && method.ContainingType.AllInterfaces

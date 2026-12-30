@@ -8,7 +8,8 @@ sealed partial class Rules
     static readonly HashSet<string> DisposalNotNeeded = new()
     {
         "MemoryStream", "StringWriter", "StringReader", "Task", "DataTable", "DataSet", "DataView", "HttpClient",
-        "HttpRequestMessage", "HttpResponseMessage", "Timer", "StringContent", "ByteArrayContent", "FormUrlEncodedContent",
+        "HttpRequestMessage", "HttpResponseMessage", "Timer",
+        "CancellationTokenSource", "SemaphoreSlim", "StringContent", "ByteArrayContent", "FormUrlEncodedContent",
     };
     static readonly HashSet<string> FileFactories = new() { "Open", "OpenRead", "OpenWrite", "OpenText", "Create", "CreateText", "AppendText" };
 
@@ -17,6 +18,9 @@ sealed partial class Rules
     {
         if (variable.Initializer == null || variable.Parent?.Parent is not LocalDeclarationStatementSyntax declaration) return;
         if (!declaration.UsingKeyword.IsKind(SyntaxKind.None)) return;
+        // what a program's entry creates ends with the process
+        if (declaration.Parent is GlobalStatementSyntax || declaration.FirstAncestorOrSelf<MethodDeclarationSyntax>()
+                is { Identifier.Text: "Main" } main && main.Modifiers.Any(SyntaxKind.StaticKeyword)) return;
         if (model.GetDeclaredSymbol(variable) is not ILocalSymbol local) return;
         var value = variable.Initializer.Value;
         var created = value is BaseObjectCreationExpressionSyntax ? model.GetTypeInfo(value).Type : OpenedFile(model, value);
@@ -30,7 +34,7 @@ sealed partial class Rules
         // a disposable handed to the constructor may be owned by whoever handed it over
         if (value is BaseObjectCreationExpressionSyntax { ArgumentList: { } list }
             && list.Arguments.Any(a => model.GetTypeInfo(a.Expression).Type?.AllInterfaces.Any(i => i.Name == "IDisposable") == true)) return;
-        var scope = declaration.Parent is GlobalStatementSyntax ? declaration.Parent.Parent : declaration.Parent;
+        var scope = declaration.Parent;
         foreach (var use in scope.DescendantNodes().OfType<IdentifierNameSyntax>().Where(i => i.Identifier.Text == local.Name))
             if (SymbolEqualityComparer.Default.Equals(model.GetSymbolInfo(use).Symbol, local) && LeavesOrIsDisposed(model, use, type.Name.EndsWith("Listener")))
                 return;
@@ -61,6 +65,9 @@ sealed partial class Rules
         if (use.Parent is MemberAccessExpressionSyntax part && part.Expression == use
             && model.GetTypeInfo(part).Type?.AllInterfaces.Any(i => i.Name == "IDisposable") == true
             && part.Parent is not InvocationExpressionSyntax) return true;
+        // x.Exited += ...: the handler may be what closes it
+        if (use.Parent is MemberAccessExpressionSyntax { Parent: AssignmentExpressionSyntax handled } && handled.IsKind(SyntaxKind.AddAssignmentExpression))
+            return true;
         return use.Parent switch
         {
             MemberAccessExpressionSyntax access when access.Expression == use =>

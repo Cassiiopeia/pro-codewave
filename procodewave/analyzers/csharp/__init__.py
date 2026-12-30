@@ -12,7 +12,7 @@ from procodewave.i18n import N_, t
 
 _IGNORE_MARKER = 'pro-codewave:ignore'
 # tests, generated and vendored code get no findings
-_SKIPPED = re.compile(r'(?:^|/)(?:[\w.]*[Tt]ests?|[Tt]est|ThirdParty|third_party|vendor|External|Plugins|Migrations)/'
+_SKIPPED = re.compile(r'(?:^|/)(?:[\w.]*Tests?|tests?|ThirdParty|third_party|vendor|External|Migrations|Assets/Plugins)/'
                       r'|Tests?\.cs$|\.(?:g|g\.i|designer|generated|Designer)\.cs$')
 # on by default: at least 90% right in findings judged by hand on public repositories (#134).
 # The others run only when named in the analyzer option `rules`
@@ -86,6 +86,9 @@ class CSharpAnalyzer(Analyzer):
             if text is None or _IGNORE_MARKER in text or _SKIPPED.search(found['file']):
                 continue
             severity, category, message = _RULES[found['rule']]
+            # a started and forgotten process leaks only a handle
+            if found['name'].startswith('Process '):
+                severity = 'low'
             findings.append(Finding(f'csharp.{found["rule"]}', severity, category, found['file'], found['line'],
                                     t(message, name=found['name']), evidence=found['evidence'], analyzer=self.name))
         return findings

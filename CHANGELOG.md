@@ -31,6 +31,9 @@ Rules alone do not find logic bugs. On the holdout half of the Python test set (
 - Python 2 code is reported as a syntax error.
 - `bandit` 1.7.9 and 1.8.0 on Python 3.14 cannot scan files; the report says `could not scan`.
 
+### Added
+- Call graph engine for JavaScript and TypeScript on the TypeScript language service, with Express, Next.js and React entry points (#136). Not yet shown in the review report.
+
 ## [1.7.0] - 2026-12-30
 ### Fixed
 - The shared call graph trace never ran on Windows: `joern.bat` split the script parameters at `=` (#139).

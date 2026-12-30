@@ -44,8 +44,16 @@ class Sdk:
     root: Path
 
 
+# variables that load other code into dotnet or add files to a build
+_INJECTING_PREFIXES = ('DOTNET_ROOT', 'CORECLR_', 'COR_', 'COREHOST_', 'MSBUILD', 'CUSTOMBEFORE', 'CUSTOMAFTER',
+                       'DIRECTORYBUILD')
+_INJECTING_NAMES = {'DOTNET_STARTUP_HOOKS', 'DOTNET_ADDITIONAL_DEPS', 'DOTNET_SHARED_STORE', 'DOTNET_HOST_PATH'}
+
+
 def _environment() -> Dict[str, str]:
-    return {**os.environ, 'DOTNET_CLI_TELEMETRY_OPTOUT': '1', 'DOTNET_NOLOGO': '1',
+    kept = {name: value for name, value in os.environ.items()
+            if name.upper() not in _INJECTING_NAMES and not name.upper().startswith(_INJECTING_PREFIXES)}
+    return {**kept, 'DOTNET_CLI_TELEMETRY_OPTOUT': '1', 'DOTNET_NOLOGO': '1',
             'DOTNET_SKIP_FIRST_TIME_EXPERIENCE': '1', 'DOTNET_GENERATE_ASPNET_CERTIFICATE': 'false'}
 
 
