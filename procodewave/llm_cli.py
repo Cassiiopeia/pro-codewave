@@ -1,4 +1,6 @@
 """Run an installed agent CLI (claude, codex, copilot) with no way to read files: it judges only the text we send"""
+import json
+import os
 import subprocess
 import tempfile
 from pathlib import Path
@@ -6,9 +8,14 @@ from typing import Callable, List, Optional
 
 from procodewave import llm_copilot
 from procodewave.core.trust import safe_which
+from procodewave.i18n import get_language
 
 CLI_ENGINES = ('claude-cli', 'codex-cli', llm_copilot.COPILOT_ENGINE)
 CLI_TIMEOUT_SECONDS = 900
+# fixed here so that the reviewer's own settings do not change what a review finds (#190)
+CLI_REASONING_EFFORT = 'high'
+CLAUDE_DEFAULT_MODEL = 'claude-sonnet-5-6'  # used when no model is configured
+_CLAUDE_LANGUAGES = {'en': 'english', 'ko': 'korean'}
 # codex: every feature that reads files, runs commands or reaches outside. An unknown flag stops codex (no review),
 # so a version that does not know one of these never runs unrestricted
 _CODEX_DISABLED_FEATURES = ('shell_tool', 'unified_exec', 'shell_snapshot', 'view_image', 'apps', 'plugins',
@@ -32,10 +39,17 @@ def build_command(engine: str, executable: str, model: str) -> List[str]:
         # safe-mode: no hooks, CLAUDE.md or plugins; user settings only (login), never project settings
         args = [executable, '-p', '--safe-mode', '--strict-mcp-config', '--no-session-persistence',
                 '--tools=', '--setting-sources', 'user', '--output-format', 'text']
+        # user settings are still read for the login, so what would change the answer is overridden
+        language = get_language()
+        args += ['--effort', CLI_REASONING_EFFORT, '--settings', json.dumps({
+            'language': _CLAUDE_LANGUAGES.get(language, language), 'outputStyle': 'default',
+            'env': _claude_environment()})]
+        model = model or CLAUDE_DEFAULT_MODEL
     elif engine == 'codex-cli':
         # same for codex: tools off, on top of the read-only sandbox
         args = [executable, 'exec', '--sandbox', 'read-only', '--skip-git-repo-check', '--color', 'never',
-                '--ignore-user-config', '--ignore-rules', '--ephemeral', '-c', 'web_search=disabled']
+                '--ignore-user-config', '--ignore-rules', '--ephemeral', '-c', 'web_search=disabled',
+                '-c', 'model_reasoning_effort=' + CLI_REASONING_EFFORT]
         for feature in _CODEX_DISABLED_FEATURES:
             args += ['--disable', feature]
     else:
@@ -43,10 +57,17 @@ def build_command(engine: str, executable: str, model: str) -> List[str]:
     return args + (['--model', model] if model else [])
 
 
+def _claude_environment() -> dict:
+    """Variables that win over the command line and settings"""
+    return {'CLAUDE_CODE_EFFORT_LEVEL': CLI_REASONING_EFFORT, 'CLAUDE_CODE_DISABLE_AUTO_MEMORY': '1'}
+
+
 def _run(args: List[str], prompt: str, cwd: Optional[str]) -> str:
     # only copilot gets a narrowed environment; the others run as the person's own tool
     is_copilot = Path(args[0]).stem == 'copilot'
     env = llm_copilot.environment(cwd) if is_copilot else None
+    if Path(args[0]).stem == 'claude':
+        env = {**os.environ, **_claude_environment()}
     done = subprocess.run(args, input=prompt, cwd=cwd, env=env, capture_output=True, text=True,
                           encoding='utf-8', errors='replace', timeout=CLI_TIMEOUT_SECONDS)
     answer, errors = llm_copilot.read_events(done.stdout) if is_copilot else (done.stdout, '')

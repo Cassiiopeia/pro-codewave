@@ -3,6 +3,8 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+### Fixed
+- CLI review engines no longer take the reviewer's own settings: `claude-cli` runs with a fixed effort (high), default model (claude-sonnet-5-6, when none is configured), report language and output style, with auto memory off; `codex-cli` runs with a fixed effort. `copilot-cli` still chooses the model itself and offers no effort setting here (#190).
 
 ## [1.10.0] - 2026-12-30
 ### Added

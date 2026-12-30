@@ -27,12 +27,17 @@ class CliEngine(unittest.TestCase):
             self.assertNotIn('--allowedTools', seen['args'])
             self.assertEqual('user', seen['args'][seen['args'].index('--setting-sources') + 1])
             self.assertIn('--safe-mode', seen['args'])
+            # the reviewer's own model, effort and language do not reach the review (#190)
+            self.assertEqual('claude-sonnet-5-6', seen['args'][seen['args'].index('--model') + 1])
+            self.assertEqual('high', seen['args'][seen['args'].index('--effort') + 1])
+            self.assertIn('"language": "english"', seen['args'][seen['args'].index('--settings') + 1])
             self.assertIn('diff', seen['prompt'])
         with self.subTest('codex'):
             result, seen = self.run_engine('codex-cli')
             self.assertTrue(result['llm_used'])
             self.assertEqual('read-only', seen['args'][seen['args'].index('--sandbox') + 1])
             self.assertIn('--ignore-user-config', seen['args'])
+            self.assertIn('model_reasoning_effort=high', seen['args'])
             for feature in ('shell_tool', 'unified_exec', 'code_mode_host'):
                 self.assertIn(feature, seen['args'])
 
