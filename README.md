@@ -65,7 +65,8 @@ Set `NO_COLOR` to any value to turn colors off in the text view, for example `NO
 |---|---|
 | Java · Spring · MyBatis · JSP | SQL injection, XSS, null guards, sibling call asymmetry, SQL ↔ DAO ↔ Controller ↔ screen tracing |
 | Python · JS/TS · Go · Rust | Secrets, risky APIs, TLS verification off, plus installed linters |
-| Kotlin · C/C++ · C# · Dart · PHP · Ruby · Swift · Shell · others | Secrets and common risk patterns (no dedicated analysis) |
+| Kotlin (Android) | Exported components passing outside input to a dangerous call, unsafe WebView settings, leaked screens, `runBlocking` on the main thread, coroutines nothing cancels. Needs an `AndroidManifest.xml`; miss rate not measured |
+| C/C++ · C# · Dart · PHP · Ruby · Swift · Shell · others | Secrets and common risk patterns (no dedicated analysis) |
 
 A change that mixes languages runs every matching analyzer. Java web analysis is picked for Java files, MyBatis/iBatis mapper XML, or repositories with `pom.xml` / a Gradle build file.
 
@@ -73,6 +74,13 @@ A change that mixes languages runs every matching analyzer. Java web analysis is
 
 - These are heuristics: expect false positives and misses. It does not replace a human review.
 - Impact tracing is for Java web projects only.
+- Python 2 code is reported as a syntax error.
+
+### Rules do not find logic bugs
+
+Rules match known patterns. They do not follow what the code is meant to do. On 16 real Python bug fixes (the holdout half of [`bench/`](bench/README.md), not used to choose the rules) the rules found none. In 1.8.0 the judged findings on that half went from 243 to 2 and findings in test files from 2152 to 43, which is less noise, not more bugs found. Both remaining judged findings are wrong. The other half was used for tuning.
+
+To have a change read for logic errors, turn on the [AI review](#llm-review): `pro-codewave review --llm`. How many of these bugs it finds is not measured yet.
 
 ### Accuracy
 
@@ -258,7 +266,7 @@ python -m unittest discover -s tests
 ```
 
 <!-- version-section -->
-## Latest version : v1.7.0 (2026-12-30)
+## Latest version : v1.8.0 (2026-12-30)
 
 [Version history](CHANGELOG.md)
 
