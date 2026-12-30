@@ -76,10 +76,14 @@ def answer(material: Material, libraries: Libraries, requests: List[str],
         if request.startswith('lib:'):
             _, _, rest = request.partition(':')
             package, _, name = rest.partition(':')
-            words = name.split()[0].split('.') if name.strip() else []
-            source = libraries.source(package, words[-1]) if words else ''
-            parts.append(source or f'`{request}`: not found in the library source\n')
-            statuses[request] = 'received' if source else 'not found'
+            if not libraries.paths:
+                source, reason = '', 'not checked: library source is read for Python only'
+            elif not name.strip():
+                source, reason = '', 'ask as lib:package:name'
+            else:
+                source, reason = libraries.source(package, name.split()[0])
+            parts.append(source or f'`{request}`: {reason}\n')
+            statuses[request] = 'received' if source else 'not checked' if reason.startswith('not checked') else 'not found'
         else:
             kind, separator, target = request.partition(':')
             if separator and kind in KINDS and not target.startswith(':'):

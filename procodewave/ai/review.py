@@ -4,6 +4,7 @@ from typing import Any, Dict, List, Tuple
 
 from procodewave.core.diffutil import parse_diff
 from procodewave.core.finding import Finding
+from procodewave.core.settings import load_effective_settings
 from procodewave.diff_reader import get_range_diff_text
 from procodewave.engines import tracers
 from procodewave.repository import get_procodewave_home
@@ -57,7 +58,9 @@ def run_ai_review(repo_root: Path, base: str, head: str, mode: str, model: str =
         traced = {'functions': len(graph.functions), 'graph_calls': len(graph.calls),
                   'followed_calls': sum(c.certainty != 'uncertain' for c in graph.calls)}
         if is_deep:
-            libraries = Libraries(Path(repo_root), get_procodewave_home() / 'cache' / 'libraries')
+            libraries = Libraries(Path(repo_root), get_procodewave_home() / 'cache' / 'libraries', paths,
+                                  is_declared_allowed=load_effective_settings(Path(repo_root))[0]
+                                  .get('library_lookup_declared') is True)
 
             shown = set(material.shown)  # what every suspicion already has
 
