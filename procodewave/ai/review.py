@@ -30,6 +30,16 @@ def _language_of(paths: List[str]) -> str:
     return best if counts[best] else ''
 
 
+def _as_finding(item: Dict[str, Any]) -> Finding:
+    message = f"{item['failing_input']} > {item['actual']} (expected: {item['expected']})"
+    is_unverified = 'unchecked' in item
+    if is_unverified:
+        message = f"Needs checking: {message} | not established: {item['unchecked']}"
+    return Finding(rule_id='ai.needs-check' if is_unverified else 'ai.logic-bug',
+                   severity='info' if is_unverified else item.get('severity', 'medium'), category='defect',
+                   file=item.get('file', ''), line=int(item.get('line') or 0), analyzer='ai', message=message)
+
+
 def run_ai_review(repo_root: Path, base: str, head: str, mode: str, model: str = 'sonnet',
                   engine: str = 'claude-cli') -> Tuple[List[Finding], Dict[str, Any], List[str]]:
     """(findings, usage, notes). The material is read from the working tree, so check out `head` first"""
@@ -63,10 +73,7 @@ def run_ai_review(repo_root: Path, base: str, head: str, mode: str, model: str =
     else:
         found = find_bugs(session, diff, text)
     notes += sorted(libraries.failures) if libraries else []
-    findings = [Finding(rule_id='ai.logic-bug', severity=item.get('severity', 'medium'), category='defect',
-                        file=item.get('file', ''), line=int(item.get('line') or 0), analyzer='ai',
-                        message=f"{item['failing_input']} > {item['actual']} (expected: {item['expected']})")
-                for item in found if item.get('file') in paths or (material and item.get('file') in
+    findings = [_as_finding(item) for item in found if item.get('file') in paths or (material and item.get('file') in
                                                                   {material.graph.functions[i].file for i in material.shown})]
     usage = {**session.usage, **traced, 'material_chars': material.used if material else 0,
              'log': session.log}

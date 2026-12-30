@@ -3,10 +3,12 @@ import ast
 import hashlib
 import json
 import re
+import sys
+import sysconfig
 import urllib.request
 import zipfile
 from pathlib import Path
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Optional, Set, Tuple
 
 _MAXIMUM_BLOCKS = 3
 _MAXIMUM_LINES = 120
@@ -15,6 +17,44 @@ _MAXIMUM_WHEEL_BYTES = 60_000_000
 _INDEX = 'https://pypi.org/pypi'
 _LOCKED = re.compile(r'^name = "([^"]+)"\r?\nversion = "([^"]+)"', re.M)
 _PINNED = re.compile(r'^\s*([A-Za-z0-9_.-]+)(?:\[[^\]]*\])?==([A-Za-z0-9_.!+-]+)', re.M)
+
+
+_STANDARD_LIBRARY_NAMES = ('cpython', 'python', 'stdlib')
+
+
+def _definitions(label: str, text: str, name: str) -> Tuple[List[str], List[str]]:
+    """(definitions called `name`, functions that mention it)"""
+    if name not in text:
+        return [], []
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        return [], []
+    lines = text.splitlines()
+    defined: List[str] = []
+    mentioned: List[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            continue
+        body = lines[node.lineno - 1:node.end_lineno]
+        is_named = node.name == name
+        if not is_named and (isinstance(node, ast.ClassDef) or not any(name in line for line in body)):
+            continue
+        block = f'### library {label}:{node.lineno}\n' + '\n'.join(body[:_MAXIMUM_LINES])
+        (defined if is_named else mentioned).append(block)
+    return defined, mentioned
+
+
+def _standard_library(module: str, name: str) -> str:
+    """Source of this interpreter's standard library (its version may differ from the project's)"""
+    root = Path(sysconfig.get_paths()['stdlib'])
+    files = [root / f'{module}.py', *sorted((root / module).glob('*.py'))] if module not in _STANDARD_LIBRARY_NAMES \
+        else sorted(root.glob('*.py'))
+    defined: List[str] = []
+    for file in files:
+        if file.is_file():
+            defined += _definitions(f'python: {file.name}', file.read_text(encoding='utf-8', errors='ignore'), name)[0]
+    return '\n'.join(defined[:_MAXIMUM_BLOCKS])
 
 
 def _normalized(name: str) -> str:
@@ -69,6 +109,8 @@ class Libraries:
         """Definitions called `name`, otherwise the functions that mention it"""
         if not re.fullmatch(r'[A-Za-z0-9_.-]+', package) or not re.fullmatch(r'\w+', name):
             return ''
+        if package in _STANDARD_LIBRARY_NAMES or package in getattr(sys, 'stdlib_module_names', ()):
+            return _standard_library(package, name)
         wheel = self._wheel(package)
         if not wheel:
             return ''
@@ -78,21 +120,7 @@ class Libraries:
             for member in archive.namelist():
                 if not member.endswith('.py') or '/tests/' in member:
                     continue
-                text = archive.read(member).decode('utf-8', 'replace')
-                if name not in text:
-                    continue
-                lines = text.splitlines()
-                try:
-                    tree = ast.parse(text)
-                except SyntaxError:
-                    continue
-                for node in ast.walk(tree):
-                    if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
-                        continue
-                    body = lines[node.lineno - 1:node.end_lineno]
-                    is_named = node.name == name
-                    if not is_named and (isinstance(node, ast.ClassDef) or not any(name in line for line in body)):
-                        continue
-                    block = f'### library {package}: {member}:{node.lineno}\n' + '\n'.join(body[:_MAXIMUM_LINES])
-                    (defined if is_named else mentioned).append(block)
+                named, using = _definitions(f'{package}: {member}', archive.read(member).decode('utf-8', 'replace'), name)
+                defined += named
+                mentioned += using
         return '\n'.join((defined or mentioned)[:_MAXIMUM_BLOCKS])

@@ -8,6 +8,7 @@ from procodewave.repository_files import read_repository_lines
 from procodewave.secret_files import is_secret_path
 
 _MAXIMUM_FUNCTION_LINES = 120
+_MAXIMUM_WANTED_LINES = 600   # changed or asked for: a cut function cannot be judged
 _MAXIMUM_NEIGHBORS = 8  # callers or callees shown per changed function
 
 
@@ -24,7 +25,10 @@ class Material:
         if function.id in self.shown or is_secret_path(function.file):
             return
         lines = read_repository_lines(self.repo_root, function.file)[function.line - 1:function.end_line]
-        source = '\n'.join(f'{function.line + i:5} {line}' for i, line in enumerate(lines[:_MAXIMUM_FUNCTION_LINES]))
+        limit = _MAXIMUM_WANTED_LINES if role in ('changed', 'requested') else _MAXIMUM_FUNCTION_LINES
+        source = '\n'.join(f'{function.line + i:5} {line}' for i, line in enumerate(lines[:limit]))
+        if len(lines) > limit:
+            source += f'\n      ... {len(lines) - limit} more lines not shown'
         block = f'### {role}: {function.id}  [{function.file}:{function.line}]\n{source}\n'
         if self.used + len(block) > self.budget:
             self.cut += 1
@@ -45,12 +49,22 @@ class Material:
             self.parts.append(f'Possible callers of {function.name}, NOT confirmed (no evidence): '
                               + ', '.join(unsure[:_MAXIMUM_NEIGHBORS]) + '\n')
 
-    def find(self, name: str) -> List[Function]:
-        """A name the model asked for > definitions (full name first, then short name or suffix)"""
-        if name in self.graph.functions:
-            return [self.graph.functions[name]]
-        short = name.split('.')[-1].split('(')[0]
-        return [f for f in self.graph.functions.values() if f.name == short][:3]
+    def find(self, request: str) -> List[Function]:
+        """`name`, `Class.name` or `path/file.py:Class.name` > definitions; a class or file that is named must match"""
+        if request in self.graph.functions:
+            return [self.graph.functions[request]]
+        words = request.split()[0].split('(')[0] if request.strip() else ''
+        path, _, dotted = words.rpartition(':')
+        parts = [p for p in dotted.split('.') if p]
+        if not parts:
+            return []
+        name, qualifiers = parts[-1], parts[:-1]
+        found = [f for f in self.graph.functions.values() if f.name == name and (not path or f.file.endswith(path))]
+        if qualifiers:
+            # `module.function` has no class: fall back to the file name
+            in_class = [f for f in found if f.owner.split('.')[-1] == qualifiers[-1]]
+            found = in_class or [f for f in found if f.file.rsplit('/', 1)[-1] == qualifiers[-1] + '.py']
+        return found[:3]
 
     def text(self) -> str:
         note = f'({self.cut} function(s) left out: size limit)\n' if self.cut else ''
