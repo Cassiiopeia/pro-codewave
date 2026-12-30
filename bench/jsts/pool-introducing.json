@@ -1,0 +1,66 @@
+{
+ "seed": 20270101,
+ "since": "2026-05-01",
+ "recent_from": "2026-11-01",
+ "shallow_since": "2025-09-01",
+ "require_issue": false,
+ "total": 10,
+ "per_repo_max": 3,
+ "candidates_per_repo": 8,
+ "minimum": {
+  "cross-file": 5
+ },
+ "controls": 5,
+ "limits": {
+  "max_files": 15,
+  "max_lines": 500,
+  "max_fix_lines": 80
+ },
+ "pool": [
+  {
+   "owner": "vitejs",
+   "repo": "vite",
+   "tip": "744c1c3c6a98234674b51a081467c4c17e16337f"
+  },
+  {
+   "owner": "vitest-dev",
+   "repo": "vitest",
+   "tip": "872d4b586a3860f78e43c592ec7dcf7702c42cae"
+  },
+  {
+   "owner": "sveltejs",
+   "repo": "svelte",
+   "tip": "1665a76df150702b08d4a0381e9ac31dda0bcef9"
+  },
+  {
+   "owner": "vuejs",
+   "repo": "core",
+   "tip": "c1031d139e39c0fded91ce4a8bb71c7d2b07c5ae"
+  },
+  {
+   "owner": "TanStack",
+   "repo": "query",
+   "tip": "a53dc26b3e50a61a6f7cfd713905603e9dc43c24"
+  },
+  {
+   "owner": "honojs",
+   "repo": "hono",
+   "tip": "e5918fd32b515eae9fdc6660b2213e301ff51aaf"
+  },
+  {
+   "owner": "withastro",
+   "repo": "astro",
+   "tip": "3ecde7aad89fc30c4cf678a70a77bfac866f6360"
+  },
+  {
+   "owner": "colinhacks",
+   "repo": "zod",
+   "tip": "43ef1883df72bf73116cd49c5f9e5be057a6ced1"
+  },
+  {
+   "owner": "prettier",
+   "repo": "prettier",
+   "tip": "40a555ae90e0d2ffd92837c8ab29943ae10b0bb6"
+  }
+ ]
+}

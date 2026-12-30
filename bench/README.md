@@ -58,6 +58,18 @@ request), in the review file. The review file holds holdout answers: keep it out
 half is `python/introducing.json` and `python/truth-tune-introducing.json`; `python/holdout-introducing.sha256`
 fixes the holdout half.
 
+## Java and JavaScript/TypeScript
+
+`java/` and `jsts/` are introducing sets of the same shape, built with `--language java` or `--language jsts`.
+Each also holds 5 `control` changes (merged, not a fix, no later fix on their files, and read by the second
+reader): every finding a tool calls a defect there deserves suspicion, and `score.py` lists them apart. History
+is cloned shallow; `run.py` fetches only the two commits of a case. Only entries a second reading upheld are in:
+
+| set | bug cases | tune / holdout | needing another file | controls |
+|---|---|---|---|---|
+| `java` | 7 | 4 / 3 | 4 | 5 |
+| `jsts` | 10 | 5 / 5 | 3, and 4 `library` | 5 |
+
 ## Truth, written before any run
 
 `python/truth-tune.json` (and a private file for the holdout): one entry per bug case.

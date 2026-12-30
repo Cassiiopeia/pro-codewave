@@ -102,6 +102,17 @@ def table(cases: List[dict], truth: Dict[str, dict], key: dict, checkers: List[D
         for kind, row in sorted(rows.items()):
             lines.append('| {} | {} | {} |'.format(
                 kind, len(row), ' | '.join(str(sum(s in found_by[c] for c in row)) for s in key['setups'])))
+    controls = {c['id'] for c in cases if c['kind'] == 'control'}
+    if controls:
+        # correct code: every finding called false here is noise, a `correct` one needs a second look
+        lines += ['', '| setup | control cases | with a finding | false | correct | unsure or disputed |',
+                  '|---|---|---|---|---|---|']
+        for setup, ran in key['setups'].items():
+            mine = [i for i, setups in key['findings'].items() if setup in setups and case_of.get(i) in controls]
+            counts = Counter(agreed.get(i, 'disputed') for i in mine)
+            lines.append('| {} | {} | {} | {} | {} | {} |'.format(
+                setup, len(controls.intersection(ran)), len({case_of[i] for i in mine}), counts['false'],
+                counts['correct'], counts['unsure'] + counts['disputed']))
     lines += ['', 'Excluded bug cases (truth not upheld): ' + (', '.join(excluded) or 'none')]
     lines += ['', 'Disputed findings: ' + (', '.join(sorted(disputed)) or 'none')]
     return '\n'.join(lines) + '\n'

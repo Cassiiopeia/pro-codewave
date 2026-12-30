@@ -1,0 +1,32 @@
+{
+ "astro-18562": {
+  "file": "packages/integrations/cloudflare/src/entrypoints/image-passthrough-endpoint.ts",
+  "function": "GET",
+  "failing_input": "a browser revalidating /_image of a local image with If-None-Match gets 404 on Cloudflare passthrough",
+  "scope": "library"
+ },
+ "query-12926": {
+  "file": "packages/vue-query/src/queryClient.ts",
+  "function": "invalidateQueries",
+  "failing_input": "vue-query invalidateQueries(() => ({queryKey: [\"a\"]})) invalidates every query",
+  "scope": "cross-file"
+ },
+ "svelte-19394": {
+  "file": "packages/svelte/src/compiler/phases/1-parse/state/tag.js",
+  "function": "special",
+  "failing_input": "{@const a = b /* note */}: the declaration range takes in the comment",
+  "scope": "cross-file"
+ },
+ "svelte-19645": {
+  "file": "packages/svelte/src/internal/client/runtime.js",
+  "function": "schedule_possible_effect_self_invalidation",
+  "failing_input": "an effect that reads and writes a state also read by a rendered derived stops after its first run",
+  "scope": "local"
+ },
+ "vite-24421": {
+  "file": "packages/vite/src/node/commandLock.ts",
+  "function": "scanCommandLocks",
+  "failing_input": "on Windows a stale lock whose pid now belongs to a process that cannot be inspected keeps the lock alive",
+  "scope": "library"
+ }
+}

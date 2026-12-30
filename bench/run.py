@@ -20,7 +20,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from build_set import is_source  # noqa: E402
-from gitio import clone, git  # noqa: E402
+from gitio import clone, fetch_commits, git  # noqa: E402
 
 _ROOT = Path(__file__).resolve().parent.parent
 _COMMITTER = ['-c', 'user.name=bench', '-c', 'user.email=bench@localhost', '-c', 'commit.gpgsign=false']
@@ -53,7 +53,11 @@ def _clear(workspace: Path) -> None:
 
 def materialize(case: dict, clones: Path, workspace: Path) -> None:
     git(workspace, 'init', '--quiet')
-    repo = clone(case['owner'], case['repo'], clones)
+    # an introducing case needs two trees only; taking a fix back also needs the range between them
+    if case['mode'] == 'introducing':
+        repo = fetch_commits(case['owner'], case['repo'], clones, [case['base'], case['head']])
+    else:
+        repo = clone(case['owner'], case['repo'], clones)
     _export(repo, case['base'], workspace)
     _commit(workspace, 'base')
     if case['mode'] == 'reverse-fix':
