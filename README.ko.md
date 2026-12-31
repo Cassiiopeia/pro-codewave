@@ -201,11 +201,15 @@ ESLint 와 Cargo Clippy 는 분석 대상 프로젝트의 코드(`eslint.config.
 | `claude-cli` | 로그인된 Claude Code | diff 만 전송, 도구 없이 실행 |
 | `codex-cli` | 로그인된 Codex (0.177.4 로 확인) | diff 만 전송, 파일·명령 도구 끔 |
 
+`api` 엔진의 기본 모델은 `claude-sonnet-5-6`(provider `anthropic`, 기본값) 또는 `gpt-6.2-sol`(provider `openai`)이고, `pro-codewave config set llm.model <이름>` 이나 `--llm-model <이름>` 으로 바꿉니다.
+
 `copilot-cli` 는 GitHub Copilot 로그인을 쓰며 API 키가 필요 없습니다: [GitHub Actions 에서 Copilot 사용](#github-actions-에서-copilot-사용).
 
 아래의 직접 읽기를 켜지 않는 한, 어느 엔진도 저장소나 이 PC 의 파일을 열 수 없습니다. 비밀이 담기는 파일(`.env`, 키·인증 파일)은 전송에서 뺍니다.
 
 ### 코드를 직접 읽기 (`claude-cli`, 기본은 꺼짐)
+
+지금은 `claude-cli` 만 됩니다. `api`·`codex-cli`·`copilot-cli` 는 지금처럼 diff 만으로 리뷰하고 보고서 끝줄에 그렇게 적습니다. 다음 판에서 모든 엔진이 읽습니다.
 
 `pro-codewave config set llm.read_code true --global` 로 켜면 Claude 가 답하기 전에 파일을 직접 엽니다. 저장소 설정으로는 켤 수 없습니다.
 
@@ -227,7 +231,7 @@ ESLint 와 Cargo Clippy 는 분석 대상 프로젝트의 코드(`eslint.config.
 - JavaScript/TypeScript 에서는 차이가 없었습니다.
 - **diff 보다 훨씬 많은 코드가 모델로 전송됩니다.**
 - 입력 토큰은 약 30배(대부분 캐시), 시간은 변경 하나에 약 100초(최대 약 4분)입니다.
-- Windows 에서는 폴더 경계를 아직 확인하지 않아 쓰지 않습니다.
+- 폴더 경계는 운영체제 샌드박스가 아니라 Claude Code 의 권한 검사에 의존합니다. macOS 와 Windows 의 실제 Claude Code 로 확인했습니다.
 - 읽지 못하면(사용자 Claude 설정이 필요한 로그인, 사용 한도, 오래된 판) diff 만으로 리뷰하고 마지막 줄에 이유를 적습니다.
 
 ## GitHub Action

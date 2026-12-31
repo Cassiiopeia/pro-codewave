@@ -3,7 +3,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Tuple
 
 from procodewave import llm_api
-from procodewave.i18n import N_
+from procodewave.i18n import N_, t
 from procodewave.llm_cli import CLI_EFFORTS, call_cli, used_model
 from procodewave.llm_copilot import COPILOT_ENGINE
 
@@ -80,8 +80,10 @@ class Engine:
             raise ValueError('messages must start with a system message followed by a user message')
         if self.spec.name == API_ENGINE:
             model = model or llm_api.default_model(self._provider)
-            text, usage = llm_api.send(self._provider, model, self._api_key, self._base_url, messages, self._http_post)
-            return Reply(text, {**usage, 'model': model, 'effort': ''})
+            text, usage, is_cut = llm_api.send(self._provider, model, self._api_key, self._base_url, messages,
+                                               self._http_post)
+            note = t('the answer was cut at the output limit, so findings may be missing') if is_cut else ''
+            return Reply(text, {**usage, 'model': model, 'effort': ''}, note)
         used: Dict[str, str] = {}
         text = call_cli(self.spec.name, model, messages[0]['text'], _as_one_prompt(messages[1:]), self._repo_root,
                         self._runner, effort, used)

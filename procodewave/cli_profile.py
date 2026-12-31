@@ -118,6 +118,10 @@ def _cmd_config_key(args: argparse.Namespace) -> int:
         notice = llm_copilot.training_notice_once(user_config_path().parent)
         if notice:
             print(notice)
+    if args.key == "llm.read_code" and value is True:
+        print(t("[procodewave] claude-cli now sends the contents of the files it reads to the model, not only the "
+                "changed lines. Turn off: `pro-codewave config set llm.read_code false --global`"))
+        return 0
     if args.is_global:
         print(t("[procodewave] The same key in a repository's .pro-codewave config takes precedence"))
     return 0

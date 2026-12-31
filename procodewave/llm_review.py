@@ -12,7 +12,6 @@ from procodewave.i18n import N_, t
 from procodewave import llm_api
 from procodewave.core.redact import Redactor
 from procodewave.llm_cli import call_cli, used_effort, used_model
-from procodewave import llm_read
 from procodewave.llm_read import CHANGE_FILE, ReadingUnavailable, ask_reading
 from procodewave.secret_files import withhold_secret_files
 
@@ -199,6 +198,10 @@ def _fallback_markdown(static_report_md: str, meta: dict, reason: str) -> str:
     ])
 
 
+def _default_model(provider: str) -> str:
+    return OPENAI_DEFAULT_MODEL if (provider or "").lower() == "openai" else ANTHROPIC_DEFAULT_MODEL
+
+
 def _reviewed_with(engine: str, provider: str, model: str, effort: str = "") -> str:
     """Which engine, model and effort answered"""
     if engine == "api":
@@ -214,8 +217,6 @@ def _reviewed_with(engine: str, provider: str, model: str, effort: str = "") -> 
 def _review_reading(code_copy: Callable, redactor: Redactor, diff: str, user: str, max_diff_chars: int,
                     model: str, effort: str, repo_root: Optional[str]) -> Tuple[str, int]:
     """(answer, files read) from a throwaway copy that is removed whatever happens"""
-    if not llm_read.is_checked_system():
-        raise ReadingUnavailable(t("not checked on Windows yet"))
     with tempfile.TemporaryDirectory(prefix="procodewave-code-") as folder:
         code_copy(Path(folder), redactor)
         prompt = system_prompt() + "\n\n" + user + t(_READING)
@@ -250,12 +251,15 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
             "defect_count": 0, "security_count": 0, "llm_used": False,
         }
     used: Dict[str, str] = {}
+    cut_note = ""
     try:
         safe_diff, safe_report, _ = withhold_secret_files(diff_text or "", static_report_md)
         user = _build_user_message(redactor.clean(safe_diff), safe_report, meta, max_diff_chars)
         read_note = ""
         text = ""
-        if code_copy and engine == "claude-cli":
+        if code_copy and engine != "claude-cli":
+            read_note = t("code not read directly: this engine reviews from the diff only")
+        elif code_copy:
             try:
                 text, files_read = _review_reading(code_copy, redactor, redactor.clean(safe_diff), user,
                                                    max_diff_chars, model, effort, repo_root)
@@ -269,19 +273,26 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
         if not text:
             if engine == "api":
                 turns = [{"role": "system", "text": system_prompt()}, {"role": "user", "text": user}]
-                text, _ = llm_api.send(provider, model, api_key, base_url, turns,
-                                       http_post or llm_api.default_http_post)
+                text, _, is_cut = llm_api.send(provider, model, api_key, base_url, turns,
+                                               http_post or llm_api.default_http_post)
+                if is_cut:
+                    cut_note = t("the answer was cut at the output limit, so findings may be missing")
             else:
                 text = call_cli(engine, model, system_prompt(), user, repo_root, cli_runner, effort, used)
         md = redactor.clean(_normalize_markdown(text))
         md += "\n" + _reviewed_with(engine, provider, model, used.get("effort", "")) + "\n"
-        if read_note:
-            md += "_" + read_note + "_\n"
+        md += "".join("_" + note + "_\n" for note in (read_note, cut_note) if note)
     except Exception as e:  # noqa: BLE001 - contract: never raise
-        reason = t("LLM call failed: {error}", error=type(e).__name__)
+        if isinstance(e, llm_api.ModelUnavailable):
+            # the model name only: the provider's message can carry the address
+            reason = redactor.clean(t("the model {model} is no longer served, set another with `llm.model`",
+                                      model=model or llm_api.default_model(provider)))
+        else:
+            reason = t("LLM call failed: {error}", error=type(e).__name__)
+        reason = "; ".join(filter(None, [reason, cut_note]))
         return {
             "markdown": _fallback_markdown(static_report_md, meta, reason),
-            "defect_count": 0, "security_count": 0, "llm_used": False,
+            "defect_count": 0, "security_count": 0, "llm_used": False, "failure_reason": reason,
         }
     return {
         "markdown": md,

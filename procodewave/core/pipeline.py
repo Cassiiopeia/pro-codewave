@@ -267,5 +267,6 @@ def _add_llm_review(repo_root: Path, head: str, diff: str, changed: List[str], m
     if llm.get('llm_used'):
         return llm, str(llm.get('markdown') or static_md)
     notes.append(t('LLM call failed; static results only'))
+    notes.append(str(llm.get('failure_reason') or ''))
     notes.extend(llm_copilot.failure_note(f.exit_code, f.error_output) for f in failures)
     return llm, render()

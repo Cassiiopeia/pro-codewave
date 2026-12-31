@@ -203,11 +203,15 @@ ESLint and Cargo Clippy execute code from the project they analyze (`eslint.conf
 | `claude-cli` | logged-in Claude Code | sends the diff only; runs with no tools |
 | `codex-cli` | logged-in Codex (tested with 0.177.4) | sends the diff only; file and command tools turned off |
 
+The `api` engine uses `claude-sonnet-5-6` (provider `anthropic`, the default) or `gpt-6.2-sol` (provider `openai`); set another with `pro-codewave config set llm.model <name>` or `--llm-model <name>`.
+
 `copilot-cli` uses your GitHub Copilot sign-in and needs no API key: see [Copilot in GitHub Actions](#copilot-in-github-actions).
 
 Unless you turn on reading (below), no engine can open files of the repository or of your computer. Files that usually hold secrets (`.env`, key and credential files) are left out of what is sent.
 
 ### Reading the code itself (`claude-cli`, off by default)
+
+For now only `claude-cli` can do this: `api`, `codex-cli` and `copilot-cli` review from the diff as before, and the last line of the report says so. Reading with every engine comes in the next version.
 
 `pro-codewave config set llm.read_code true --global` lets Claude open files before it answers. A repository's config cannot turn it on.
 
@@ -229,7 +233,7 @@ Unless you turn on reading (below), no engine can open files of the repository o
 - No difference was seen on JavaScript/TypeScript.
 - **Much more of your code is sent to the model than the diff.**
 - About 30 times the input tokens (mostly cached) and about 100 seconds per change, up to about 4 minutes.
-- Not used on Windows yet: the folder boundary has not been checked there.
+- The folder boundary rests on Claude Code's own permission check, not on an operating system sandbox. It was checked with real Claude Code on macOS and Windows.
 - If it cannot read (a login that needs your Claude settings, a usage limit, an old version), the review is made from the diff and the last line says why.
 
 ## GitHub Action
