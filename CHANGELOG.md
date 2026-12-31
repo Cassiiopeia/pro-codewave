@@ -4,10 +4,13 @@
 
 ## [Unreleased]
 ### Fixed
-- AI review with an API key failed for everyone who had not set a model: the default `claude-sonnet-4-5` was retired on the Anthropic API on 2026-11-30, and the report kept the rule results only. The `api` engine's defaults are now `claude-sonnet-5-6` and `gpt-6.2-sol` (`gpt-4.1` shuts down on 2027-01-14) (#200).
-- A model the provider no longer serves is named in the report, with the setting to change (`llm.model`). An answer cut at the output limit is said in the report.
 - `api` engine: a server set with `llm.base_url` is used without an API key, and no empty `Authorization` header is sent. `llm-provider: openai-compatible` works as `openai`, as the Action input says (#198).
 - A CLI engine that is sent a conversation separates the turns with a mark made for that conversation, so reviewed code cannot pretend to be an earlier reply (#198).
+
+## [1.11.0] - 2026-12-31
+### Fixed
+- AI review with an API key failed for everyone who had not set a model: the default `claude-sonnet-4-5` was retired on the Anthropic API on 2026-11-30, and the report kept the rule results only. The `api` engine's defaults are now `claude-sonnet-5-6` and `gpt-6.2-sol` (`gpt-4.1` shuts down on 2027-01-14) (#200).
+- A model the provider no longer serves is named in the report, with the setting to change (`llm.model`). An answer cut at the output limit is said in the report.
 
 ### Changed
 - Price of the default models per million input/output tokens, as documented on 2026-12-31: Anthropic $3/$15 before, $2/$10 now; OpenAI $2/$8 before, $2/$10 now. The new models think before answering and that is billed as output, so a review can use more output tokens; the output limit is 16000 (was 8000). Set another model with `llm.model`.
