@@ -113,7 +113,7 @@ def control_candidates(config: dict, clones: Path, language: str) -> List[dict]:
         merged = build_set.pull_requests(repo, entry['tip'], config['since'])
         for change in rng.sample(merged, len(merged)):
             # old enough for a fix to have followed
-            if change['date'] >= config.get('recent_from', '9999') or \
+            if change['date'] >= config.get('controls_before', config.get('recent_from', '9999')) or \
                     build_set.classify(repo, change, config['limits'], language) != 'ordinary':
                 continue
             rows = build_set._numstat(repo, change['parent'], change['commit'])

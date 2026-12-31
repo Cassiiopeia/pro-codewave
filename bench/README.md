@@ -58,6 +58,9 @@ request), in the review file. The review file holds holdout answers: keep it out
 half is `python/introducing.json` and `python/truth-tune-introducing.json`; `python/holdout-introducing.sha256`
 fixes the holdout half.
 
+The holdout half also holds 4 `control` changes (merged before 2026-11, not a fix, no later fix on their files, read
+by a second session), so wrong findings can be counted there. The tune half has none.
+
 ## Java and JavaScript/TypeScript
 
 `java/` and `jsts/` are introducing sets of the same shape, built with `--language java` or `--language jsts`.

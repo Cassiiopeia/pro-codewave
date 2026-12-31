@@ -4,6 +4,8 @@
  "total": 20,
  "per_repo_max": 4,
  "candidates_per_repo": 8,
+ "controls": 4,
+ "controls_before": "2026-11-01",
  "minimum": {
   "cross-file": 5,
   "library": 5
