@@ -317,7 +317,9 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
         user = _build_user_message(redactor.clean(safe_diff), safe_report, meta, max_diff_chars)
         read_note = ""
         text = ""
-        if code_copy and engine == "claude-cli":
+        if code_copy and engine != "claude-cli":
+            read_note = t("code not read directly: this engine reviews from the diff only")
+        elif code_copy:
             try:
                 text, files_read = _review_reading(code_copy, redactor, redactor.clean(safe_diff), user,
                                                    max_diff_chars, model, effort, repo_root)

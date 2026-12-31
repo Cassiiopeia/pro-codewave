@@ -207,6 +207,8 @@ ESLint 와 Cargo Clippy 는 분석 대상 프로젝트의 코드(`eslint.config.
 
 ### 코드를 직접 읽기 (`claude-cli`, 기본은 꺼짐)
 
+지금은 `claude-cli` 만 됩니다. `api`·`codex-cli`·`copilot-cli` 는 지금처럼 diff 만으로 리뷰하고 보고서 끝줄에 그렇게 적습니다. 다음 판에서 모든 엔진이 읽습니다.
+
 `pro-codewave config set llm.read_code true --global` 로 켜면 Claude 가 답하기 전에 파일을 직접 엽니다. 저장소 설정으로는 켤 수 없습니다.
 
 **읽는 것.** 검토하는 커밋(또는 인덱스·작업 트리)의 추적 중인 글 파일을, 비밀 파일·링크를 빼고 비밀값을 가려 임시로 복사한 것입니다. 그 폴더 안의 `Read`·`Grep`·`Glob` 만 쓰고, 복사본은 끝나면 지웁니다.

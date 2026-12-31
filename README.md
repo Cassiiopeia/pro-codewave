@@ -209,6 +209,8 @@ Unless you turn on reading (below), no engine can open files of the repository o
 
 ### Reading the code itself (`claude-cli`, off by default)
 
+For now only `claude-cli` can do this: `api`, `codex-cli` and `copilot-cli` review from the diff as before, and the last line of the report says so. Reading with every engine comes in the next version.
+
 `pro-codewave config set llm.read_code true --global` lets Claude open files before it answers. A repository's config cannot turn it on.
 
 **What it reads.** A temporary copy of the tracked text files of the reviewed commit (or index, or working tree), without secret files and links and with secret values masked. Only `Read`, `Grep` and `Glob` inside that folder; the copy is removed afterwards.
