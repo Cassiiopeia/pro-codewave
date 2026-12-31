@@ -6,9 +6,9 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 
 from procodewave.core.redact import mask_patterns
+from procodewave.engine_table import COPILOT_ENGINE  # noqa: F401 - callers of the Copilot rules use it
 from procodewave.i18n import N_, t
 
-COPILOT_ENGINE = 'copilot-cli'
 _SETTINGS_URL = 'https://github.com/settings/copilot'
 TRAINING_NOTICE = N_('Copilot on a personal plan: GitHub may use this content to train its models unless you turn '
                      'that off at {url}. In an organization repository the usage is billed to the organization.')

@@ -7,6 +7,9 @@
 - `api` engine: a server set with `llm.base_url` is used without an API key, and no empty `Authorization` header is sent. `llm-provider: openai-compatible` works as `openai`, as the Action input says (#198).
 - A CLI engine that is sent a conversation separates the turns with a mark made for that conversation, so reviewed code cannot pretend to be an earlier reply (#198).
 
+### Changed
+- Without an API key the report now says how to set one up. Internal: every engine name and what each engine needs, costs and where it runs is in one table (#198).
+
 ## [1.11.0] - 2026-12-31
 ### Fixed
 - AI review with an API key failed for everyone who had not set a model: the default `claude-sonnet-4-5` was retired on the Anthropic API on 2026-11-30, and the report kept the rule results only. The `api` engine's defaults are now `claude-sonnet-5-6` and `gpt-6.2-sol` (`gpt-4.1` shuts down on 2027-01-14) (#200).

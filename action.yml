@@ -52,7 +52,7 @@ inputs:
     description: Download Joern and build call-graph index (needs Java)
     default: 'false'
   llm-engine:
-    description: "api (needs llm-api-key) | copilot-cli (no key; the calling workflow needs `copilot-requests: write`; model chosen by Copilot; skipped on fork pull requests)"
+    description: "api (needs llm-api-key, or llm-base-url for a server without one) | copilot-cli (no key; the calling workflow needs `copilot-requests: write`; model chosen by Copilot; skipped on fork pull requests)"
     default: api
   copilot-organization-billing:
     description: "'true' lets copilot-cli run in an organization repository, where the usage is billed to the organization"
