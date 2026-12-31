@@ -11,6 +11,8 @@ from .profile import normalize_analyzers
 TRUST_FLAG = '--trust-repo-config'
 # allowlist: what a repository config may set. Everything else (cmd, LLM connection etc.) is dropped
 REPO_LLM_KEYS = ('model', 'max_diff_chars')
+# not taken from a repository even with the trust flag: it decides how much of the code leaves the computer
+ALWAYS_USER_LLM_KEYS = ('read_code',)
 REPO_ANALYZER_OPTIONS = ('config', 'exts', 'severity', 'category', 'timeout', 'append_files')
 
 
@@ -22,6 +24,24 @@ def is_user_only(key: str, value: Any) -> bool:
     if name == 'provider' and str(value).lower() == 'none':
         return False
     return name not in REPO_LLM_KEYS
+
+
+def drop_always_user_keys(data: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
+    """A copy of a trusted repository config without the keys only a user may set, plus their names"""
+    clean = dict(data)
+    found: List[str] = []
+    if isinstance(clean.get('llm'), dict):
+        found += [f'llm.{name}' for name in clean['llm'] if name in ALWAYS_USER_LLM_KEYS]
+        clean['llm'] = {k: v for k, v in clean['llm'].items() if k not in ALWAYS_USER_LLM_KEYS}
+    if isinstance(clean.get('paths'), dict):
+        paths = {}
+        for prefix, sub in clean['paths'].items():
+            if isinstance(sub, dict):
+                sub, nested = drop_always_user_keys(sub)
+                found += nested
+            paths[prefix] = sub
+        clean['paths'] = paths
+    return clean, sorted(set(found))
 
 
 def _restrict_analyzers(specs: Any, found: List[str]) -> List[Dict[str, Any]]:
