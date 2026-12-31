@@ -3,6 +3,13 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+### Fixed
+- AI review with an API key failed for everyone who had not set a model: the default `claude-sonnet-4-5` was retired on the Anthropic API on 2026-11-30, and the report kept the rule results only. The `api` engine's defaults are now `claude-sonnet-5-6` and `gpt-6.2-sol` (`gpt-4.1` shuts down on 2027-01-14) (#200).
+- A model the provider no longer serves is named in the report, with the setting to change (`llm.model`). An answer cut at the output limit is said in the report.
+
+### Changed
+- Price of the default models per million input/output tokens, as documented on 2026-12-31: Anthropic $3/$15 before, $2/$10 now; OpenAI $2/$8 before, $2/$10 now. The new models think before answering and that is billed as output, so a review can use more output tokens; the output limit is 16000 (was 8000). Set another model with `llm.model`.
+
 ### Added
 - `llm.read_code` (user settings only, off unless set; `claude-cli` only): claude may read the code itself before answering, so a large change is no longer limited to the diff that fits. It gets a temporary copy of the tracked text files of the reviewed commit, index or working tree, without secret files and links and with secret values masked, and only the `Read`, `Grep` and `Glob` tools inside that folder; no settings files are read. The copy is removed afterwards. If reading fails (old claude, a login that needs the user settings, time or usage limit) the review is made from the diff and says so. The folder boundary was checked with real Claude Code on macOS and Windows. A repository config cannot turn it on, also with `--trust-repo-config`. On 25 changes with a real bug, not used to build it: 15.0 found from the diff, 19.5 with reading (average of two runs); about 30 times the input tokens and about 100 seconds per change. It still misses bugs, and a change without a bug can get more findings (see the README). Other engines review from the diff as before; reading with every engine comes next. Much more of your code is sent to the model, and many more input tokens are used (#182).
 
