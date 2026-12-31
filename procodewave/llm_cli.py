@@ -6,7 +6,7 @@ import tempfile
 from pathlib import Path
 from typing import Callable, List, Optional
 
-from procodewave import llm_copilot
+from procodewave import llm_api, llm_copilot
 from procodewave.core.trust import safe_which
 from procodewave.i18n import get_language
 
@@ -16,7 +16,7 @@ CLI_TIMEOUT_SECONDS = 1800  # xhigh took 5 minutes on a 120k character diff
 CLI_REASONING_EFFORT = 'xhigh'  # lowered with the `llm.effort` setting
 CLI_EFFORTS = ('low', 'medium', 'high', 'xhigh')
 _CODEX_FALLBACK_EFFORT = 'high'  # for codex models that do not take xhigh
-CLAUDE_DEFAULT_MODEL = 'claude-sonnet-5-6'  # used when no model is configured
+CLAUDE_DEFAULT_MODEL = llm_api.ANTHROPIC_DEFAULT_MODEL  # used when no model is configured
 _CLAUDE_LANGUAGES = {'en': 'english', 'ko': 'korean'}
 # a model name of ours means nothing to these, so their own default stays
 _CLAUDE_OTHER_PROVIDERS = ('CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY',

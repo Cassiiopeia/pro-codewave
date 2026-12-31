@@ -3,6 +3,9 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+### Fixed
+- `api` engine: a server set with `llm.base_url` is used without an API key, and no empty `Authorization` header is sent. `llm-provider: openai-compatible` works as `openai`, as the Action input says (#198).
+- A CLI engine that is sent a conversation separates the turns with a mark made for that conversation, so reviewed code cannot pretend to be an earlier reply (#198).
 
 ## [1.11.0] - 2026-12-31
 ### Fixed

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 from procodewave.core.trust import environment_for_tools
 from procodewave.i18n import get_language, t
+from procodewave import llm_api
 from procodewave.llm_copilot import COPILOT_ENGINE
 from procodewave.github_context import _git
 
@@ -20,9 +21,9 @@ def _llm_key(provider: str) -> str:
 
 def run_review(root: str, base: str, head: str, md: str, meta: Dict[str, Any],
                provider: str, model: str, base_url: str, count: int) -> Dict[str, Any]:
-    """LLM review with an API key, static results only without one."""
+    """LLM review with an API key or a server address, static results only without either."""
     key = _llm_key(provider)
-    if not key:
+    if not llm_api.is_reachable(key, base_url):
         return {"markdown": md, "defect_count": count, "security_count": 0, "llm_used": False}
     from pathlib import Path
     from procodewave.diff_reader import get_range_diff_text
@@ -73,7 +74,7 @@ def _core_run(a, root: str, base: str, head: str, meta: Dict[str, Any]):
     else:
         key = _llm_key(a.llm_provider)
         opts = {"provider": a.llm_provider, "model": a.llm_model, "api_key": key,
-                "base_url": a.llm_base_url} if key else None
+                "base_url": a.llm_base_url} if llm_api.is_reachable(key, a.llm_base_url) else None
     return core_review(Path(root), base, head, profile_path=a.profile or None, is_config_trusted=a.trust_repo_config == "true",
                        should_use_llm=bool(opts), llm_opts=opts, meta=meta, link_base=_link_base(meta, head))
 

@@ -201,7 +201,7 @@ ESLint 와 Cargo Clippy 는 분석 대상 프로젝트의 코드(`eslint.config.
 | `claude-cli` | 로그인된 Claude Code | diff 만 전송, 도구 없이 실행 |
 | `codex-cli` | 로그인된 Codex (0.177.4 로 확인) | diff 만 전송, 파일·명령 도구 끔 |
 
-`api` 엔진의 기본 모델은 `claude-sonnet-5-6`(provider `anthropic`, 기본값) 또는 `gpt-6.2-sol`(provider `openai`)이고, `pro-codewave config set llm.model <이름>` 이나 `--llm-model <이름>` 으로 바꿉니다.
+`api` 엔진의 기본 모델은 `claude-sonnet-5-6`(provider `anthropic`, 기본값) 또는 `gpt-6.2-sol`(provider `openai`)이고, `pro-codewave config set llm.model <이름>` 이나 `--llm-model <이름>` 으로 바꿉니다. 로컬 모델을 포함한 OpenAI 호환 서버는 provider 를 `openai`, 주소를 `llm.base_url`(사용자 설정이나 `--llm-base-url`, 저장소 설정은 안 됨), 모델을 `llm.model` 에 넣습니다. 이때는 API 키가 없어도 됩니다.
 
 `copilot-cli` 는 GitHub Copilot 로그인을 쓰며 API 키가 필요 없습니다: [GitHub Actions 에서 Copilot 사용](#github-actions-에서-copilot-사용).
 

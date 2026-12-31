@@ -9,7 +9,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from procodewave import i18n
 from procodewave.i18n import t
 from procodewave.core.settings import resolve_language
-from procodewave import llm_copilot
+from procodewave import llm_api, llm_copilot
 from procodewave.github_api import MARKER, select_sticky, truncate_body, make_api, make_api_from_environment, _paginate, post_comment, post_issue  # noqa: F401
 from procodewave.github_context import ZERO_SHA, PR_EVENTS, _git, _prev_ref, resolve_range, _append_file  # noqa: F401
 from procodewave.github_core import _llm_key, run_review, _commit_meta, _core_available, _core_run, _core_review_dict, _publish_extras, run_check  # noqa: F401
@@ -197,7 +197,7 @@ def _post_check_report(a, api, check: Callable, mode: str, payload, repo, root, 
     footer = "\n\n---\n" + t("_Range: `{range}`_", range=f"{base[:12]}..{head[:12]}")
     heading = t("## ProCodeWave review (findings: {count})", count=count)
     total = count
-    if mode == "comment" and _llm_key(a.llm_provider):
+    if mode == "comment" and llm_api.is_reachable(_llm_key(a.llm_provider), a.llm_base_url):
         md, heading, total = _llm_comment(a, payload, repo, root, base, head, md, count)
 
     if mode == "comment":
