@@ -7,9 +7,10 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
-from procodewave import llm_cli, llm_read, llm_review
+from procodewave import code_reader, llm_cli, llm_read, llm_review, review_session
 from procodewave.core.redact import Redactor
 from procodewave.core.settings import load_effective_settings
 
@@ -55,6 +56,7 @@ class CliEngine(unittest.TestCase):
                 self.assertEqual(['app.py'], sorted(p.name for p in copy.rglob('*') if p.is_file()), source)
                 self.assertNotIn(token, (copy / 'app.py').read_text())
             self.assertTrue(is_link_made or os.name == 'nt')
+            self.check_code_reader(repo, token)
             # the tools are the three readers and no settings file can widen them
             seen = []
 
@@ -112,6 +114,46 @@ class CliEngine(unittest.TestCase):
                                               code_copy=lambda folder, redactor: None)
         self.assertTrue(result['llm_used'])
         self.assertIn('code not read directly: usage limit', result['markdown'])
+
+    def check_code_reader(self, repo, token):
+        """Requests in text: only reviewed files, masked, capped; the rounds end with a review"""
+        reader = code_reader.CodeReader(repo, 'HEAD', Redactor())
+        requests, unknown = code_reader.parse_requests(
+            'READ app.py 1-5\nREAD ../outside.txt\nREAD /etc/passwd\nREAD .env\nREAD link.txt\nFIND CANARY\n'
+            'FIND token\nLIST .\nplease show me everything')
+        self.assertEqual(['please show me everything'], unknown)
+        answer = reader.answer(requests)
+        for hidden in (token, 'CANARY_OUTSIDE', 'value-of-the-env-file', 'root:'):
+            self.assertNotIn(hidden, answer)
+        self.assertEqual({'app.py'}, reader.read_paths)
+        self.assertEqual(4, answer.count('no such file'))
+        self.assertIn('FIND CANARY:\nno match', answer)
+        # shapes weak models use, a range outside the file, a huge number and a long line
+        (repo / 'long.py').write_text('x = "' + 'a' * 400 + '"\n')
+        shapes = code_reader.CodeReader(repo, llm_read.WORKING, Redactor())
+        for written in ('app.py:1-5', 'app.py:1', './app.py', '.\\app.py'):
+            self.assertIn('READ app.py 1-1:', shapes.answer([code_reader.Request('READ', written)]), written)
+        for written in ('app.py 9', 'app.py 5-2'):
+            self.assertIn('has 1 lines', shapes.answer([code_reader.Request('READ', written)]), written)
+        self.assertIn('no such file', shapes.answer([code_reader.Request('READ', 'app.py ' + '9' * 5000)]))
+        self.assertIn('line cut', shapes.answer([code_reader.Request('READ', 'long.py')]))
+        self.assertIn('line cut', shapes.answer([code_reader.Request('FIND', 'aaa')]))
+        self.assertNotIn('\\', review_session.READING)
+        many = reader.answer([code_reader.Request('FIND', 'to')] * 40)
+        self.assertIn('over the limit', many)
+        review = '## 1. x\n## 2. y\n'
+        for replies, rounds in ((['READ app.py', 'DONE', review], 3), (['what?', review], 2),
+                                (['FIND token'] * 3 + [review], 4)):
+            sent = []
+            outcome = review_session.review_with_reading(
+                lambda messages: sent.append(messages) or SimpleNamespace(text=replies[len(sent) - 1], usage={}),
+                'system', 'user', code_reader.CodeReader(repo, 'HEAD', Redactor()),
+                lambda text: text.startswith('## 1.'), 3)
+            self.assertEqual((review, rounds), (outcome.text, outcome.rounds))
+            self.assertEqual(sent[0], sent[-1][:2])  # the earlier messages never change
+        with self.assertRaises(review_session.NoReview):
+            review_session.review_with_reading(lambda messages: SimpleNamespace(text='hm', usage={}), 'system', 'user',
+                                               reader, lambda text: False, 3)
 
     def test_cli_engines_have_no_tools(self):
         with self.subTest('claude'):

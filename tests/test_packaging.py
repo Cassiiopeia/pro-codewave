@@ -34,6 +34,22 @@ class PackagingTest(unittest.TestCase):
                 for document in ('README.md', 'README.ko.md', 'config.example.yml'):
                     self.assertIn(name, (ROOT / document).read_text(encoding='utf-8'), document)
 
+        with self.subTest('only the reading window gives repository files to a model'):
+            package_folder = ROOT / 'procodewave'
+            # what builds or sends a model's input never opens a file or runs git itself
+            readers = {'open', 'read_text', 'read_bytes', 'read_repository_lines', 'run_git', 'contents'}
+            for name in ('llm_review.py', 'llm_engines.py', 'llm_api.py', 'review_session.py'):
+                calls = {getattr(node.func, 'id', getattr(node.func, 'attr', ''))
+                         for node in ast.walk(ast.parse((package_folder / name).read_text(encoding='utf-8')))
+                         if isinstance(node, ast.Call)}
+                self.assertEqual(set(), calls & readers, name)
+            # the masked contents have one user besides the module that lists them
+            users = {path.name for path in package_folder.rglob('*.py')
+                     for node in ast.walk(ast.parse(path.read_text(encoding='utf-8')))
+                     if isinstance(node, ast.ImportFrom) and node.module == 'procodewave.llm_read'
+                     and any(alias.name == 'contents' for alias in node.names)}
+            self.assertEqual({'code_reader.py'}, users)
+
 
 if __name__ == '__main__':
     unittest.main()
