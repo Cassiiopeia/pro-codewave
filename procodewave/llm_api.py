@@ -1,5 +1,6 @@
 """LLM providers over HTTP (stdlib only): messages > (answer, token usage)"""
 import json
+import re
 import urllib.error
 import urllib.request
 from typing import Callable, Dict, List, Tuple
@@ -13,6 +14,14 @@ OPENAI_DEFAULT_URL = "https://api.openai.com/v1"
 OPENAI_DEFAULT_MODEL = "gpt-6.2-sol"
 HTTP_TIMEOUT_SEC = 300
 _ERROR_BODY_CHARS = 500
+# how the providers answer for a model name they do not serve (any more); other 400s mention models too
+_MODEL_GONE_RE = re.compile(r'model_not_found|model_decommissioned|"message":\s*"model: |'
+                            r'model [^"]{0,120}?(does not exist|not found|deprecated|retired|decommissioned|shut ?down)',
+                            re.IGNORECASE)
+
+
+class ModelUnavailable(RuntimeError):
+    """The provider does not serve the model that was asked for"""
 
 
 def provider_name(provider: str) -> str:
@@ -37,7 +46,9 @@ def default_http_post(url: str, headers: dict, payload: dict) -> dict:
         with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_SEC) as resp:
             return json.loads(resp.read().decode("utf-8"))
     except urllib.error.HTTPError as error:
-        raise RuntimeError("HTTP {} from {}: {}".format(error.code, url, _error_body(error))) from error
+        body = _error_body(error)
+        error_type = ModelUnavailable if error.code in (400, 404) and _MODEL_GONE_RE.search(body) else RuntimeError
+        raise error_type("HTTP {} from {}: {}".format(error.code, url, body)) from error
 
 
 def _error_body(error: urllib.error.HTTPError) -> str:

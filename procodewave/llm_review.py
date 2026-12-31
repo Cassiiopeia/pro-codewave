@@ -208,8 +208,6 @@ def _reviewed_with(engine: str, model: str, effort: str) -> str:
 def _review_reading(code_copy: Callable, redactor: Redactor, diff: str, user: str, max_diff_chars: int,
                     model: str, effort: str, repo_root: Optional[str]) -> Tuple[str, int]:
     """(answer, files read) from a throwaway copy that is removed whatever happens"""
-    if not llm_read.is_checked_system():
-        raise ReadingUnavailable(t("not checked on Windows yet"))
     with tempfile.TemporaryDirectory(prefix="procodewave-code-") as folder:
         code_copy(Path(folder), redactor)
         prompt = system_prompt() + "\n\n" + user + t(_READING)
@@ -259,7 +257,9 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
         safe_diff, safe_report, _ = withhold_secret_files(diff_text or "", static_report_md)
         user = _build_user_message(redactor.clean(safe_diff), safe_report, meta, max_diff_chars)
         text, model_used, effort_used = "", "", ""
-        if code_copy and engine == "claude-cli":
+        if code_copy and engine != "claude-cli":
+            notes.append(t("code not read directly: this engine reviews from the diff only"))
+        elif code_copy:
             text, read_note = _try_reading(code_copy, redactor, redactor.clean(safe_diff), user,
                                            max_diff_chars, model, effort, repo_root)
             model_used, effort_used = used_model(engine, model), used_effort(engine, effort)
@@ -275,11 +275,16 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
         md += "\n" + _reviewed_with(engine, model_used, effort_used) + "\n"
         md += "".join("_" + note + "_\n" for note in notes if note)
     except Exception as e:  # noqa: BLE001 - contract: never raise
-        reason = t("LLM call failed: {error}", error=type(e).__name__)
+        if isinstance(e, llm_api.ModelUnavailable):
+            # the model name only: the provider's message can carry the address
+            reason = redactor.clean(t("the model {model} is no longer served, set another with `llm.model`",
+                                      model=model or llm_api.default_model(provider)))
+        else:
+            reason = t("LLM call failed: {error}", error=type(e).__name__)
         reason = "; ".join([reason] + [note for note in notes if note])  # e.g. the answer was cut
         return {
             "markdown": _fallback_markdown(static_report_md, meta, reason),
-            "defect_count": 0, "security_count": 0, "llm_used": False,
+            "defect_count": 0, "security_count": 0, "llm_used": False, "failure_reason": reason,
         }
     return {
         "markdown": md,

@@ -31,11 +31,6 @@ class ReadingUnavailable(RuntimeError):
     """The review goes on without reading code; the message says why"""
 
 
-def is_checked_system() -> bool:
-    """The folder boundary of claude was not checked on Windows yet"""
-    return os.name != 'nt'
-
-
 def _failure(message: str) -> ReadingUnavailable:
     """Why claude ended, without secret values, paths or URLs"""
     shown = ' '.join(_PLACES.sub('<path>', mask_patterns(message or '')).split())[:200]

@@ -211,6 +211,8 @@ Unless you turn on reading (below), no engine can open files of the repository o
 
 ### Reading the code itself (`claude-cli`, off by default)
 
+For now only `claude-cli` can do this: `api`, `codex-cli` and `copilot-cli` review from the diff as before, and the last line of the report says so. Reading with every engine comes in the next version.
+
 `pro-codewave config set llm.read_code true --global` lets Claude open files before it answers. A repository's config cannot turn it on.
 
 **What it reads.** A temporary copy of the tracked text files of the reviewed commit (or index, or working tree), without secret files and links and with secret values masked. Only `Read`, `Grep` and `Glob` inside that folder; the copy is removed afterwards.
@@ -231,7 +233,7 @@ Unless you turn on reading (below), no engine can open files of the repository o
 - No difference was seen on JavaScript/TypeScript.
 - **Much more of your code is sent to the model than the diff.**
 - About 30 times the input tokens (mostly cached) and about 100 seconds per change, up to about 4 minutes.
-- Not used on Windows yet: the folder boundary has not been checked there.
+- The folder boundary rests on Claude Code's own permission check, not on an operating system sandbox. It was checked with real Claude Code on macOS and Windows.
 - If it cannot read (a login that needs your Claude settings, a usage limit, an old version), the review is made from the diff and the last line says why.
 
 ## GitHub Action

@@ -100,13 +100,13 @@ class CliEngine(unittest.TestCase):
                 data = load_effective_settings(repo, None, is_trusted)[0]
                 self.assertNotIn('read_code', data.get('llm') or {}, is_trusted)
                 self.assertNotIn('read_code', str(data.get('paths')), is_trusted)
-        # on a system where the boundary was not checked nothing is read
-        with mock.patch('shutil.which', return_value='/bin/tool'), mock.patch.object(llm_read, 'is_checked_system', lambda: False):
-            result = llm_review.review_commit('diff', '', {}, engine='claude-cli', cli_runner=lambda *a: ANSWER,
+        # other engines review as before and the last line says so
+        with mock.patch('shutil.which', return_value='/bin/tool'):
+            result = llm_review.review_commit('diff', '', {}, engine='codex-cli', cli_runner=lambda *a: ANSWER,
                                               code_copy=lambda folder, redactor: self.fail('copied'))
-        self.assertIn('not checked on Windows yet', result['markdown'])
+        self.assertIn('this engine reviews from the diff only', result['markdown'])
         # reading fails > the review without tools still runs and says why
-        with mock.patch('shutil.which', return_value='/bin/tool'), mock.patch.object(llm_read, 'is_checked_system', lambda: True), \
+        with mock.patch('shutil.which', return_value='/bin/tool'), \
                 mock.patch.object(llm_review, 'ask_reading', side_effect=llm_read.ReadingUnavailable('usage limit')):
             result = llm_review.review_commit('diff', '', {}, engine='claude-cli', cli_runner=lambda *a: ANSWER,
                                               code_copy=lambda folder, redactor: None)
