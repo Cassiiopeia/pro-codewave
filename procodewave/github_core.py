@@ -7,7 +7,8 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 from procodewave.core.trust import environment_for_tools
 from procodewave.i18n import get_language, t
-from procodewave.llm_copilot import COPILOT_ENGINE
+from procodewave import llm_api
+from procodewave.engine_table import API_ENGINE, COPILOT_ENGINE
 from procodewave.github_context import _git
 
 
@@ -20,9 +21,9 @@ def _llm_key(provider: str) -> str:
 
 def run_review(root: str, base: str, head: str, md: str, meta: Dict[str, Any],
                provider: str, model: str, base_url: str, count: int) -> Dict[str, Any]:
-    """LLM review with an API key, static results only without one."""
+    """LLM review with an API key or a server address, static results only without either."""
     key = _llm_key(provider)
-    if not key:
+    if not llm_api.is_reachable(key, base_url):
         return {"markdown": md, "defect_count": count, "security_count": 0, "llm_used": False}
     from pathlib import Path
     from procodewave.diff_reader import get_range_diff_text
@@ -32,17 +33,22 @@ def run_review(root: str, base: str, head: str, md: str, meta: Dict[str, Any],
                          base_url=base_url)
 
 
+def _author_login(repo: str, sha: str, payload: Dict[str, Any], api) -> str:
+    """GitHub login of the commit author: the event, else the API; empty when neither knows"""
+    head_commit = payload.get("head_commit") or {}
+    login = (head_commit.get("author") or {}).get("username") or (payload.get("pusher") or {}).get("name") or ""
+    if login or api is None:
+        return login
+    try:
+        return ((api("GET", f"/repos/{repo}/commits/{sha}") or {}).get("author") or {}).get("login", "")
+    except (RuntimeError, OSError, ValueError):  # the login only addresses the author: the review goes on
+        return ""
+
+
 def _commit_meta(root: str, repo: str, sha: str, payload: Dict[str, Any], api) -> Dict[str, Any]:
     fmt = _git(root, "log", "-1", "--format=%an%x00%ae%x00%s", sha).split("\0")
     fmt += [""] * (3 - len(fmt))
-    hc = payload.get("head_commit") or {}
-    login = ((hc.get("author") or {}).get("username") or (payload.get("pusher") or {}).get("name")
-             or "")
-    if not login and api is not None:
-        try:
-            login = ((api("GET", f"/repos/{repo}/commits/{sha}") or {}).get("author") or {}).get("login", "")
-        except Exception:
-            login = ""
+    login = _author_login(repo, sha, payload, api)
     clone = (payload.get("repository") or {}).get("clone_url") or f"https://github.com/{repo}.git"
     files = [x for x in _git(root, "diff", "--name-only", f"{sha}^1", sha).splitlines() if x]
     return {"repo": repo, "branch": os.environ.get("GITHUB_REF_NAME", ""), "sha": sha,
@@ -68,12 +74,12 @@ def _core_run(a, root: str, base: str, head: str, meta: Dict[str, Any]):
     from pathlib import Path
     from procodewave.core.pipeline import run_review as core_review
     # copilot signs in with the workflow token, so it takes no API key
-    if getattr(a, "llm_engine", "api") == COPILOT_ENGINE:
+    if getattr(a, "llm_engine", API_ENGINE) == COPILOT_ENGINE:
         opts = {"engine": COPILOT_ENGINE}
     else:
         key = _llm_key(a.llm_provider)
         opts = {"provider": a.llm_provider, "model": a.llm_model, "api_key": key,
-                "base_url": a.llm_base_url} if key else None
+                "base_url": a.llm_base_url} if llm_api.is_reachable(key, a.llm_base_url) else None
     return core_review(Path(root), base, head, profile_path=a.profile or None, is_config_trusted=a.trust_repo_config == "true",
                        should_use_llm=bool(opts), llm_opts=opts, meta=meta, link_base=_link_base(meta, head))
 

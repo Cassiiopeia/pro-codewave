@@ -7,7 +7,8 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from procodewave import __version__, llm_copilot
+from procodewave import __version__, llm_api, llm_copilot
+from procodewave.engine_table import API_ENGINE, ENGINES
 from procodewave.llm_read import STAGED, WORKING, write_copy
 from procodewave.llm_cli import recording_runner
 from procodewave.i18n import t
@@ -111,7 +112,7 @@ def _llm_key(provider: str, opts: Dict[str, Any]) -> str:
     k = os.environ.get('PROCODEWAVE_LLM_API_KEY', '') or os.environ.get(str(opts.get('api_key_env') or ''), '')
     if k:
         return k
-    return os.environ.get('OPENAI_API_KEY' if provider == 'openai' else 'ANTHROPIC_API_KEY', '')
+    return os.environ.get('OPENAI_API_KEY' if llm_api.provider_name(provider) == 'openai' else 'ANTHROPIC_API_KEY', '')
 
 
 def _default_meta(repo_root: Path, head: str, files: List[str]) -> Dict[str, Any]:
@@ -172,13 +173,19 @@ def _group_by_profile(profile: Profile, changed: List[str]) -> List[Tuple[Profil
     return groups
 
 
+def _optional_cache_dir(repo_root: Path) -> Optional[Path]:
+    from procodewave.repository import get_repository_cache_dir
+    try:
+        return get_repository_cache_dir(repo_root)
+    except Exception:  # noqa: BLE001 - cache location is optional
+        return None
+
+
 def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, is_staged: bool = False,
                is_working_tree: bool = False, profile_path: Optional[str] = None, should_use_llm: bool = False,
                llm_opts: Optional[dict] = None, meta: Optional[dict] = None, link_base: str = '',
                is_config_trusted: bool = False) -> ReviewResult:
     """Review a git range (base...head), the staged changes, or the working tree (uncommitted vs HEAD)."""
-    from procodewave.repository import get_repository_cache_dir
-
     # settings, diff, changed files
     repo_root = Path(repo_root)
     data, sources, notes = load_effective_settings(repo_root, profile_path, is_config_trusted)
@@ -194,10 +201,7 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, is_s
     profile: Profile = resolve_profile(repo_root, changed, data=data, source=source, notes=notes)
     notes = profile.notes
 
-    try:
-        cache_dir: Optional[Path] = get_repository_cache_dir(repo_root)
-    except Exception:  # noqa: BLE001 - cache location is optional
-        cache_dir = None
+    cache_dir = _optional_cache_dir(repo_root)
 
     # static analyzers
     extras: Dict[str, str] = {}
@@ -236,16 +240,21 @@ def _add_llm_review(repo_root: Path, head: str, diff: str, changed: List[str], m
                     render: Callable[[], str], source: str) -> Tuple[Optional[dict], str]:
     """Static report > LLM review; falls back to the static report with a note"""
     provider = str(opts.get('provider') or 'anthropic')
-    engine = str(opts.get('engine') or 'api')
+    engine = str(opts.get('engine') or API_ENGINE)
+    spec = ENGINES.get(engine)
     # CLI engines use the logged-in tool, so no API key is needed
-    key = _llm_key(provider, opts) if engine == 'api' and provider != 'none' else ''
-    if engine == 'api' and not key:
+    key = _llm_key(provider, opts) if engine == API_ENGINE and provider != 'none' else ''
+    base_url = str(opts.get('base_url') or '')
+    if engine == API_ENGINE and (provider == 'none' or not llm_api.is_reachable(key, base_url)):
         notes.append(t('LLM review skipped: provider is none or there is no API key (static results only)'))
+        if provider != 'none':
+            notes.append(t(spec.sign_in))
         return None, render()
 
     cli_runner = None
     failures: list = []
-    if engine == llm_copilot.COPILOT_ENGINE:
+    # an engine that bills an organization or may not see fork code asks first (Copilot today)
+    if spec and (spec.is_billed_to_organization or not spec.can_run_on_fork_pull_requests):
         reason = llm_copilot.skip_reason()
         if reason:
             notes.append(reason)
@@ -260,12 +269,13 @@ def _add_llm_review(repo_root: Path, head: str, diff: str, changed: List[str], m
     # off unless the user turned it on: much more of the code goes to the model than the diff
     code_copy = partial(write_copy, repo_root, source) if opts.get('read_code') is True else None
     llm = review_commit(diff, static_md, m, provider=provider, model=str(opts.get('model') or ''),
-                        api_key=key, base_url=str(opts.get('base_url') or ''),
+                        api_key=key, base_url=base_url,
                         max_diff_chars=int(opts.get('max_diff_chars') or 120000),
                         engine=engine, repo_root=str(repo_root), cli_runner=cli_runner,
                         effort=str(opts.get('effort') or ''), code_copy=code_copy)
     if llm.get('llm_used'):
         return llm, str(llm.get('markdown') or static_md)
     notes.append(t('LLM call failed; static results only'))
+    notes.append(str(llm.get('failure_reason') or ''))
     notes.extend(llm_copilot.failure_note(f.exit_code, f.error_output) for f in failures)
     return llm, render()

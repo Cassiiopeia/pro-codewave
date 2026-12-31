@@ -6,17 +6,16 @@ import tempfile
 from pathlib import Path
 from typing import Callable, List, Optional
 
-from procodewave import llm_copilot
+from procodewave import llm_api, llm_copilot
 from procodewave.core.trust import safe_which
+from procodewave.engine_table import CLAUDE_ENGINE, CLI_EFFORTS, CODEX_ENGINE, COPILOT_ENGINE, ENGINES
 from procodewave.i18n import get_language
 
-CLI_ENGINES = ('claude-cli', 'codex-cli', llm_copilot.COPILOT_ENGINE)
 CLI_TIMEOUT_SECONDS = 1800  # xhigh took 5 minutes on a 120k character diff
 # fixed here so that the reviewer's own settings do not change what a review finds (#190)
 CLI_REASONING_EFFORT = 'xhigh'  # lowered with the `llm.effort` setting
-CLI_EFFORTS = ('low', 'medium', 'high', 'xhigh')
 _CODEX_FALLBACK_EFFORT = 'high'  # for codex models that do not take xhigh
-CLAUDE_DEFAULT_MODEL = 'claude-sonnet-5-6'  # used when no model is configured
+CLAUDE_DEFAULT_MODEL = llm_api.ANTHROPIC_DEFAULT_MODEL  # used when no model is configured
 _CLAUDE_LANGUAGES = {'en': 'english', 'ko': 'korean'}
 # a model name of ours means nothing to these, so their own default stays
 _CLAUDE_OTHER_PROVIDERS = ('CLAUDE_CODE_USE_BEDROCK', 'CLAUDE_CODE_USE_VERTEX', 'CLAUDE_CODE_USE_FOUNDRY',
@@ -39,16 +38,16 @@ def _claude_user_environment() -> dict:
     folder = os.environ.get('CLAUDE_CONFIG_DIR') or str(Path.home() / '.claude')
     try:
         env = json.loads((Path(folder) / 'settings.json').read_text(encoding='utf-8')).get('env')
-    except (OSError, ValueError, AttributeError):
+    except (OSError, ValueError, AttributeError):  # no or unreadable settings: nothing to take over
         return {}
     return env if isinstance(env, dict) else {}
 
 
 def used_model(engine: str, model: str) -> str:
     """The model the engine is asked for; empty when the engine picks it"""
-    if engine == llm_copilot.COPILOT_ENGINE:
+    if engine == COPILOT_ENGINE:
         return ''
-    if model or engine != 'claude-cli':
+    if model or engine != CLAUDE_ENGINE:
         return model
     env = {**_claude_user_environment(), **os.environ}
     is_other = any(str(env.get(name) or '').lower() not in ('', '0', 'false') for name in _CLAUDE_OTHER_PROVIDERS)
@@ -57,7 +56,7 @@ def used_model(engine: str, model: str) -> str:
 
 def used_effort(engine: str, effort: str = '') -> str:
     """Empty when the engine offers no such setting"""
-    if engine not in ('claude-cli', 'codex-cli'):
+    if engine not in ENGINES or not ENGINES[engine].efforts:
         return ''
     return effort if effort in CLI_EFFORTS else CLI_REASONING_EFFORT
 
@@ -72,10 +71,10 @@ def _claude_settings_file(folder: str, effort: str) -> str:
 
 
 def build_command(engine: str, executable: str, model: str, effort: str = '') -> List[str]:
-    if engine == llm_copilot.COPILOT_ENGINE:
+    if engine == COPILOT_ENGINE:
         # the model setting is ignored: automatic selection only
         return llm_copilot.command(executable)
-    if engine == 'claude-cli':
+    if engine == CLAUDE_ENGINE:
         # no tools: the model judges only the text it is given, whatever the settings files say
         # safe-mode: no hooks, CLAUDE.md or plugins; user settings only (login), never project settings
         args = [executable, '-p', '--safe-mode', '--strict-mcp-config', '--no-session-persistence',
@@ -83,7 +82,7 @@ def build_command(engine: str, executable: str, model: str, effort: str = '') ->
         # user settings are still read for the login, so what would change the answer is overridden
         args += ['--effort', used_effort(engine, effort)]
         model = used_model(engine, model)
-    elif engine == 'codex-cli':
+    elif engine == CODEX_ENGINE:
         # same for codex: tools off, on top of the read-only sandbox
         args = [executable, 'exec', '--sandbox', 'read-only', '--skip-git-repo-check', '--color', 'never',
                 '--ignore-user-config', '--ignore-rules', '--ephemeral', '-c', 'web_search=disabled',
@@ -133,7 +132,7 @@ def recording_runner(failures: List[CliFailure]) -> Callable:
 def call_cli(engine: str, model: str, system: str, user: str, cwd: Optional[str],
              runner: Optional[Callable] = None, effort: str = '', used: Optional[dict] = None) -> str:
     """The answer as text. `used['effort']` gets the effort that produced it"""
-    name = engine.split('-')[0]
+    name = ENGINES[engine].executable
     # which: also finds .cmd on Windows
     executable = safe_which(name, Path(cwd) if cwd else None)
     if not executable:
@@ -142,7 +141,7 @@ def call_cli(engine: str, model: str, system: str, user: str, cwd: Optional[str]
     # empty folder, not the repository: no project settings or instruction files are picked up
     with tempfile.TemporaryDirectory(prefix='procodewave-llm-') as empty_dir:
         args = build_command(engine, executable, model, effort)
-        if engine == 'claude-cli':
+        if engine == CLAUDE_ENGINE:
             args += ['--settings', _claude_settings_file(empty_dir, used_effort(engine, effort))]
         prompt = system + '\n\n' + user
         used = used if used is not None else {}
@@ -150,7 +149,7 @@ def call_cli(engine: str, model: str, system: str, user: str, cwd: Optional[str]
         try:
             return (runner or _run)(args, prompt, empty_dir)
         except CliFailure as error:
-            if engine != 'codex-cli' or not _is_effort_rejected(error.error_output):
+            if engine != CODEX_ENGINE or not _is_effort_rejected(error.error_output):
                 raise
             used['effort'] = _CODEX_FALLBACK_EFFORT
             args = build_command(engine, executable, model, _CODEX_FALLBACK_EFFORT)
