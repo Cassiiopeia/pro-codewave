@@ -119,7 +119,7 @@ def _cmd_config_key(args: argparse.Namespace) -> int:
         if notice:
             print(notice)
     if args.key == "llm.read_code" and value is True:
-        print(t("[procodewave] claude-cli now sends the contents of the files it reads to the model, not only the "
+        print(t("[procodewave] the contents of the files the AI reads are now sent to the model, not only the "
                 "changed lines. Turn off: `pro-codewave config set llm.read_code false --global`"))
         return 0
     if args.is_global:

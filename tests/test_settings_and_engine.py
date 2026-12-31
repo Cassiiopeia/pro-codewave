@@ -10,7 +10,8 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest import mock
 
-from procodewave import code_reader, llm_cli, llm_read, llm_review, review_session
+from procodewave import code_reader, llm_cli, llm_code_reading, llm_read, llm_review, review_session
+from procodewave.core import pipeline
 from procodewave.core.redact import Redactor
 from procodewave.core.settings import load_effective_settings
 
@@ -102,18 +103,31 @@ class CliEngine(unittest.TestCase):
                 data = load_effective_settings(repo, None, is_trusted)[0]
                 self.assertNotIn('read_code', data.get('llm') or {}, is_trusted)
                 self.assertNotIn('read_code', str(data.get('paths')), is_trusted)
-        # other engines review as before and the last line says so
-        with mock.patch('shutil.which', return_value='/bin/tool'):
-            result = llm_review.review_commit('diff', '', {}, engine='codex-cli', cli_runner=lambda *a: ANSWER,
-                                              code_copy=lambda folder, redactor: self.fail('copied'))
-        self.assertIn('this engine reviews from the diff only', result['markdown'])
+        self.check_reading_by_request()
         # reading fails > the review without tools still runs and says why
         with mock.patch('shutil.which', return_value='/bin/tool'), \
-                mock.patch.object(llm_review, 'ask_reading', side_effect=llm_read.ReadingUnavailable('usage limit')):
+                mock.patch.object(llm_code_reading, 'ask_reading', side_effect=llm_read.ReadingUnavailable('usage limit')):
             result = llm_review.review_commit('diff', '', {}, engine='claude-cli', cli_runner=lambda *a: ANSWER,
                                               code_copy=lambda folder, redactor: None)
         self.assertTrue(result['llm_used'])
         self.assertIn('code not read directly: usage limit', result['markdown'])
+
+    def check_reading_by_request(self):
+        """Engines without file tools ask in text; the action input turns reading on over the user setting"""
+        replies = ['READ app.py', ANSWER]
+        with mock.patch('shutil.which', return_value='/bin/tool'):
+            result = llm_review.review_commit(
+                'diff', '', {}, engine='codex-cli', cli_runner=lambda *a: replies.pop(0),
+                code_reader=lambda redactor: SimpleNamespace(answer=lambda wanted: 'x', is_full=False, read_paths={'app.py'}),
+                code_copy=lambda folder, redactor: self.fail('copied'))
+        self.assertIn('code read by request: 1 files', result['markdown'])
+        for written, setting, is_reading in (('true', False, True), ('false', True, False), ('', True, True)):
+            seen = []
+            with mock.patch.dict(os.environ, {'PROCODEWAVE_READ_CODE': written}), mock.patch.object(
+                    llm_review, 'review_commit', lambda *a, **kwargs: seen.append(kwargs) or {'llm_used': True}):
+                pipeline._add_llm_review(Path.cwd(), 'HEAD', '', [], {'repo': 'r'},
+                                         {'engine': 'codex-cli', 'read_code': setting}, [], lambda: '', 'HEAD')
+            self.assertEqual(is_reading, seen[0]['code_reader'] is not None, (written, setting))
 
     def check_code_reader(self, repo, token):
         """Requests in text: only reviewed files, masked, capped; the rounds end with a review"""

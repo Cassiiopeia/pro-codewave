@@ -9,6 +9,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from procodewave import __version__, llm_api, llm_copilot
 from procodewave.engine_table import API_ENGINE, ENGINES
+from procodewave.code_reader import CodeReader
 from procodewave.llm_read import STAGED, WORKING, write_copy
 from procodewave.llm_cli import recording_runner
 from procodewave.i18n import t
@@ -267,12 +268,17 @@ def _add_llm_review(repo_root: Path, head: str, diff: str, changed: List[str], m
     m.setdefault('changed_files', changed)
     static_md = render()
     # off unless the user turned it on: much more of the code goes to the model than the diff
-    code_copy = partial(write_copy, repo_root, source) if opts.get('read_code') is True else None
+    # the environment variable (the action's `read-code` input) wins over the user setting
+    asked = os.environ.get('PROCODEWAVE_READ_CODE', '').strip().lower()
+    is_reading = asked == 'true' if asked in ('true', 'false') else opts.get('read_code') is True
+    code_copy = partial(write_copy, repo_root, source) if is_reading else None
+    code_reader = partial(CodeReader, repo_root, source) if is_reading else None
     llm = review_commit(diff, static_md, m, provider=provider, model=str(opts.get('model') or ''),
                         api_key=key, base_url=base_url,
                         max_diff_chars=int(opts.get('max_diff_chars') or 120000),
                         engine=engine, repo_root=str(repo_root), cli_runner=cli_runner,
-                        effort=str(opts.get('effort') or ''), code_copy=code_copy)
+                        effort=str(opts.get('effort') or ''), code_copy=code_copy,
+                        code_reader=code_reader)
     if llm.get('llm_used'):
         return llm, str(llm.get('markdown') or static_md)
     notes.append(t('LLM call failed; static results only'))

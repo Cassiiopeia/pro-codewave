@@ -209,11 +209,11 @@ The `api` engine uses `claude-sonnet-5-6` (provider `anthropic`, the default) or
 
 Unless you turn on reading (below), no engine can open files of the repository or of your computer. Files that usually hold secrets (`.env`, key and credential files) are left out of what is sent.
 
-### Reading the code itself (`claude-cli`, off by default)
+### Reading the code itself (off by default)
 
-For now only `claude-cli` can do this: `api`, `codex-cli` and `copilot-cli` review from the diff as before, and the last line of the report says so. Reading with every engine comes in the next version.
+`claude-cli` opens files with its own reading tools. `api`, `codex-cli` and `copilot-cli` get no tools: they write which lines, text or folder they want to see and procodewave answers from the same masked files. `claude-cli` falls back to that when it cannot open files. The measurement below is for `claude-cli` with its tools only.
 
-`pro-codewave config set llm.read_code true --global` lets Claude open files before it answers. A repository's config cannot turn it on.
+`pro-codewave config set llm.read_code true --global` turns it on; in the GitHub Action use the `read-code: 'true'` input. A repository's config cannot turn it on. **What goes to the model** then: the diff, the static report, commit metadata and the parts of the reviewed files it reads, with secret files left out and secret values masked.
 
 **What it reads.** A temporary copy of the tracked text files of the reviewed commit (or index, or working tree), without secret files and links and with secret values masked. Only `Read`, `Grep` and `Glob` inside that folder; the copy is removed afterwards.
 
@@ -255,7 +255,7 @@ steps:
       llm-engine: copilot-cli
 ```
 
-- **What is sent**, to GitHub Copilot: the review instructions, the commit metadata, the static report and the diff. Secret values are hidden and files that usually hold secrets are left out. The CLI runs with no tools, no MCP servers and no instruction files, in an empty folder.
+- **What is sent**, to GitHub Copilot: the review instructions, the commit metadata, the static report and the diff, plus the parts of files it asks for when `read-code` is on. Secret values are hidden and files that usually hold secrets are left out. The CLI runs with no tools, no MCP servers and no instruction files, in an empty folder.
 - **Training**: on a personal Copilot plan GitHub may use this content to train its models unless you turn that off in [Copilot settings](https://github.com/settings/copilot). The first pull request with Copilot on says so once.
 - **Money**: each review spends your Copilot allowance (the CLI counted 1 premium request per review in our runs; GitHub meters usage in AI credits), on `push` events too. **A personal account can be charged** if you have set a budget for [additional usage](https://docs.github.com/en/copilot/concepts/billing-and-usage/individuals/billing); to stop at the limit, see [budgets](https://docs.github.com/en/billing/how-tos/set-up-budgets).
 - **Organizations**: the usage is billed to the organization, so Copilot is not called there unless you add `copilot-organization-billing: 'true'`.

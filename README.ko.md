@@ -207,11 +207,11 @@ ESLint 와 Cargo Clippy 는 분석 대상 프로젝트의 코드(`eslint.config.
 
 아래의 직접 읽기를 켜지 않는 한, 어느 엔진도 저장소나 이 PC 의 파일을 열 수 없습니다. 비밀이 담기는 파일(`.env`, 키·인증 파일)은 전송에서 뺍니다.
 
-### 코드를 직접 읽기 (`claude-cli`, 기본은 꺼짐)
+### 코드를 직접 읽기 (기본은 꺼짐)
 
-지금은 `claude-cli` 만 됩니다. `api`·`codex-cli`·`copilot-cli` 는 지금처럼 diff 만으로 리뷰하고 보고서 끝줄에 그렇게 적습니다. 다음 판에서 모든 엔진이 읽습니다.
+`claude-cli` 는 자기 읽기 도구로 파일을 엽니다. `api`·`codex-cli`·`copilot-cli` 는 도구 없이 보고 싶은 줄·글자·폴더를 글로 요청하고 procodewave 가 가린 파일에서 답합니다. `claude-cli` 가 파일을 열 수 없을 때도 이 방식을 씁니다. 아래 측정은 `claude-cli` 의 도구 방식만 해당합니다.
 
-`pro-codewave config set llm.read_code true --global` 로 켜면 Claude 가 답하기 전에 파일을 직접 엽니다. 저장소 설정으로는 켤 수 없습니다.
+`pro-codewave config set llm.read_code true --global` 로 켭니다. GitHub Action 에서는 `read-code: 'true'` 입력을 씁니다. 저장소 설정으로는 켤 수 없습니다. 켜면 **모델로 가는 것**: diff, 정적 검사 보고서, 커밋 정보, 그리고 리뷰 대상 파일 중 읽은 부분(비밀 파일 제외, 비밀값 가림).
 
 **읽는 것.** 검토하는 커밋(또는 인덱스·작업 트리)의 추적 중인 글 파일을, 비밀 파일·링크를 빼고 비밀값을 가려 임시로 복사한 것입니다. 그 폴더 안의 `Read`·`Grep`·`Glob` 만 쓰고, 복사본은 끝나면 지웁니다.
 
@@ -253,7 +253,7 @@ steps:
       llm-engine: copilot-cli
 ```
 
-- **GitHub Copilot 에 보내는 것**: 리뷰 지시문, 커밋 정보, 정적 검사 보고서, diff. 비밀값은 가리고 비밀이 담기는 파일은 뺍니다. CLI 는 빈 폴더에서 도구·MCP 서버·지침 파일 없이 실행합니다.
+- **GitHub Copilot 에 보내는 것**: 리뷰 지시문, 커밋 정보, 정적 검사 보고서, diff, `read-code` 를 켜면 요청한 파일 부분. 비밀값은 가리고 비밀이 담기는 파일은 뺍니다. CLI 는 빈 폴더에서 도구·MCP 서버·지침 파일 없이 실행합니다.
 - **학습 사용**: 개인 요금제에서는 [Copilot 설정](https://github.com/settings/copilot)에서 끄지 않으면 GitHub 가 이 내용을 모델 학습에 쓸 수 있습니다. Copilot 을 켠 첫 PR 에 한 번 알려 줍니다.
 - **비용**: 리뷰마다 Copilot 한도를 씁니다(시험에서 CLI 는 리뷰 1건에 premium request 1건으로 셌고, GitHub 는 사용량을 AI credit 으로 계산합니다). `push` 이벤트에서도 같습니다. **개인 계정도** [초과 사용](https://docs.github.com/en/copilot/concepts/billing-and-usage/individuals/billing) 예산을 설정해 두었으면 **돈이 나갈 수 있습니다**. 한도에서 멈추려면 [예산 설정](https://docs.github.com/en/billing/how-tos/set-up-budgets)을 보세요.
 - **조직**: 사용량이 조직에 청구되므로, `copilot-organization-billing: 'true'` 를 주지 않으면 Copilot 을 부르지 않습니다.

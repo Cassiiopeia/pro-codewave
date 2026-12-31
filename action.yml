@@ -69,6 +69,9 @@ inputs:
   llm-api-key:
     description: LLM API key (empty and no llm-base-url = static findings only)
     default: ''
+  read-code:
+    description: "'true' lets the AI read the reviewed code, so much more than the diff is sent to the model; empty = off. The repository config cannot turn it on"
+    default: ''
   lang:
     description: Output language, en | ko (empty = `lang` setting of the repository, else en)
     default: ''
@@ -154,6 +157,7 @@ runs:
       env:
         GITHUB_TOKEN: ${{ inputs.github-token }}
         PROCODEWAVE_LLM_API_KEY: ${{ inputs.llm-api-key }}
+        PROCODEWAVE_READ_CODE: ${{ inputs.read-code }}
         # the workflow's own token, never `github-token`: a personal token would bill its owner
         COPILOT_GITHUB_TOKEN: ${{ inputs.llm-engine == 'copilot-cli' && github.token || '' }}
         PROCODEWAVE_COPILOT_ORGANIZATION_BILLING: ${{ inputs.copilot-organization-billing }}

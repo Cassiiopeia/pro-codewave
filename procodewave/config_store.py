@@ -102,7 +102,7 @@ KEYS: Dict[str, Key] = {
     'llm.provider': Key(_choice(LLM_PROVIDERS), 'anthropic', ' | '.join(LLM_PROVIDERS)),
     'llm.model': Key(_text, N_('(provider default)'), N_('model name')),
     'llm.effort': Key(_choice(CLI_EFFORTS), CLI_REASONING_EFFORT, ' | '.join(CLI_EFFORTS)),
-    'llm.read_code': Key(_flag, False, N_('claude-cli reads a masked copy of the code itself: true | false')),
+    'llm.read_code': Key(_flag, False, N_('the AI may read the reviewed code, secrets masked: true | false')),
     'llm.base_url': Key(_url, N_('(provider default)'), N_('API URL')),
     'llm.api_key_env': Key(_env_name, '', N_('name of the environment variable holding the API key')),
     'llm.max_diff_chars': Key(_positive_int, 120000, N_('maximum diff characters sent to the LLM')),

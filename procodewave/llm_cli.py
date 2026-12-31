@@ -37,7 +37,7 @@ class CliFailure(RuntimeError):
 def _claude_user_environment() -> dict:
     folder = os.environ.get('CLAUDE_CONFIG_DIR') or str(Path.home() / '.claude')
     try:
-        env = json.loads((Path(folder) / 'settings.json').read_text(encoding='utf-8')).get('env')
+        env = json.loads((Path(folder) / 'settings.json').read_text(encoding='utf-8-sig')).get('env')
     except (OSError, ValueError, AttributeError):  # no or unreadable settings: nothing to take over
         return {}
     return env if isinstance(env, dict) else {}

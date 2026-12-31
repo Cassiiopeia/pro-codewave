@@ -38,7 +38,7 @@ class PackagingTest(unittest.TestCase):
             package_folder = ROOT / 'procodewave'
             # what builds or sends a model's input never opens a file or runs git itself
             readers = {'open', 'read_text', 'read_bytes', 'read_repository_lines', 'run_git', 'contents'}
-            for name in ('llm_review.py', 'llm_engines.py', 'llm_api.py', 'review_session.py'):
+            for name in ('llm_review.py', 'llm_engines.py', 'llm_api.py', 'review_session.py', 'llm_code_reading.py'):
                 calls = {getattr(node.func, 'id', getattr(node.func, 'attr', ''))
                          for node in ast.walk(ast.parse((package_folder / name).read_text(encoding='utf-8')))
                          if isinstance(node, ast.Call)}
