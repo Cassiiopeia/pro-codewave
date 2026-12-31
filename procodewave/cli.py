@@ -15,6 +15,7 @@ from procodewave.repository import resolve_repository_root
 from procodewave.cli_index import _write_meta, _check_index_staleness, cmd_init, cmd_check, cmd_cache_dir, cmd_doctor  # noqa: F401
 from procodewave.cli_profile import _detect_profile, _init_from_example, cmd_profile, cmd_config, cmd_hook  # noqa: F401
 from procodewave.core.languages import DEFAULT_ANALYZERS
+from procodewave.engine_table import ENGINES
 
 
 def _run_review(*args, **kwargs):
@@ -131,7 +132,7 @@ def _add_review_command(sub, lang: argparse.ArgumentParser) -> None:
     p_rev.add_argument("--llm", action="store_true", help="Add LLM review")
     p_rev.add_argument("--llm-provider", help="anthropic | openai")
     p_rev.add_argument("--llm-model")
-    p_rev.add_argument("--llm-engine", choices=["api", "claude-cli", "codex-cli", "copilot-cli"],
+    p_rev.add_argument("--llm-engine", choices=list(ENGINES),
                        help="api (default) or a logged-in agent CLI, read-only")
     p_rev.add_argument("--llm-base-url")
     p_rev.add_argument("--format", choices=["auto", "text", "md", "json", "sarif"], default="auto",

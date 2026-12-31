@@ -12,9 +12,10 @@ from .core.languages import DEFAULT_ANALYZERS
 from .core import trust
 from .core.profile import FAIL_ON_VALUES, PROFILE_FILENAMES, ProfileError
 from .core.settings import user_config_path
-from .llm_cli import CLI_EFFORTS, CLI_REASONING_EFFORT
+from .engine_table import API_ENGINE, CLI_EFFORTS, ENGINES
+from .llm_cli import CLI_REASONING_EFFORT
 
-LLM_ENGINES = ('api', 'claude-cli', 'codex-cli', 'copilot-cli')
+LLM_ENGINES = tuple(ENGINES)
 LLM_PROVIDERS = ('anthropic', 'openai', 'none')
 
 
@@ -97,7 +98,7 @@ KEYS: Dict[str, Key] = {
     'profile': Key(_choice(('auto',) + tuple(DEFAULT_ANALYZERS)), 'auto', 'auto | ' + ' | '.join(DEFAULT_ANALYZERS)),
     'analyzers': Key(_analyzers, N_('(from the profile)'), N_('comma-separated analyzer list')),
     'exclude': Key(_items, [], N_('comma-separated glob list')),
-    'llm.engine': Key(_choice(LLM_ENGINES), 'api', ' | '.join(LLM_ENGINES)),
+    'llm.engine': Key(_choice(LLM_ENGINES), API_ENGINE, ' | '.join(LLM_ENGINES)),
     'llm.provider': Key(_choice(LLM_PROVIDERS), 'anthropic', ' | '.join(LLM_PROVIDERS)),
     'llm.model': Key(_text, N_('(provider default)'), N_('model name')),
     'llm.effort': Key(_choice(CLI_EFFORTS), CLI_REASONING_EFFORT, ' | '.join(CLI_EFFORTS)),

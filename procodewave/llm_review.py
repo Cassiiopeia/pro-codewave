@@ -11,6 +11,7 @@ from procodewave.core.lines import split_lines
 from procodewave.i18n import N_, t
 from procodewave import llm_api, llm_engines
 from procodewave.core.redact import Redactor
+from procodewave.engine_table import API_ENGINE, CLAUDE_ENGINE
 from procodewave.llm_cli import used_effort, used_model
 from procodewave import llm_read
 from procodewave.llm_read import CHANGE_FILE, ReadingUnavailable, ask_reading
@@ -231,7 +232,7 @@ def _try_reading(code_copy: Callable, redactor: Redactor, diff: str, user: str, 
 def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
                   provider: str = "anthropic", model: str = "", api_key: str = "",
                   base_url: str = "", max_diff_chars: int = 120000,
-                  http_post: Optional[Callable] = None, engine: str = "api",
+                  http_post: Optional[Callable] = None, engine: str = API_ENGINE,
                   repo_root: Optional[str] = None, cli_runner: Optional[Callable] = None,
                   effort: str = "",
                   code_copy: Optional[Callable] = None) -> Dict[str, object]:
@@ -247,7 +248,7 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
     redactor = Redactor([diff_text or "", static_report_md or ""])
     meta = redactor.clean_any(meta or {})
     static_report_md = redactor.clean(static_report_md or "")
-    if engine == llm_engines.API_ENGINE and not llm_api.is_reachable(api_key, base_url):
+    if engine == API_ENGINE and not llm_api.is_reachable(api_key, base_url):
         return {
             "markdown": _fallback_markdown(static_report_md, meta, t("no API key")),
             "defect_count": 0, "security_count": 0, "llm_used": False,
@@ -257,7 +258,7 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
         safe_diff, safe_report, _ = withhold_secret_files(diff_text or "", static_report_md)
         user = _build_user_message(redactor.clean(safe_diff), safe_report, meta, max_diff_chars)
         text, model_used, effort_used = "", "", ""
-        if code_copy and engine != "claude-cli":
+        if code_copy and engine != CLAUDE_ENGINE:
             notes.append(t("code not read directly: this engine reviews from the diff only"))
         elif code_copy:
             text, read_note = _try_reading(code_copy, redactor, redactor.clean(safe_diff), user,

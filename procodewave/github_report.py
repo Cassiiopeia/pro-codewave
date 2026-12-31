@@ -10,6 +10,7 @@ from procodewave import i18n
 from procodewave.i18n import t
 from procodewave.core.settings import resolve_language
 from procodewave import llm_api, llm_copilot
+from procodewave.engine_table import API_ENGINE, ENGINES
 from procodewave.github_api import MARKER, select_sticky, truncate_body, make_api, make_api_from_environment, _paginate, post_comment, post_issue  # noqa: F401
 from procodewave.github_context import ZERO_SHA, PR_EVENTS, _git, _prev_ref, resolve_range, _append_file  # noqa: F401
 from procodewave.github_core import _llm_key, run_review, _commit_meta, _core_available, _core_run, _core_review_dict, _publish_extras, run_check  # noqa: F401
@@ -33,36 +34,42 @@ def _had_findings(previous_body: str) -> bool:
     return _LEGACY_RESOLVED in previous_body or _LEGACY_CLEAN not in previous_body
 
 
+def _write_step_outputs(a, res) -> None:
+    """Step summary and the finding counts the workflow reads"""
+    _append_file("GITHUB_STEP_SUMMARY", res.report_md)
+    _append_file("GITHUB_OUTPUT", f"finding_count={len(res.findings)}")
+    if a.fail_on == "findings":
+        fail_count = len(res.findings)
+    elif a.fail_on == "none":
+        fail_count = 0
+    else:
+        fail_count = res.count(a.fail_on)
+    _append_file("GITHUB_OUTPUT", f"fail_count={fail_count}")
+
+
+def _had_findings_before(api, repo: str, number) -> bool:
+    """Whether this PR already reported findings; one that never did is not marked resolved"""
+    try:
+        previous = select_sticky(_paginate(api, f"/repos/{repo}/issues/{number}/comments"))
+    except RuntimeError:  # unreadable comments: claim nothing
+        return False
+    return bool(previous) and _had_findings(previous.get("body") or "")
+
+
 def _run_core_pr(a, api, payload, repo, root, token, base: str, head: str) -> int:
     number = (payload.get("pull_request") or payload.get("issue") or {}).get("number")
     meta = {"repo": repo, "branch": os.environ.get("GITHUB_HEAD_REF", ""), "sha": head,
             "subject": (payload.get("pull_request") or {}).get("title", ""), "author": "",
             "changed_files": [x for x in _git(root, "diff", "--name-only", f"{base}..{head}").splitlines() if x]}
     res = _core_run(a, root, base, head, meta)
-    n = len(res.findings)
-    _append_file("GITHUB_STEP_SUMMARY", res.report_md)
-    _append_file("GITHUB_OUTPUT", f"finding_count={n}")
-    if a.fail_on == "findings":
-        fc = n
-    elif a.fail_on == "none":
-        fc = 0
-    else:
-        fc = res.count(a.fail_on)
-    _append_file("GITHUB_OUTPUT", f"fail_count={fc}")
+    _write_step_outputs(a, res)
     if not number:
         print(t("[procodewave] No PR number: comment skipped (step summary only)"))
         return 0
     if api is None and token and repo and not a.dry_run:
         api = make_api_from_environment(token)
-    has_findings = n > 0 or bool(res.llm and (res.llm.get("defect_count") or res.llm.get("security_count")))
-    had_findings = False
-    if api is not None and not has_findings:
-        try:
-            prev = select_sticky(_paginate(api, f"/repos/{repo}/issues/{number}/comments"))
-            # a PR that never had findings is not marked "resolved"
-            had_findings = bool(prev) and _had_findings(prev.get("body") or "")
-        except RuntimeError:
-            had_findings = False
+    has_findings = bool(res.findings) or bool(res.llm and (res.llm.get("defect_count") or res.llm.get("security_count")))
+    had_findings = api is not None and not has_findings and _had_findings_before(api, repo, number)
     # an incomplete run (an analyzer or the LLM failed) cannot claim the findings are resolved
     is_llm_failed = bool(res.llm) and not res.llm.get("llm_used")
     resolved = had_findings and not res.failed_analyzers and not is_llm_failed
@@ -123,7 +130,8 @@ def main(argv: Optional[List[str]] = None, api=None, check: Callable = run_check
     ap.add_argument("--max-body-chars", type=int, default=60000)
     ap.add_argument("--format", choices=["review-issue", "legacy"], default="review-issue")
     ap.add_argument("--llm-provider", default=os.environ.get("PROCODEWAVE_LLM_PROVIDER") or "anthropic")
-    ap.add_argument("--llm-engine", choices=["api", llm_copilot.COPILOT_ENGINE], default="api")
+    ap.add_argument("--llm-engine", default=API_ENGINE,
+                    choices=[name for name, engine in ENGINES.items() if engine.is_available_in_action])
     ap.add_argument("--llm-model", default=os.environ.get("PROCODEWAVE_LLM_MODEL", ""))
     ap.add_argument("--llm-base-url", default=os.environ.get("PROCODEWAVE_LLM_BASE_URL", ""))
     ap.add_argument("--engine", choices=["auto", "core", "legacy"], default="auto")
