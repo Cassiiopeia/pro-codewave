@@ -10,6 +10,8 @@ One repeatable way to measure what the review finds, misses and reports wrongly.
 - Tune on the `tune` half. Publish numbers from the `holdout` half.
 - The holdout half is **not in this repository**. `python/holdout.sha256` fixes its content; whoever tunes the
   tool gets only the tool output of holdout runs, never the file or its answers.
+- The introducing holdout halves (Python, Java, JavaScript/TypeScript) were used for a final test on 2026-12-31. They
+  are spent: the next comparison needs new cases.
 
 ## The set
 
