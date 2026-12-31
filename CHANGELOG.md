@@ -3,6 +3,8 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+
+## [1.11.0] - 2026-12-31
 ### Fixed
 - AI review with an API key failed for everyone who had not set a model: the default `claude-sonnet-4-5` was retired on the Anthropic API on 2026-11-30, and the report kept the rule results only. The `api` engine's defaults are now `claude-sonnet-5-6` and `gpt-6.2-sol` (`gpt-4.1` shuts down on 2027-01-14) (#200).
 - A model the provider no longer serves is named in the report, with the setting to change (`llm.model`). An answer cut at the output limit is said in the report.
