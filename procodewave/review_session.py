@@ -1,4 +1,4 @@
-"""The reading rounds of one review, for any engine: the model asks in text, our code answers (#198)"""
+"""The reading rounds of one review, for any engine: the model asks in text, our code answers"""
 from typing import Callable, Dict, List, NamedTuple
 
 from procodewave.code_reader import CodeReader, parse_requests

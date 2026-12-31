@@ -1,4 +1,4 @@
-"""Answers a model's READ / FIND / LIST requests from the reviewed commit, masked and capped (#198).
+"""Answers a model's READ / FIND / LIST requests from the reviewed commit, masked and capped.
 
 Nothing is written to disk and no path reaches the file system: a request is only a key into the files already loaded"""
 import re
