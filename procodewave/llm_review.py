@@ -15,12 +15,21 @@ from procodewave.llm_cli import call_cli, used_model
 from procodewave.secret_files import withhold_secret_files
 
 ANTHROPIC_DEFAULT_URL = "https://api.anthropic.com"
-ANTHROPIC_DEFAULT_MODEL = "claude-sonnet-4-5"
+ANTHROPIC_DEFAULT_MODEL = "claude-sonnet-5-6"
 ANTHROPIC_VERSION = "2023-06-01"
-ANTHROPIC_MAX_TOKENS = 8000
+# upper limit, not a price; current Claude models think before answering and the thinking counts against it
+ANTHROPIC_MAX_TOKENS = 16000
 OPENAI_DEFAULT_URL = "https://api.openai.com/v1"
-OPENAI_DEFAULT_MODEL = "gpt-4.1"
+OPENAI_DEFAULT_MODEL = "gpt-6.2-sol"
 HTTP_TIMEOUT_SEC = 300
+# how the providers answer for a model name they do not serve (any more); other 400s mention models too
+_MODEL_GONE_RE = re.compile(r'model_not_found|model_decommissioned|"message":\s*"model: |'
+                            r'model [^"]{0,120}?(does not exist|not found|deprecated|retired|decommissioned|shut ?down)',
+                            re.IGNORECASE)
+
+
+class ModelUnavailable(RuntimeError):
+    """The provider does not serve the model that was asked for"""
 
 SECTION1_HEADING = N_("## 1. Change summary and impact")
 SECTION2_HEADING = N_("## 2. Side effects and defects")
@@ -173,11 +182,13 @@ def _default_http_post(url: str, headers: dict, payload: dict) -> dict:
             body = e.read().decode("utf-8", "replace")[:500]
         except Exception:  # the error body is only extra detail for the message below
             pass
-        raise RuntimeError("HTTP {} from {}: {}".format(e.code, url, body)) from e
+        error_type = ModelUnavailable if e.code in (400, 404) and _MODEL_GONE_RE.search(body) else RuntimeError
+        raise error_type("HTTP {} from {}: {}".format(e.code, url, body)) from e
 
 
 def _call_llm(provider: str, model: str, api_key: str, base_url: str,
-              system: str, user: str, http_post: Callable) -> str:
+              system: str, user: str, http_post: Callable) -> Tuple[str, bool]:
+    """(answer, is cut at the output limit)"""
     provider = (provider or "anthropic").lower()
     if provider == "anthropic":
         url = (base_url or ANTHROPIC_DEFAULT_URL).rstrip("/") + "/v1/messages"
@@ -194,7 +205,8 @@ def _call_llm(provider: str, model: str, api_key: str, base_url: str,
         }
         resp = http_post(url, headers, payload)
         blocks = resp.get("content") or []
-        return "".join(b.get("text", "") for b in blocks if isinstance(b, dict) and b.get("type", "text") == "text")
+        text = "".join(b.get("text", "") for b in blocks if isinstance(b, dict) and b.get("type", "text") == "text")
+        return text, resp.get("stop_reason") == "max_tokens"
     if provider == "openai":
         url = (base_url or OPENAI_DEFAULT_URL).rstrip("/") + "/chat/completions"
         headers = {
@@ -209,7 +221,8 @@ def _call_llm(provider: str, model: str, api_key: str, base_url: str,
             ],
         }
         resp = http_post(url, headers, payload)
-        return resp["choices"][0]["message"]["content"] or ""
+        choice = resp["choices"][0]
+        return choice["message"]["content"] or "", choice.get("finish_reason") == "length"
     raise ValueError("unsupported provider: {}".format(provider))
 
 
@@ -246,11 +259,15 @@ def _fallback_markdown(static_report_md: str, meta: dict, reason: str) -> str:
     ])
 
 
+def _default_model(provider: str) -> str:
+    return OPENAI_DEFAULT_MODEL if (provider or "").lower() == "openai" else ANTHROPIC_DEFAULT_MODEL
+
+
 def _reviewed_with(engine: str, provider: str, model: str, effort: str = "") -> str:
     """Which engine, model and effort answered"""
     if engine == "api":
         provider = (provider or "anthropic").lower()
-        name = model or (OPENAI_DEFAULT_MODEL if provider == "openai" else ANTHROPIC_DEFAULT_MODEL)
+        name = model or _default_model(provider)
         effort = ""
     else:
         name = used_model(engine, model)
@@ -280,21 +297,32 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
             "defect_count": 0, "security_count": 0, "llm_used": False,
         }
     used: Dict[str, str] = {}
+    cut_note = ""
     try:
         safe_diff, safe_report, _ = withhold_secret_files(diff_text or "", static_report_md)
         user = _build_user_message(redactor.clean(safe_diff), safe_report, meta, max_diff_chars)
         if engine == "api":
-            text = _call_llm(provider, model, api_key, base_url, system_prompt(), user,
-                             http_post or _default_http_post)
+            text, is_cut = _call_llm(provider, model, api_key, base_url, system_prompt(), user,
+                                     http_post or _default_http_post)
+            if is_cut:
+                cut_note = t("the answer was cut at the output limit, so findings may be missing")
         else:
             text = call_cli(engine, model, system_prompt(), user, repo_root, cli_runner, effort, used)
         md = redactor.clean(_normalize_markdown(text))
         md += "\n" + _reviewed_with(engine, provider, model, used.get("effort", "")) + "\n"
+        if cut_note:
+            md += "_" + cut_note + "_\n"
     except Exception as e:  # noqa: BLE001 - contract: never raise
-        reason = t("LLM call failed: {error}", error=type(e).__name__)
+        if isinstance(e, ModelUnavailable):
+            # the model name only: the provider's message can carry the address
+            reason = redactor.clean(t("the model {model} is no longer served, set another with `llm.model`",
+                                      model=model or _default_model(provider)))
+        else:
+            reason = t("LLM call failed: {error}", error=type(e).__name__)
+        reason = "; ".join(filter(None, [reason, cut_note]))
         return {
             "markdown": _fallback_markdown(static_report_md, meta, reason),
-            "defect_count": 0, "security_count": 0, "llm_used": False,
+            "defect_count": 0, "security_count": 0, "llm_used": False, "failure_reason": reason,
         }
     return {
         "markdown": md,

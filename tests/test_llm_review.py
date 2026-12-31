@@ -1,4 +1,6 @@
+import io
 import unittest
+import urllib.error
 from unittest import mock
 
 from procodewave import llm_review as lr
@@ -47,6 +49,16 @@ class Fallback(unittest.TestCase):
         r = lr.review_commit(DIFF, "STATIC-WARN-1", META, http_post=lambda *a: called.append(1))
         self.assertEqual(called, [])
         self._check(r)
+        with self.subTest("a cut answer and a model no longer served are said"):
+            cut = {"stop_reason": "max_tokens", "content": [{"type": "text", "text": "## 1. a\n\n## 2. b\n"}]}
+            r = lr.review_commit(DIFF, "", META, api_key="k", http_post=lambda *a: cut)
+            self.assertIn("cut at the output limit", r["markdown"])
+            body = b'{"type":"error","error":{"type":"not_found_error","message":"model: claude-old"}}'
+            gone = urllib.error.HTTPError("http://127.0.0.1:9", 404, "", {}, io.BytesIO(body))
+            with mock.patch("urllib.request.urlopen", side_effect=gone):
+                r = lr.review_commit(DIFF, "", META, api_key="k", model="claude-old", base_url="http://127.0.0.1:9")
+            self.assertIn("the model claude-old is no longer served", r["failure_reason"])
+            self.assertNotIn("127.0.0.1", r["markdown"])
 
 
 class SecretFiles(unittest.TestCase):

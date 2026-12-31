@@ -206,6 +206,8 @@
   "  - The change summary is omitted because the LLM review did not run ({reason})": "  - LLM 검토를 수행하지 못해 변경 내용 요약을 생략함 ({reason})",
   "### Static analysis warnings (not reviewed by the LLM)": "### 정적 분석 경고 (LLM 미검토)",
   "no API key": "API 키 없음",
+  "the answer was cut at the output limit, so findings may be missing": "답이 출력 한도에서 잘려 빠진 결함이 있을 수 있음",
+  "the model {model} is no longer served, set another with `llm.model`": "모델 {model} 은(는) 더는 쓰이지 않음, `llm.model` 을 바꾸세요",
   "LLM call failed: {error}": "LLM 호출 실패: {error}",
   "\n\n> ⚠️ The report is too long; only part of it is shown (report truncated).": "\n\n> ⚠️ 리포트가 길어 일부만 표시됩니다 (report truncated).",
   "ProCodeWave inline review (findings: {count})": "ProCodeWave 인라인 리뷰 ({count}건)",
