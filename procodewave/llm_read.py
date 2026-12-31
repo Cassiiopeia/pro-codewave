@@ -71,7 +71,7 @@ def _listed(repo_root: Path, source: str) -> List[Tuple[str, str]]:
     return found
 
 
-def _contents(repo_root: Path, source: str) -> Iterator[Tuple[str, bytes]]:
+def contents(repo_root: Path, source: str) -> Iterator[Tuple[str, bytes]]:
     if source == WORKING:
         names = _git(repo_root, 'ls-files', '-z', '--cached', '--others', '--exclude-standard')
         for name in names.split(b'\0'):
@@ -100,7 +100,7 @@ def write_copy(repo_root: Path, source: str, destination: Path, redactor: Redact
     """The text files of a commit, the index or the working tree with secret values masked. {'files', 'bytes'}"""
     texts: List[Tuple[str, str]] = []
     total = 0
-    for path, data in _contents(Path(repo_root), source):
+    for path, data in contents(Path(repo_root), source):
         if b'\0' in data[:8000]:
             continue
         total += len(data)
