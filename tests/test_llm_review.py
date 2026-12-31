@@ -1,6 +1,7 @@
 import unittest
 from unittest import mock
 
+from procodewave import llm_engines
 from procodewave import llm_review as lr
 
 META = {"repo": "sample", "branch": "feature/#12", "sha": "a" * 40, "subject": "fix x",
@@ -47,6 +48,21 @@ class Fallback(unittest.TestCase):
         r = lr.review_commit(DIFF, "STATIC-WARN-1", META, http_post=lambda *a: called.append(1))
         self.assertEqual(called, [])
         self._check(r)
+        with self.subTest("every engine takes the same conversation"):
+            turns = [{"role": "system", "text": "S"}, {"role": "user", "text": "U"},
+                     {"role": "assistant", "text": "READ a.py 1-2"}, {"role": "user", "text": "1: x"}]
+            prompts, payloads = [], []
+            with mock.patch("shutil.which", return_value="/bin/tool"):
+                for name in ("claude-cli", "codex-cli"):
+                    engine = llm_engines.Engine(name, runner=lambda args, prompt, cwd: prompts.append(prompt) or "ok")
+                    engine.ask(turns[:2])
+                    self.assertEqual(prompts[-1], "S\n\nU")
+                    engine.ask(turns)
+                    self.assertTrue(prompts[-1].startswith(prompts[-2]))
+            engine = llm_engines.Engine("api", provider="openai", api_key="k", http_post=lambda url, headers, payload:
+                                        payloads.append(payload) or {"choices": [{"message": {"content": "ok"}}]})
+            self.assertEqual(engine.ask(turns).text, "ok")
+            self.assertEqual([m["role"] for m in payloads[0]["messages"]], ["system", "user", "assistant", "user"])
 
 
 class SecretFiles(unittest.TestCase):

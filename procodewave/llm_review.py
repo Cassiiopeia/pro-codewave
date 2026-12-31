@@ -2,29 +2,19 @@
 # -*- coding: utf-8 -*-
 """LLM based side-effect / defect review of a single commit diff (stdlib only)."""
 
-import json
 import re
 import tempfile
-import urllib.error
-import urllib.request
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Tuple
 
 from procodewave.core.lines import split_lines
 from procodewave.i18n import N_, t
+from procodewave import llm_api
 from procodewave.core.redact import Redactor
 from procodewave.llm_cli import call_cli, used_effort, used_model
 from procodewave import llm_read
 from procodewave.llm_read import CHANGE_FILE, ReadingUnavailable, ask_reading
 from procodewave.secret_files import withhold_secret_files
-
-ANTHROPIC_DEFAULT_URL = "https://api.anthropic.com"
-ANTHROPIC_DEFAULT_MODEL = "claude-sonnet-4-5"
-ANTHROPIC_VERSION = "2023-06-01"
-ANTHROPIC_MAX_TOKENS = 8000
-OPENAI_DEFAULT_URL = "https://api.openai.com/v1"
-OPENAI_DEFAULT_MODEL = "gpt-4.1"
-HTTP_TIMEOUT_SEC = 300
 
 SECTION1_HEADING = N_("## 1. Change summary and impact")
 SECTION2_HEADING = N_("## 2. Side effects and defects")
@@ -176,58 +166,6 @@ def _build_user_message(diff_text: str, static_report_md: str, meta: dict, max_d
     return "\n".join(lines)
 
 
-def _default_http_post(url: str, headers: dict, payload: dict) -> dict:
-    data = json.dumps(payload).encode("utf-8")
-    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
-    try:
-        with urllib.request.urlopen(req, timeout=HTTP_TIMEOUT_SEC) as resp:
-            return json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as e:
-        body = ""
-        try:
-            body = e.read().decode("utf-8", "replace")[:500]
-        except Exception:  # the error body is only extra detail for the message below
-            pass
-        raise RuntimeError("HTTP {} from {}: {}".format(e.code, url, body)) from e
-
-
-def _call_llm(provider: str, model: str, api_key: str, base_url: str,
-              system: str, user: str, http_post: Callable) -> str:
-    provider = (provider or "anthropic").lower()
-    if provider == "anthropic":
-        url = (base_url or ANTHROPIC_DEFAULT_URL).rstrip("/") + "/v1/messages"
-        headers = {
-            "x-api-key": api_key,
-            "anthropic-version": ANTHROPIC_VERSION,
-            "content-type": "application/json",
-        }
-        payload = {
-            "model": model or ANTHROPIC_DEFAULT_MODEL,
-            "max_tokens": ANTHROPIC_MAX_TOKENS,
-            "system": system,
-            "messages": [{"role": "user", "content": user}],
-        }
-        resp = http_post(url, headers, payload)
-        blocks = resp.get("content") or []
-        return "".join(b.get("text", "") for b in blocks if isinstance(b, dict) and b.get("type", "text") == "text")
-    if provider == "openai":
-        url = (base_url or OPENAI_DEFAULT_URL).rstrip("/") + "/chat/completions"
-        headers = {
-            "Authorization": "Bearer " + api_key,
-            "content-type": "application/json",
-        }
-        payload = {
-            "model": model or OPENAI_DEFAULT_MODEL,
-            "messages": [
-                {"role": "system", "content": system},
-                {"role": "user", "content": user},
-            ],
-        }
-        resp = http_post(url, headers, payload)
-        return resp["choices"][0]["message"]["content"] or ""
-    raise ValueError("unsupported provider: {}".format(provider))
-
-
 def _normalize_markdown(text: str) -> str:
     """Strip a wrapping code fence / preamble; require the two section headings."""
     text = text.strip()
@@ -265,7 +203,7 @@ def _reviewed_with(engine: str, provider: str, model: str, effort: str = "") -> 
     """Which engine, model and effort answered"""
     if engine == "api":
         provider = (provider or "anthropic").lower()
-        name = model or (OPENAI_DEFAULT_MODEL if provider == "openai" else ANTHROPIC_DEFAULT_MODEL)
+        name = model or llm_api.default_model(provider)
         effort = ""
     else:
         name = used_model(engine, model)
@@ -330,8 +268,9 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
                 read_note = redactor.clean(t("code not read directly: {reason}", reason=reason))
         if not text:
             if engine == "api":
-                text = _call_llm(provider, model, api_key, base_url, system_prompt(), user,
-                                 http_post or _default_http_post)
+                turns = [{"role": "system", "text": system_prompt()}, {"role": "user", "text": user}]
+                text, _ = llm_api.send(provider, model, api_key, base_url, turns,
+                                       http_post or llm_api.default_http_post)
             else:
                 text = call_cli(engine, model, system_prompt(), user, repo_root, cli_runner, effort, used)
         md = redactor.clean(_normalize_markdown(text))
