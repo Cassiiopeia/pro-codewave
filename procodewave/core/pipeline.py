@@ -3,10 +3,12 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from procodewave import __version__, llm_copilot
+from procodewave.llm_read import STAGED, WORKING, write_copy
 from procodewave.llm_cli import recording_runner
 from procodewave.i18n import t
 from procodewave.core.diffutil import DiffFile, make_excluder, parse_diff
@@ -219,7 +221,9 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, is_s
     llm: Optional[dict] = None
     if should_use_llm:
         opts = {**profile.llm, **(llm_opts or {})}
-        llm, report_md = _add_llm_review(repo_root, head, redactor.clean(diff), changed, meta, opts, notes, render)
+        source = STAGED if is_staged else WORKING if is_working_tree else head
+        llm, report_md = _add_llm_review(repo_root, head, redactor.clean(diff), changed, meta, opts, notes, render,
+                                         source)
         llm, report_md = redactor.clean_any(llm), redactor.clean(report_md)
     notes[:] = redactor.clean_any(notes)
 
@@ -229,7 +233,7 @@ def run_review(repo_root: Path, base: Optional[str], head: str = 'HEAD', *, is_s
 
 def _add_llm_review(repo_root: Path, head: str, diff: str, changed: List[str], meta: Optional[dict],
                     opts: Dict[str, Any], notes: List[str],
-                    render: Callable[[], str]) -> Tuple[Optional[dict], str]:
+                    render: Callable[[], str], source: str) -> Tuple[Optional[dict], str]:
     """Static report > LLM review; falls back to the static report with a note"""
     provider = str(opts.get('provider') or 'anthropic')
     engine = str(opts.get('engine') or 'api')
@@ -253,11 +257,13 @@ def _add_llm_review(repo_root: Path, head: str, diff: str, changed: List[str], m
     m.update(meta or {})
     m.setdefault('changed_files', changed)
     static_md = render()
+    # off unless the user turned it on: much more of the code goes to the model than the diff
+    code_copy = partial(write_copy, repo_root, source) if opts.get('read_code') is True else None
     llm = review_commit(diff, static_md, m, provider=provider, model=str(opts.get('model') or ''),
                         api_key=key, base_url=str(opts.get('base_url') or ''),
                         max_diff_chars=int(opts.get('max_diff_chars') or 120000),
                         engine=engine, repo_root=str(repo_root), cli_runner=cli_runner,
-                        effort=str(opts.get('effort') or ''))
+                        effort=str(opts.get('effort') or ''), code_copy=code_copy)
     if llm.get('llm_used'):
         return llm, str(llm.get('markdown') or static_md)
     notes.append(t('LLM call failed; static results only'))

@@ -1,13 +1,17 @@
 """설정 3계층 (#7), CLI 엔진 (#9)"""
 import json
 import os
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
 
-from procodewave import llm_cli, llm_review
+from procodewave import llm_cli, llm_read, llm_review
+from procodewave.core.redact import Redactor
+from procodewave.core.settings import load_effective_settings
 
 ANSWER = '## 1. 변경 요약 및 영향 범위\n- x\n\n## 2. 사이드이펙트 및 결함 분석\n발견된 결함 없음\n'
 
@@ -25,6 +29,89 @@ class CliEngine(unittest.TestCase):
         with mock.patch('shutil.which', return_value='/bin/tool'):
             result = llm_review.review_commit('diff', '', {}, engine=engine, cli_runner=runner)
         return result, seen
+
+    def check_code_copy(self):
+        """Links, secret files and secret values stay out; reading that fails leaves a review from the diff"""
+        token = 'ghp_' + 'A1b2C3d4E5f6G7h8I9j0K1l2M3n4O5p6Q7r8'  # built at run time, not a real token
+        with tempfile.TemporaryDirectory() as folder:
+            repo, outside, copy = Path(folder) / 'repo', Path(folder) / 'outside.txt', Path(folder) / 'copy'
+            repo.mkdir()
+            outside.write_text('CANARY_OUTSIDE')
+            (repo / 'app.py').write_text('token = "' + token + '"\n')
+            (repo / '.env').write_text('API_KEY=value-of-the-env-file\n')
+            (repo / 'image.bin').write_bytes(b'\0\1\2')
+            is_link_made = True
+            try:
+                (repo / 'link.txt').symlink_to(outside)
+            except OSError:  # Windows without the right to make links
+                is_link_made = False
+            git = ['git', '-C', str(repo), '-c', 'user.name=t', '-c', 'user.email=t@example.com']
+            for args in (['init', '-q'], ['add', '-f', '.'], ['commit', '-qm', 'one']):
+                subprocess.run(git + args, check=True)
+            for source in ('HEAD', llm_read.STAGED, llm_read.WORKING):
+                shutil.rmtree(copy, ignore_errors=True)
+                copy.mkdir()
+                llm_read.write_copy(repo, source, copy, Redactor())
+                self.assertEqual(['app.py'], sorted(p.name for p in copy.rglob('*') if p.is_file()), source)
+                self.assertNotIn(token, (copy / 'app.py').read_text())
+            self.assertTrue(is_link_made or os.name == 'nt')
+            # the tools are the three readers and no settings file can widen them
+            seen = []
+
+            def run(args, **kwargs):
+                seen.append(args)
+                if '--version' in args:
+                    return subprocess.CompletedProcess(args, 0, '2.1.358 (Claude Code)', '')
+                lines = [{'type': 'assistant', 'message': {'content': [
+                    {'type': 'tool_use', 'id': '1', 'name': 'Read', 'input': {'file_path': 'app.py'}},
+                    {'type': 'tool_use', 'id': '2', 'name': 'Read', 'input': {'file_path': str(outside)}}]}},
+                    {'type': 'user', 'message': {'content': [{'type': 'tool_result', 'tool_use_id': '2', 'is_error': True}]}},
+                    {'type': 'result', 'result': ANSWER}]
+                return subprocess.CompletedProcess(args, 0, '\n'.join(map(json.dumps, lines)), '')
+
+            with mock.patch('shutil.which', return_value='/bin/claude'), mock.patch.object(llm_read.subprocess, 'run', run):
+                self.assertEqual((ANSWER, 1), llm_read.ask_reading('', '', 'question', copy))
+            command = seen[-1]
+            self.assertEqual('Read,Grep,Glob', command[command.index('--tools') + 1])
+            self.assertEqual('', command[command.index('--setting-sources') + 1])
+            self.assertEqual('default', command[command.index('--permission-mode') + 1])
+            self.assertIn('--safe-mode', command)
+        # a login that needs the user's settings: the reason is readable and carries no path or token
+        stopped = {'type': 'result', 'is_error': True, 'result': 'Invalid key in /home/someone/.claude/settings.json ' + token}
+
+        def fail(args, **kwargs):
+            is_version = '--version' in args
+            return subprocess.CompletedProcess(args, 0 if is_version else 1,
+                                               '2.1.358 (Claude Code)' if is_version else json.dumps(stopped), '')
+
+        with mock.patch('shutil.which', return_value='/bin/claude'), mock.patch.object(llm_read.subprocess, 'run', fail), \
+                tempfile.TemporaryDirectory() as folder, self.assertRaises(llm_read.ReadingUnavailable) as raised:
+            llm_read.ask_reading('', '', 'question', Path(folder))
+        self.assertIn('login that needs your settings', str(raised.exception))
+        self.assertNotIn(token, str(raised.exception))
+        self.assertNotIn('someone', str(raised.exception))
+        # a repository cannot turn reading on, not even when its config is trusted
+        with tempfile.TemporaryDirectory() as folder, mock.patch.dict(os.environ, {'PROCODEWAVE_HOME': folder}):
+            repo = Path(folder) / 'repo'
+            repo.mkdir()
+            (repo / '.pro-codewave.json').write_text(json.dumps(
+                {'llm': {'read_code': True}, 'paths': {'src': {'llm': {'read_code': True}}}}))
+            for is_trusted in (False, True):
+                data = load_effective_settings(repo, None, is_trusted)[0]
+                self.assertNotIn('read_code', data.get('llm') or {}, is_trusted)
+                self.assertNotIn('read_code', str(data.get('paths')), is_trusted)
+        # other engines review as before and the last line says so
+        with mock.patch('shutil.which', return_value='/bin/tool'):
+            result = llm_review.review_commit('diff', '', {}, engine='codex-cli', cli_runner=lambda *a: ANSWER,
+                                              code_copy=lambda folder, redactor: self.fail('copied'))
+        self.assertIn('this engine reviews from the diff only', result['markdown'])
+        # reading fails > the review without tools still runs and says why
+        with mock.patch('shutil.which', return_value='/bin/tool'), \
+                mock.patch.object(llm_review, 'ask_reading', side_effect=llm_read.ReadingUnavailable('usage limit')):
+            result = llm_review.review_commit('diff', '', {}, engine='claude-cli', cli_runner=lambda *a: ANSWER,
+                                              code_copy=lambda folder, redactor: None)
+        self.assertTrue(result['llm_used'])
+        self.assertIn('code not read directly: usage limit', result['markdown'])
 
     def test_cli_engines_have_no_tools(self):
         with self.subTest('claude'):
@@ -45,8 +132,11 @@ class CliEngine(unittest.TestCase):
             # on Windows the installed claude is a .cmd file: what it is given must arrive whole
             with tempfile.TemporaryDirectory() as folder:
                 script = Path(folder) / 'fake.py'
-                script.write_text('import sys\nargs = sys.argv[1:]\n'
-                                  'print(open(args[args.index("--settings") + 1], encoding="utf-8").read())\n')
+                script.write_text(
+                    'import json, sys\nargs = sys.argv[1:]\n'
+                    'if "--version" in args:\n    print("2.1.358 (Claude Code)")\n'
+                    'elif "stream-json" in args:\n    print(json.dumps({"type": "result", "result": json.dumps(args)}))\n'
+                    'else:\n    print(open(args[args.index("--settings") + 1], encoding="utf-8").read())\n')
                 is_windows = os.name == 'nt'
                 fake = Path(folder) / ('claude.cmd' if is_windows else 'claude')
                 fake.write_text(f'@"{sys.executable}" "{script}" %*\n' if is_windows
@@ -55,6 +145,13 @@ class CliEngine(unittest.TestCase):
                 with mock.patch('shutil.which', return_value=str(fake)):
                     answer = llm_cli.call_cli('claude-cli', '', 'system', 'user', None)
                 self.assertEqual('english', json.loads(answer)['language'])
+                with mock.patch('shutil.which', return_value=str(fake)):
+                    received = json.loads(llm_read.ask_reading('', '', 'user', Path(folder))[0])
+                # the empty value and the comma list are what keeps the reading inside the copy
+                self.assertEqual('', received[received.index('--setting-sources') + 1])
+                self.assertEqual('Read,Grep,Glob', received[received.index('--tools') + 1])
+        with self.subTest('the copy claude may read'):
+            self.check_code_copy()
             self.assertIn('diff', seen['prompt'])
         with self.subTest('codex'):
             result, seen = self.run_engine('codex-cli')

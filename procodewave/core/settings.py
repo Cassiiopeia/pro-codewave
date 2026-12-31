@@ -49,9 +49,15 @@ def _apply_trust(project: Dict[str, Any], source: str, repo_root: Path, profile_
         return project
     keys = ', '.join(restricted)
     if is_trusted:
-        notes.append(t('Warning: trusted and applied {keys} from the repository config ({flag})',
-                       keys=keys, flag=trust.TRUST_FLAG))
-        return project
+        trusted, dropped = trust.drop_always_user_keys(project)
+        applied = ', '.join(key for key in restricted if key not in dropped)
+        if applied:
+            notes.append(t('Warning: trusted and applied {keys} from the repository config ({flag})',
+                           keys=applied, flag=trust.TRUST_FLAG))
+        if dropped:
+            notes.append(t('Warning: ignored {keys} from the repository config: only your user config can set it '
+                           '(`config set ... --global`)', keys=', '.join(dropped)))
+        return trusted
     notes.append(t('Warning: ignored {keys} from the repository config. If you trust this repository use {flag}, '
                    'or put them in your user config (`config set ... --global`)', keys=keys, flag=trust.TRUST_FLAG))
     return clean
