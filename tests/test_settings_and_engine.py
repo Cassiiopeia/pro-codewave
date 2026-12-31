@@ -128,6 +128,17 @@ class CliEngine(unittest.TestCase):
         self.assertEqual({'app.py'}, reader.read_paths)
         self.assertEqual(4, answer.count('no such file'))
         self.assertIn('FIND CANARY:\nno match', answer)
+        # shapes weak models use, a range outside the file, a huge number and a long line
+        (repo / 'long.py').write_text('x = "' + 'a' * 400 + '"\n')
+        shapes = code_reader.CodeReader(repo, llm_read.WORKING, Redactor())
+        for written in ('app.py:1-5', 'app.py:1', './app.py', '.\\app.py'):
+            self.assertIn('READ app.py 1-1:', shapes.answer([code_reader.Request('READ', written)]), written)
+        for written in ('app.py 9', 'app.py 5-2'):
+            self.assertIn('has 1 lines', shapes.answer([code_reader.Request('READ', written)]), written)
+        self.assertIn('no such file', shapes.answer([code_reader.Request('READ', 'app.py ' + '9' * 5000)]))
+        self.assertIn('line cut', shapes.answer([code_reader.Request('READ', 'long.py')]))
+        self.assertIn('line cut', shapes.answer([code_reader.Request('FIND', 'aaa')]))
+        self.assertNotIn('\\', review_session.READING)
         many = reader.answer([code_reader.Request('FIND', 'to')] * 40)
         self.assertIn('over the limit', many)
         review = '## 1. x\n## 2. y\n'
