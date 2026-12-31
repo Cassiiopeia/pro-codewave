@@ -234,7 +234,7 @@ Unless you turn on reading (below), no engine can open files of the repository o
 - **Much more of your code is sent to the model than the diff.**
 - About 30 times the input tokens (mostly cached) and about 100 seconds per change, up to about 4 minutes.
 - The folder boundary rests on Claude Code's own permission check, not on an operating system sandbox. It was checked with real Claude Code on macOS and Windows.
-- If it cannot read (a login that needs your Claude settings, a usage limit, an old version), the review is made from the diff and the last line says why.
+- If `claude-cli` cannot open files (a login that needs your Claude settings, an old version), it asks for them in text instead; if that fails too, the review is made from the diff and the last line says why.
 
 ## GitHub Action
 
