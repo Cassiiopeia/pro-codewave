@@ -229,7 +229,7 @@ ESLint 와 Cargo Clippy 는 분석 대상 프로젝트의 코드(`eslint.config.
 - JavaScript/TypeScript 에서는 차이가 없었습니다.
 - **diff 보다 훨씬 많은 코드가 모델로 전송됩니다.**
 - 입력 토큰은 약 30배(대부분 캐시), 시간은 변경 하나에 약 100초(최대 약 4분)입니다.
-- Windows 에서는 폴더 경계를 아직 확인하지 않아 쓰지 않습니다.
+- 폴더 경계는 운영체제 샌드박스가 아니라 Claude Code 의 권한 검사에 의존합니다. macOS 와 Windows 의 실제 Claude Code 로 확인했습니다.
 - 읽지 못하면(사용자 Claude 설정이 필요한 로그인, 사용 한도, 오래된 판) diff 만으로 리뷰하고 마지막 줄에 이유를 적습니다.
 
 ## GitHub Action

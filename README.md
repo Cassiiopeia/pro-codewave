@@ -231,7 +231,7 @@ For now only `claude-cli` can do this: `api`, `codex-cli` and `copilot-cli` revi
 - No difference was seen on JavaScript/TypeScript.
 - **Much more of your code is sent to the model than the diff.**
 - About 30 times the input tokens (mostly cached) and about 100 seconds per change, up to about 4 minutes.
-- Not used on Windows yet: the folder boundary has not been checked there.
+- The folder boundary rests on Claude Code's own permission check, not on an operating system sandbox. It was checked with real Claude Code on macOS and Windows.
 - If it cannot read (a login that needs your Claude settings, a usage limit, an old version), the review is made from the diff and the last line says why.
 
 ## GitHub Action
