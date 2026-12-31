@@ -3,6 +3,13 @@
 형식은 [Keep a Changelog](https://keepachangelog.com/ko/1.1.0/), 버전은 [SemVer](https://semver.org/lang/ko/)를 따른다.
 
 ## [Unreleased]
+### Changed
+- The `api` engine's default models are `claude-sonnet-5-6` (was `claude-sonnet-4-5`, retired on the Anthropic API on 2026-11-30) and `gpt-6.2-sol` (was `gpt-4.1`, shut down on 2027-01-14). Checked in the providers' documentation on 2026-12-31: per million input/output tokens $2/$10 and $2/$10, was $3/$15 and $2/$8. Both new models think before answering and that is billed as output, so a review can cost more output tokens than before; the output limit is 16000 (was 8000). Set another model with `llm.model` (#200).
+
+### Fixed
+- `api` engine: an answer cut at the output limit is said in the report. A server set with `llm.base_url` is used without an API key, and no empty `Authorization` header is sent. `llm-provider: openai-compatible` works as `openai`, as the Action input says (#198).
+- A CLI engine that is sent a conversation separates the turns with a mark made for that conversation, so reviewed code cannot pretend to be an earlier reply (#198).
+
 ### Added
 - `llm.read_code` (user settings only, off unless set; `claude-cli` only): claude may read the code itself before answering, so a large change is no longer limited to the diff that fits. It gets a temporary copy of the tracked text files of the reviewed commit, index or working tree, without secret files and links and with secret values masked, and only the `Read`, `Grep` and `Glob` tools inside that folder; no settings files are read. The copy is removed afterwards. If reading fails (old claude, a login that needs the user settings, time or usage limit) the review is made from the diff and says so. Not used on Windows yet. A repository config cannot turn it on, also with `--trust-repo-config`. On 25 changes with a real bug, not used to build it: 15.0 found from the diff, 19.5 with reading (average of two runs); about 30 times the input tokens and about 100 seconds per change. It still misses bugs, and a change without a bug can get more findings (see the README). Much more of your code is sent to the model, and many more input tokens are used (#182).
 

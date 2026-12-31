@@ -9,9 +9,9 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from procodewave.core.lines import split_lines
 from procodewave.i18n import N_, t
-from procodewave import llm_api
+from procodewave import llm_api, llm_engines
 from procodewave.core.redact import Redactor
-from procodewave.llm_cli import call_cli, used_effort, used_model
+from procodewave.llm_cli import used_effort, used_model
 from procodewave import llm_read
 from procodewave.llm_read import CHANGE_FILE, ReadingUnavailable, ask_reading
 from procodewave.secret_files import withhold_secret_files
@@ -199,16 +199,10 @@ def _fallback_markdown(static_report_md: str, meta: dict, reason: str) -> str:
     ])
 
 
-def _reviewed_with(engine: str, provider: str, model: str, effort: str = "") -> str:
+def _reviewed_with(engine: str, model: str, effort: str) -> str:
     """Which engine, model and effort answered"""
-    if engine == "api":
-        provider = (provider or "anthropic").lower()
-        name = model or llm_api.default_model(provider)
-        effort = ""
-    else:
-        name = used_model(engine, model)
     return t("_Reviewed with {engine}, model: {model}, effort: {effort}_", engine=engine,
-             model=name or t("engine default"), effort=effort or t("engine default"))
+             model=model or t("engine default"), effort=effort or t("engine default"))
 
 
 def _review_reading(code_copy: Callable, redactor: Redactor, diff: str, user: str, max_diff_chars: int,
@@ -225,6 +219,17 @@ def _review_reading(code_copy: Callable, redactor: Redactor, diff: str, user: st
         return ask_reading(model, effort, prompt, Path(folder), Path(repo_root) if repo_root else None)
 
 
+def _try_reading(code_copy: Callable, redactor: Redactor, diff: str, user: str, max_diff_chars: int,
+                 model: str, effort: str, repo_root: Optional[str]) -> Tuple[str, str]:
+    """(review, note); an empty review means reading failed and the diff review takes over"""
+    try:
+        answer, files_read = _review_reading(code_copy, redactor, diff, user, max_diff_chars, model, effort, repo_root)
+        return _normalize_markdown(answer), t("code read directly: {count} files", count=files_read)
+    except Exception as error:  # noqa: BLE001 - the review without reading still runs
+        reason = str(error) if isinstance(error, ReadingUnavailable) else type(error).__name__
+        return "", redactor.clean(t("code not read directly: {reason}", reason=reason))
+
+
 def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
                   provider: str = "anthropic", model: str = "", api_key: str = "",
                   base_url: str = "", max_diff_chars: int = 120000,
@@ -238,47 +243,40 @@ def review_commit(diff_text: str, static_report_md: str, meta: dict, *,
     Returns {'markdown': str, 'defect_count': int, 'security_count': int, 'llm_used': bool}.
     `code_copy(folder, redactor)` writes the files claude may read (claude-cli only); if reading fails the
     review is made from the diff and says so.
-    Never raises: without api_key or on any failure a static-report fallback is returned.
+    Never raises: without api_key and base_url, or on any failure a static-report fallback is returned.
     """
     # nothing is sent, returned or put into the fallback report with a secret value in it
     redactor = Redactor([diff_text or "", static_report_md or ""])
     meta = redactor.clean_any(meta or {})
     static_report_md = redactor.clean(static_report_md or "")
-    if engine == "api" and not api_key:
+    if engine == llm_engines.API_ENGINE and not llm_api.is_reachable(api_key, base_url):
         return {
             "markdown": _fallback_markdown(static_report_md, meta, t("no API key")),
             "defect_count": 0, "security_count": 0, "llm_used": False,
         }
-    used: Dict[str, str] = {}
+    notes: List[str] = []
     try:
         safe_diff, safe_report, _ = withhold_secret_files(diff_text or "", static_report_md)
         user = _build_user_message(redactor.clean(safe_diff), safe_report, meta, max_diff_chars)
-        read_note = ""
-        text = ""
+        text, model_used, effort_used = "", "", ""
         if code_copy and engine == "claude-cli":
-            try:
-                text, files_read = _review_reading(code_copy, redactor, redactor.clean(safe_diff), user,
-                                                   max_diff_chars, model, effort, repo_root)
-                text = _normalize_markdown(text)
-                used["effort"] = used_effort(engine, effort)
-                read_note = t("code read directly: {count} files", count=files_read)
-            except Exception as error:  # noqa: BLE001 - the review without reading still runs
-                text = ""
-                reason = str(error) if isinstance(error, ReadingUnavailable) else type(error).__name__
-                read_note = redactor.clean(t("code not read directly: {reason}", reason=reason))
+            text, read_note = _try_reading(code_copy, redactor, redactor.clean(safe_diff), user,
+                                           max_diff_chars, model, effort, repo_root)
+            model_used, effort_used = used_model(engine, model), used_effort(engine, effort)
+            notes.append(read_note)
         if not text:
-            if engine == "api":
-                turns = [{"role": "system", "text": system_prompt()}, {"role": "user", "text": user}]
-                text, _ = llm_api.send(provider, model, api_key, base_url, turns,
-                                       http_post or llm_api.default_http_post)
-            else:
-                text = call_cli(engine, model, system_prompt(), user, repo_root, cli_runner, effort, used)
+            asked = llm_engines.Engine(engine, provider=provider, api_key=api_key, base_url=base_url,
+                                       repo_root=repo_root, runner=cli_runner, http_post=http_post)
+            turns = [{"role": "system", "text": system_prompt()}, {"role": "user", "text": user}]
+            reply = asked.ask(turns, model=model, effort=effort, should_cache=False)
+            text, model_used, effort_used = reply.text, reply.usage["model"], reply.usage["effort"]
+            notes.append(reply.note)
         md = redactor.clean(_normalize_markdown(text))
-        md += "\n" + _reviewed_with(engine, provider, model, used.get("effort", "")) + "\n"
-        if read_note:
-            md += "_" + read_note + "_\n"
+        md += "\n" + _reviewed_with(engine, model_used, effort_used) + "\n"
+        md += "".join("_" + note + "_\n" for note in notes if note)
     except Exception as e:  # noqa: BLE001 - contract: never raise
         reason = t("LLM call failed: {error}", error=type(e).__name__)
+        reason = "; ".join([reason] + [note for note in notes if note])  # e.g. the answer was cut
         return {
             "markdown": _fallback_markdown(static_report_md, meta, reason),
             "defect_count": 0, "security_count": 0, "llm_used": False,

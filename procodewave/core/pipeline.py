@@ -7,7 +7,7 @@ from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from procodewave import __version__, llm_copilot
+from procodewave import __version__, llm_api, llm_copilot
 from procodewave.llm_read import STAGED, WORKING, write_copy
 from procodewave.llm_cli import recording_runner
 from procodewave.i18n import t
@@ -111,7 +111,7 @@ def _llm_key(provider: str, opts: Dict[str, Any]) -> str:
     k = os.environ.get('PROCODEWAVE_LLM_API_KEY', '') or os.environ.get(str(opts.get('api_key_env') or ''), '')
     if k:
         return k
-    return os.environ.get('OPENAI_API_KEY' if provider == 'openai' else 'ANTHROPIC_API_KEY', '')
+    return os.environ.get('OPENAI_API_KEY' if llm_api.provider_name(provider) == 'openai' else 'ANTHROPIC_API_KEY', '')
 
 
 def _default_meta(repo_root: Path, head: str, files: List[str]) -> Dict[str, Any]:
@@ -239,7 +239,8 @@ def _add_llm_review(repo_root: Path, head: str, diff: str, changed: List[str], m
     engine = str(opts.get('engine') or 'api')
     # CLI engines use the logged-in tool, so no API key is needed
     key = _llm_key(provider, opts) if engine == 'api' and provider != 'none' else ''
-    if engine == 'api' and not key:
+    base_url = str(opts.get('base_url') or '')
+    if engine == 'api' and (provider == 'none' or not llm_api.is_reachable(key, base_url)):
         notes.append(t('LLM review skipped: provider is none or there is no API key (static results only)'))
         return None, render()
 
@@ -260,7 +261,7 @@ def _add_llm_review(repo_root: Path, head: str, diff: str, changed: List[str], m
     # off unless the user turned it on: much more of the code goes to the model than the diff
     code_copy = partial(write_copy, repo_root, source) if opts.get('read_code') is True else None
     llm = review_commit(diff, static_md, m, provider=provider, model=str(opts.get('model') or ''),
-                        api_key=key, base_url=str(opts.get('base_url') or ''),
+                        api_key=key, base_url=base_url,
                         max_diff_chars=int(opts.get('max_diff_chars') or 120000),
                         engine=engine, repo_root=str(repo_root), cli_runner=cli_runner,
                         effort=str(opts.get('effort') or ''), code_copy=code_copy)

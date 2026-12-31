@@ -203,6 +203,8 @@ ESLint and Cargo Clippy execute code from the project they analyze (`eslint.conf
 | `claude-cli` | logged-in Claude Code | sends the diff only; runs with no tools |
 | `codex-cli` | logged-in Codex (tested with 0.177.4) | sends the diff only; file and command tools turned off |
 
+The `api` engine uses `claude-sonnet-5-6` (provider `anthropic`, the default) or `gpt-6.2-sol` (provider `openai`); set another with `pro-codewave config set llm.model <name>` or `--llm-model <name>`. For an OpenAI compatible server, a local model included, set the provider to `openai`, its address in `llm.base_url` (your user config or `--llm-base-url`, never the repository's) and its model in `llm.model`; no API key is needed there.
+
 `copilot-cli` uses your GitHub Copilot sign-in and needs no API key: see [Copilot in GitHub Actions](#copilot-in-github-actions).
 
 Unless you turn on reading (below), no engine can open files of the repository or of your computer. Files that usually hold secrets (`.env`, key and credential files) are left out of what is sent.

@@ -58,7 +58,7 @@ inputs:
     description: "'true' lets copilot-cli run in an organization repository, where the usage is billed to the organization"
     default: 'false'
   llm-provider:
-    description: LLM provider (anthropic | openai | openai-compatible)
+    description: LLM provider (anthropic | openai | openai-compatible, the same as openai with llm-base-url)
     default: anthropic
   llm-model:
     description: LLM model name (empty = provider default)
@@ -67,7 +67,7 @@ inputs:
     description: LLM API base URL override
     default: ''
   llm-api-key:
-    description: LLM API key (empty = static findings only)
+    description: LLM API key (empty and no llm-base-url = static findings only)
     default: ''
   lang:
     description: Output language, en | ko (empty = `lang` setting of the repository, else en)
