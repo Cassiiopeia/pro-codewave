@@ -83,7 +83,7 @@ A change that mixes languages runs every matching analyzer. Java web analysis is
 
 Rules match known patterns. They do not follow what the code is meant to do. On 16 real Python bug fixes (the holdout half of [`bench/`](bench/README.md), not used to choose the rules) the rules found none. In 1.8.0 the judged findings on that half went from 243 to 2 and findings in test files from 2152 to 43, which is less noise, not more bugs found. Both remaining judged findings are wrong. The other half was used for tuning.
 
-To have a change read for logic errors, turn on the [AI review](#llm-review): `pro-codewave review --llm`. How many of these bugs it finds is not measured yet.
+To have a change read for logic errors, turn on the [AI review](#llm-review): `pro-codewave review --llm`. On 25 changes that brought a real bug (Python, Java, JavaScript/TypeScript and private Flutter code, run once after the method was fixed) it found 15, and 19.5 with [reading the code itself](#reading-the-code-itself-claude-cli-off-by-default) turned on. It still misses bugs.
 
 ### Accuracy
 
@@ -209,7 +209,28 @@ Unless you turn on reading (below), no engine can open files of the repository o
 
 ### Reading the code itself (`claude-cli`, off by default)
 
-`pro-codewave config set llm.read_code true --global` lets Claude open files before it answers; a repository's config cannot turn it on. Claude gets a temporary copy of the tracked text files of the reviewed commit (or index, or working tree), without secret files and links and with secret values masked, and only `Read`, `Grep` and `Glob` inside that folder. **Much more of your code is sent to the model than the diff.** In our measurement it found more bugs, and used about 30 times the input tokens (mostly cached) and about 100 seconds per change (up to 4 minutes). If it cannot read (login that needs your Claude settings, limit, old version) the review is made from the diff and the last line says why. Not used on Windows yet: the folder boundary has not been checked there.
+`pro-codewave config set llm.read_code true --global` lets Claude open files before it answers. A repository's config cannot turn it on.
+
+**What it reads.** A temporary copy of the tracked text files of the reviewed commit (or index, or working tree), without secret files and links and with secret values masked. Only `Read`, `Grep` and `Glob` inside that folder; the copy is removed afterwards.
+
+**Measured.** 36 changes not used to build it: 25 that brought a real bug, 11 without a known one. Each value is the average of two runs; two judges, the same model family as the reviewer.
+
+| | diff only | with reading |
+|---|---|---|
+| bugs found, of 25 | 15.0 | 19.5 |
+| findings both judges rejected (changes with a bug) | 4 | 1 |
+| findings on the 11 changes without a known bug | 5.5 | 9.5 |
+| of those, rejected | 2 | 1 |
+
+**Limits.**
+
+- It still misses bugs: 5.5 of 25 on average here. It does not replace a human review.
+- A change without a bug can get more findings than before.
+- No difference was seen on JavaScript/TypeScript.
+- **Much more of your code is sent to the model than the diff.**
+- About 30 times the input tokens (mostly cached) and about 100 seconds per change, up to about 4 minutes.
+- Not used on Windows yet: the folder boundary has not been checked there.
+- If it cannot read (a login that needs your Claude settings, a usage limit, an old version), the review is made from the diff and the last line says why.
 
 ## GitHub Action
 
