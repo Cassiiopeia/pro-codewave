@@ -25,7 +25,7 @@ jobs:
           # README 와 예전 페이지가 쓰던 이미지 주소(/assets/*.png, *.gif)를 그대로 유지
           mkdir -p _site/assets
           cp assets/*.png assets/*.gif _site/assets/
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
